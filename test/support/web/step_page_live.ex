@@ -7,7 +7,11 @@ defmodule MishkaGervaz.Test.Web.StepPageLive do
   Each save the form sends shows in `#saved` as `<mode>:<title>`, and the page keeps the saved
   record's id as the form's `record_id`. The step the form tells the page it moved to shows in
   `#step`. The page adds `#content-extra`, reading the form's mode, to the `:content` step through
-  the form's `:in_step` slot.
+  the form's `:in_step` slot, and `#opened` there, how many times the form started over.
+
+  Each press of a save (`{:step_pressed, values}`) is counted and passed to the form as `pressed`,
+  so the page draws the form again with the `record_id` it had before it hears the save, as a page
+  whose own assigns change while the form saves does.
   """
 
   use Phoenix.LiveView
@@ -17,7 +21,13 @@ defmodule MishkaGervaz.Test.Web.StepPageLive do
   @impl true
   def mount(params, _session, socket) do
     new_socket =
-      assign(socket, saved: [], record_id: params["id"], step: params["step"], told: nil)
+      assign(socket,
+        saved: [],
+        record_id: params["id"],
+        step: params["step"],
+        told: nil,
+        pressed: 0
+      )
 
     {:ok, new_socket}
   end
@@ -25,6 +35,9 @@ defmodule MishkaGervaz.Test.Web.StepPageLive do
   @impl true
   def handle_info({:put_flash, kind, message}, socket),
     do: {:noreply, put_flash(socket, kind, message)}
+
+  def handle_info({:step_pressed, _values}, socket),
+    do: {:noreply, update(socket, :pressed, &(&1 + 1))}
 
   def handle_info({:form_saved, mode, record}, socket) do
     new_socket =
@@ -53,9 +66,11 @@ defmodule MishkaGervaz.Test.Web.StepPageLive do
       record_id={@record_id}
       step={@step}
       notify_step={true}
+      pressed={@pressed}
     >
       <:in_step :let={form} name={:content}>
         <p id="content-extra">Editing as {form.state.mode}</p>
+        <p id="opened">{form.state.opened}</p>
       </:in_step>
     </.live_component>
     """

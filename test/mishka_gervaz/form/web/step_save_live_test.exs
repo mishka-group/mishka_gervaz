@@ -71,6 +71,16 @@ defmodule MishkaGervaz.Form.Web.StepSaveLiveTest do
       assert text(view, "#step") == "content"
     end
 
+    test "goes straight to the next step: a page drawn before it hears the save leaves the form be" do
+      view = open("/steps")
+
+      next(view, %{"title" => "Draft"})
+
+      assert shown_step(view) == ["content"]
+      assert text(view, "#content-extra") == "Editing as update"
+      assert text(view, "#opened") == "1"
+    end
+
     test "reads Saving…, or its step's loading_label, beside a spinner while it runs" do
       view = open("/steps")
       busy = ~s|#{@next} [data-role="gervaz-working-busy"]|

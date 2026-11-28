@@ -7,7 +7,9 @@ defmodule MishkaGervaz.Test.Web.StepItem do
     * `:content` — the body, also `save true`; the step the page adds its own markup to;
     * `:review` — the note.
 
-  Its update refuses the body `refused` only when it runs, never while the form validates.
+  Its update refuses the body `refused` only when it runs, never while the form validates. Each
+  save tells the page it was pressed (`{:step_pressed, values}`, from `before_save`), as a page
+  that follows what the form sends does.
   """
 
   use Ash.Resource,
@@ -47,6 +49,13 @@ defmodule MishkaGervaz.Test.Web.StepItem do
 
         group :review do
           fields [:note]
+        end
+      end
+
+      hooks do
+        before_save fn %{"form" => values} = params, _state ->
+          send(self(), {:step_pressed, values})
+          params
         end
       end
 

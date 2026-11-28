@@ -37,7 +37,9 @@ defmodule MishkaGervaz.Form.Web.Live do
 
   ## Optional Assigns
 
-  - `record_id` - ID of record to edit (nil for create mode)
+  - `record_id` - ID of record to edit (nil for create mode). The form moves to it when it changes
+    from what the page passed before; a render that passes the same value again leaves the form
+    on the record it is on, as one a step's Next saved. `reset: true` moves it in any case.
   - `defaults` - Map of default field values for create mode (e.g., `%{workspace_id: @workspace_id}`).
     A picker's default is saved only while the picker still holds it: once it is cleared, or emptied
     because a field it depends on changed, the save leaves it out.
@@ -255,8 +257,10 @@ defmodule MishkaGervaz.Form.Web.Live do
 
   Next on a wizard step that says `save true` (`MishkaGervaz.Form.Entities.Step`, "A step that
   saves") saves too, a create first and an update after, and the form stays on the saved record,
-  reloaded for editing, on the next step. A page that passes `record_id` keeps the record's id from
-  the `{:form_saved, :create, record}` it is sent, so its next render passes the same record:
+  reloaded for editing, on the next step, without drawing an empty first step in between: a render
+  of the page made before it heard the save, which passes the `record_id` it passed before, leaves
+  the form on the saved record. A page that passes `record_id` keeps the record's id from the
+  `{:form_saved, :create, record}` it is sent, so its next render passes the same record:
 
       def handle_info({:form_saved, :create, post}, socket),
         do: {:noreply, assign(socket, :post_id, post.id)}
@@ -463,6 +467,7 @@ defmodule MishkaGervaz.Form.Web.Live do
         |> assign(:notify_busy, Map.get(assigns, :notify_busy) == true)
         |> assign(:record_id, record_id)
         |> assign(:record_id_given?, Map.has_key?(assigns, :record_id))
+        |> assign(:passed_record_id, record_id)
         |> assign(:initialized, true)
         |> register_uploads(state, id)
         |> maybe_load_form(state, record_id)
@@ -474,7 +479,7 @@ defmodule MishkaGervaz.Form.Web.Live do
             |> start_over(record_id)
             |> open_step(Map.get(assigns, :open_step))
 
-          record_id != socket.assigns[:record_id] or
+          moves_record?(socket, assigns, record_id) or
               follows_defaults?(existing_state, defaults) ->
             updated_state =
               existing_state |> fresh_state() |> State.update(defaults: defaults)
@@ -496,9 +501,34 @@ defmodule MishkaGervaz.Form.Web.Live do
       socket
       |> put_navigation(assigns)
       |> follow_step(assigns, socket.assigns.form_state.opened != opened)
+      |> keep_passed_record_id(assigns)
 
     {:ok, new_socket}
   end
+
+  # The form moves to the `record_id` it is given when it is not the one open, and, on a form the
+  # page mounted with a `record_id`, when the page did not pass it before. A form that moved itself,
+  # to the record a step's Next just created, stays there while the page renders the id it passed
+  # before hearing `{:form_saved, ...}`. A form opened by `send_update/2` alone, a table's Edit,
+  # opens the record each time it is sent.
+  defp moves_record?(%{assigns: %{record_id: record_id}}, _assigns, record_id), do: false
+
+  defp moves_record?(
+         %{assigns: %{record_id_given?: true, passed_record_id: record_id}},
+         %{record_id: _},
+         record_id
+       ),
+       do: false
+
+  defp moves_record?(_socket, _assigns, _record_id), do: true
+
+  # What the page passed as `record_id`; a `reset` the form sends itself after a save is not the
+  # page's.
+  defp keep_passed_record_id(socket, %{record_id: record_id} = assigns)
+       when not is_map_key(assigns, :reset),
+       do: assign(socket, :passed_record_id, record_id)
+
+  defp keep_passed_record_id(socket, _assigns), do: socket
 
   # The step a save that kept its record open starts over on, see
   # `MishkaGervaz.Form.Web.Events.SubmitHandler.reopening/3`.
