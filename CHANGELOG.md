@@ -33,6 +33,12 @@
   `handle_info/2` for table realtime. It stops each broadcast it hands on; `halt: false` lets the
   page's own `handle_info/2` see it too, and a message no table follows goes on to the page.
   `MishkaGervaz.Table.Realtime.forward/1` does the same from a page's own `handle_info/2`
+- A `:tabs` filter draws its options as tabs, or as segments with `style :segments`, each with the
+  count of rows behind it, an All option first (`include_all`), as radio inputs in the table's
+  filter form, so a list's status tabs are one of its filters and follow the URL. The counts are
+  read in a task after the rows, and after each burst of realtime changes, under the table's other
+  filters but not the filter's own value: one `Ash.aggregate/3` call counts every option, or
+  `counts fn query -> %{value => count} end` counts them with an aggregate the resource gives
 
 ### Bug fixes:
 - A toast is read once by a screen reader: the toasts' container is the page's one polite live

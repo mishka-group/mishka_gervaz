@@ -29,6 +29,11 @@ defmodule MishkaGervaz.Table.Web.State do
   row action, less the rows taken out. The footer counts them (`MishkaGervaz.Table.Templates.Shared.table_counts/1`),
   so a row that comes in is counted once, and a row read again by Load more is not counted twice.
 
+  `filter_counts` holds, by filter name, the count of rows behind each option of the table's
+  `:tabs` filters, keyed by the option's value as text and `""` for its All option, read after
+  each load by `MishkaGervaz.Table.Web.DataLoader.count_filters/1`; a filter not yet counted has
+  no entry.
+
   `hidden_ids` holds the picked rows, of `selected_ids`, that the table's read no longer finds, such
   as rows a search hides. A bulk action reaches only the rows the read finds, so the bulk bar counts
   the picked rows without them and says how many the filters hide. A load that starts the list
@@ -215,6 +220,7 @@ defmodule MishkaGervaz.Table.Web.State do
     :sort_fields,
     :archive_status,
     :relation_filter_state,
+    :filter_counts,
     :selected_ids,
     :excluded_ids,
     :hidden_ids,
@@ -260,6 +266,7 @@ defmodule MishkaGervaz.Table.Web.State do
           sort_fields: list({atom(), :asc | :desc}),
           archive_status: archive_status(),
           relation_filter_state: %{atom() => map()},
+          filter_counts: %{atom() => %{String.t() => non_neg_integer()}},
           selected_ids: MapSet.t(any()),
           excluded_ids: MapSet.t(any()),
           hidden_ids: MapSet.t(any()),
@@ -480,6 +487,7 @@ defmodule MishkaGervaz.Table.Web.State do
           sort_fields: StateHelpers.get_default_sort(config, columns),
           archive_status: :active,
           relation_filter_state: %{},
+          filter_counts: %{},
           selected_ids: MapSet.new(),
           excluded_ids: MapSet.new(),
           hidden_ids: MapSet.new(),

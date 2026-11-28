@@ -18,6 +18,7 @@ defmodule MishkaGervaz.Table.Entities.Filter do
           | :date
           | :date_range
           | :relation
+          | :tabs
 
   @type relation_mode :: :static | :search | :search_multi
 
@@ -46,6 +47,9 @@ defmodule MishkaGervaz.Table.Entities.Filter do
           apply: (Ash.Query.t(), any(), map() -> Ash.Query.t()) | nil,
           mode: relation_mode(),
           page_size: pos_integer(),
+          include_all: boolean() | String.t(),
+          counts: boolean() | (Ash.Query.t() -> map()),
+          style: :tabs | :segments,
           ui: __MODULE__.Ui.t() | nil,
           preload: __MODULE__.Preload.t() | nil,
           type_module: module() | nil,
@@ -77,6 +81,9 @@ defmodule MishkaGervaz.Table.Entities.Filter do
     apply: nil,
     mode: :static,
     page_size: 20,
+    include_all: true,
+    counts: true,
+    style: :tabs,
     ui: nil,
     preload: nil,
     type_module: nil,
@@ -90,7 +97,8 @@ defmodule MishkaGervaz.Table.Entities.Filter do
     :number,
     :date,
     :date_range,
-    :relation
+    :relation,
+    :tabs
   ]
 
   @opt_schema [
@@ -238,6 +246,32 @@ defmodule MishkaGervaz.Table.Entities.Filter do
       type: :pos_integer,
       default: 20,
       doc: "Number of options per page when using paginated modes."
+    ],
+    include_all: [
+      type: {:or, [:boolean, :string]},
+      default: true,
+      doc: """
+      For a `:tabs` filter: draw an All option first, which takes the filter off. `true` names it
+      "All", a string names it with that text, `false` draws none.
+      """
+    ],
+    counts: [
+      type: {:or, [:boolean, {:fun, 1}]},
+      default: true,
+      doc: """
+      For a `:tabs` filter: the count of rows drawn beside each option, read after each load under
+      the table's other filters. `true` counts them in one `Ash.aggregate/3` call, one count per
+      option (one query on a data layer such as AshPostgres). A function
+      `fn query -> %{value => count} end` counts them itself, from the table's read query without
+      this filter, for a resource that gives its own aggregate; `""` (or `:all`) keys the All
+      option's count. `false` counts nothing.
+      """
+    ],
+    style: [
+      type: {:in, [:tabs, :segments]},
+      default: :tabs,
+      doc:
+        "For a `:tabs` filter: drawn as underlined `:tabs` on a row of their own, or as compact `:segments`."
     ]
   ]
 

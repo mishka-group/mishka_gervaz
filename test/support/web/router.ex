@@ -22,6 +22,8 @@ defmodule MishkaGervaz.Test.Web.Router do
       read by a master, or with `?site=<id>` by that site's admin.
     * `/tally` — the same page with a table of `MishkaGervaz.Test.Web.TallyItem`, which follows
       `MishkaGervaz.Test.Web.TallyMark` over realtime.
+    * `/queue` — the same page with a table of `MishkaGervaz.Test.Web.QueueItem`, with `:tabs`
+      filters that count their options.
     * `/orders` — `MishkaGervaz.Test.Web.ViewsPageLive`, a table and a named view of it on one page.
     * `/wizard` — `MishkaGervaz.Test.Web.FormPageLive`, a page with the wizard form of
       `MishkaGervaz.Test.Web.WizardItem`.
@@ -61,6 +63,7 @@ defmodule MishkaGervaz.Test.Web.Router do
     live "/desk", MishkaGervaz.Test.Web.TablePageLive, :desk
     live "/ledger", MishkaGervaz.Test.Web.TablePageLive, :ledger
     live "/tally", MishkaGervaz.Test.Web.TablePageLive, :tally
+    live "/queue", MishkaGervaz.Test.Web.TablePageLive, :queue
     live "/orders", MishkaGervaz.Test.Web.ViewsPageLive
     live "/wizard", MishkaGervaz.Test.Web.FormPageLive
     live "/plans", MishkaGervaz.Test.Web.PlanPageLive, :page

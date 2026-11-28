@@ -254,6 +254,14 @@ defmodule MishkaGervaz.Table.Templates.Shared do
     """
   end
 
+  defp render_toolbar_filter(%{filter: %{type: :tabs}} = assigns) do
+    ~H"""
+    <div class={["min-w-0", toolbar_tabs_class(@filter)]}>
+      {render_tabs(@filter, @state, @static)}
+    </div>
+    """
+  end
+
   defp render_toolbar_filter(assigns) do
     ~H"""
     <div class="order-2 min-w-0 flex-none [&_label]:sr-only">
@@ -766,6 +774,14 @@ defmodule MishkaGervaz.Table.Templates.Shared do
     """
   end
 
+  defp render_enabled_filter(%{filter: %{type: :tabs}} = assigns) do
+    ~H"""
+    <div class="min-w-0 basis-full">
+      {render_tabs(@filter, @state, @static)}
+    </div>
+    """
+  end
+
   defp render_enabled_filter(assigns) do
     filter = assigns.filter
 
@@ -915,6 +931,23 @@ defmodule MishkaGervaz.Table.Templates.Shared do
 
   defp filter_label(filter),
     do: resolve_ui_label(filter) || translate_text(Phoenix.Naming.humanize(filter.name))
+
+  # A `:tabs` filter's group, given its id, its label and the counts read so far.
+  defp render_tabs(filter, state, static) do
+    base = if is_struct(filter), do: Map.from_struct(filter), else: filter
+
+    base
+    |> Map.put(:input_id, filter_input_id(static, filter))
+    |> Map.put(:label, filter_label(filter))
+    |> Map.put(:option_counts, Map.get(state.filter_counts || %{}, filter.name))
+    |> MishkaGervaz.Table.Types.Filter.Tabs.render_input(
+      Map.get(state.filter_values, filter.name),
+      static.ui_adapter
+    )
+  end
+
+  defp toolbar_tabs_class(%{style: :segments}), do: "order-2 flex-none"
+  defp toolbar_tabs_class(_tabs), do: "order-0 basis-full"
 
   defp filter_input_id(static, filter), do: "#{static.id}-filter-#{filter.name}"
 
@@ -2478,6 +2511,7 @@ defmodule MishkaGervaz.Table.Templates.Shared do
 
   Returns `{visible_chips, has_any_active_filters}` where:
   - `visible_chips` excludes `visible: false` filters (hidden from UI but still active in state)
+    and `:tabs` filters, whose chosen tab already shows the value
   - `has_any_active_filters` is true if any filter has a value (including hidden ones)
 
   Use `has_any_active_filters` for the "Clear all" button visibility so users can always
@@ -2493,7 +2527,8 @@ defmodule MishkaGervaz.Table.Templates.Shared do
     chips =
       all_active
       |> Enum.reject(fn {name, _v} ->
-        match?(%{visible: false}, Enum.find(static.filters, &(&1.name == name)))
+        match?(%{visible: false}, Enum.find(static.filters, &(&1.name == name))) or
+          match?(%{type: :tabs}, Enum.find(static.filters, &(&1.name == name)))
       end)
       |> Enum.map(fn {name, value} ->
         filter = Enum.find(static.filters, &(&1.name == name))

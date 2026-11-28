@@ -719,7 +719,7 @@ Define a filter input.
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`name`](#mishka_gervaz-table-filters-filter-name){: #mishka_gervaz-table-filters-filter-name .spark-required} | `atom` |  | Filter identifier. |
-| [`type`](#mishka_gervaz-table-filters-filter-type){: #mishka_gervaz-table-filters-filter-type } | `:text \| :select \| :boolean \| :number \| :date \| :date_range \| :relation \| module` | `:text` | Filter type. Can be a built-in type atom or a custom module implementing FilterType behaviour. Built-in types: :text, :select, :boolean, :number, :date, :date_range, :relation Custom type example:     filter :category, type: MyApp.Table.Filters.TreeSelect |
+| [`type`](#mishka_gervaz-table-filters-filter-type){: #mishka_gervaz-table-filters-filter-type } | `:text \| :select \| :boolean \| :number \| :date \| :date_range \| :relation \| :tabs \| module` | `:text` | Filter type. Can be a built-in type atom or a custom module implementing FilterType behaviour. Built-in types: :text, :select, :boolean, :number, :date, :date_range, :relation, :tabs Custom type example:     filter :category, type: MyApp.Table.Filters.TreeSelect |
 ### Options
 
 | Name | Type | Default | Docs |
@@ -745,6 +745,9 @@ Define a filter input.
 | [`apply`](#mishka_gervaz-table-filters-filter-apply){: #mishka_gervaz-table-filters-filter-apply } | `(any, any, any -> any)` |  | Custom apply function `fn query, value, assigns -> query`. |
 | [`mode`](#mishka_gervaz-table-filters-filter-mode){: #mishka_gervaz-table-filters-filter-mode } | `:static \| :load_more \| :search \| :search_multi` | `:static` | Loading mode for relation filters. - `:static` - Load all options at once (default, for small datasets) - `:load_more` - Initial page with "Load more" button - `:search` - Type to search with pagination (single select) - `:search_multi` - Type to search with pagination (multi select) |
 | [`page_size`](#mishka_gervaz-table-filters-filter-page_size){: #mishka_gervaz-table-filters-filter-page_size } | `pos_integer` | `20` | Number of options per page when using paginated modes. |
+| [`include_all`](#mishka_gervaz-table-filters-filter-include_all){: #mishka_gervaz-table-filters-filter-include_all } | `boolean \| String.t` | `true` | For a `:tabs` filter: draw an All option first, which takes the filter off. `true` names it "All", a string names it with that text, `false` draws none. |
+| [`counts`](#mishka_gervaz-table-filters-filter-counts){: #mishka_gervaz-table-filters-filter-counts } | `boolean \| (any -> any)` | `true` | For a `:tabs` filter: the count of rows drawn beside each option, read after each load under the table's other filters. `true` counts them in one `Ash.aggregate/3` call, one count per option (one query on a data layer such as AshPostgres). A function `fn query -> %{value => count} end` counts them itself, from the table's read query without this filter, for a resource that gives its own aggregate; `""` (or `:all`) keys the All option's count. `false` counts nothing. |
+| [`style`](#mishka_gervaz-table-filters-filter-style){: #mishka_gervaz-table-filters-filter-style } | `:tabs \| :segments` | `:tabs` | For a `:tabs` filter: drawn as underlined `:tabs` on a row of their own, or as compact `:segments`. |
 
 
 ### mishka_gervaz.table.filters.filter.ui

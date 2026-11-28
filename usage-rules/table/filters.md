@@ -31,7 +31,7 @@ Generated from the schema, always current:
 - Resource — [`mishka_gervaz.table.filters`](https://hexdocs.pm/mishka_gervaz/dsl-mishkagervaz-resource.html#mishka_gervaz-table-filters) · [`mishka_gervaz.table.filters.filter`](https://hexdocs.pm/mishka_gervaz/dsl-mishkagervaz-resource.html#mishka_gervaz-table-filters-filter) · [`mishka_gervaz.table.filters.filter.ui`](https://hexdocs.pm/mishka_gervaz/dsl-mishkagervaz-resource.html#mishka_gervaz-table-filters-filter-ui) · [`mishka_gervaz.table.filters.filter.preload`](https://hexdocs.pm/mishka_gervaz/dsl-mishkagervaz-resource.html#mishka_gervaz-table-filters-filter-preload)
 
 **Types:** `:text` (default) · `:select` · `:boolean` · `:number` · `:date` · `:date_range` ·
-`:relation` · or a module implementing `MishkaGervaz.Table.Behaviours.FilterType`
+`:relation` · `:tabs` · or a module implementing `MishkaGervaz.Table.Behaviours.FilterType`
 ([../customization/types.md](../customization/types.md)).
 
 `:text` matches part of a value **without case**, and a `%` or `_` in the term is that character —
@@ -61,11 +61,48 @@ the same way. Anything else — a word boundary, a prefix only — is a custom `
 | `apply` | `fn query, value, state -> query` | — | how the value filters the **main query** |
 | `mode` | `:static` \| `:load_more` \| `:search` \| `:search_multi` | `:static` | relation loading |
 | `page_size` | pos int | `20` | paginated modes |
+| `include_all` | bool \| string | `true` | `:tabs` — an All option first; a string names it |
+| `counts` | bool \| `fn query -> %{value => n}` | `true` | `:tabs` — the count beside each option |
+| `style` | `:tabs` \| `:segments` | `:tabs` | `:tabs` — underlined row, or compact segments |
 
 `ui`: `label` · `placeholder` · `prompt` (`"Select..."`) · `disabled_prompt` · `icon` ·
 `debounce` (`300`) · `extra`.
 
 `preload do always/master/tenant end` inside a relation filter loads what `display_field` reads.
+
+## Tabs with counts: `:tabs`
+
+A status list's tabs ("All 120 · Paid 98 · Refunded 12 · Failed 10") are a filter of the table,
+not markup the page draws beside it:
+
+```elixir
+filter :status, :tabs do
+  options [{"Paid", "paid"}, {"Refunded", "refunded"}, {"Failed", "failed"}]  # or the attribute's one_of
+  include_all "All orders"                 # false: no All option
+  style :segments                          # :tabs (default) is a row of its own above the toolbar
+end
+```
+
+Each option is a radio input in the table's filter form, so choosing one filters like a `:select`,
+syncs to the URL (`filter_status=paid`), and reads as one group named by the filter's label. A
+`:tabs` filter draws no active-filter chip — the chosen tab shows it.
+
+**Counts are lazy.** They are read in a task of their own after each load that starts the list,
+and after each burst of realtime changes, so rows draw first and the counts follow (each option
+shows a placeholder meanwhile). They count under the table's other filters, search, view,
+`path_params`, `on_load` and tenant, but **not** the filter's own value — each tab says how many
+rows choosing it shows. By default one `Ash.aggregate/3` call counts every option (one count per
+option, filtered as the filter filters), which AshPostgres reads in one query; a data layer that
+cannot falls back to an `Ash.count` per option. A resource that gives its own aggregate counts them:
+
+```elixir
+filter :status, :tabs do
+  counts fn query -> MyApp.Orders.counts_by_status(query) end   # %{"paid" => 98, :all => 120}
+end
+```
+
+`""` or `:all` keys the All option. `counts false` draws none. The counts land in
+`state.filter_counts` (`DataLoader.count_filters/1`, `load_filter_counts/1`).
 
 ## Cascading filters
 

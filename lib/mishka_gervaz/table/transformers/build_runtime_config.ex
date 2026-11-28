@@ -418,6 +418,9 @@ defmodule MishkaGervaz.Table.Transformers.BuildRuntimeConfig do
       apply: filter.apply,
       mode: filter.mode || :static,
       page_size: filter.page_size || 20,
+      include_all: default_if_nil(filter.include_all, true),
+      counts: default_if_nil(filter.counts, true),
+      style: filter.style || :tabs,
       type_module: filter.type_module,
       id_type: id_type,
       ui: maybe_ui(ui, &filter_ui_to_map/1, &has_filter_ui_values?/1),
@@ -428,7 +431,7 @@ defmodule MishkaGervaz.Table.Transformers.BuildRuntimeConfig do
   defp resolve_filter_options(%{options: opts}, _) when not is_nil(opts), do: opts
 
   defp resolve_filter_options(%{type: type, source: src, name: name}, ash_attrs)
-       when type in [:select, :multi_select] do
+       when type in [:select, :multi_select, :tabs] do
     attr_name = src || name
 
     case ash_attrs[attr_name] do

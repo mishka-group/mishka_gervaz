@@ -24,6 +24,9 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
   `MishkaGervaz.Test.Web.TallyMark` with `also`. `send(view.pid, {:touch, ids})` hands the ids to
   `MishkaGervaz.Table.Web.Live.touch/2`.
 
+  On `/queue` the table is of `MishkaGervaz.Test.Web.QueueItem`, whose `:tabs` filters count their
+  options.
+
   Every route puts `MishkaGervaz.Table.Realtime.attach/2` on the page, with `halt: false` when the
   URL carries `?pass=1`, so the realtime broadcasts reach the tables with no forwarding of the
   page's own. The page also subscribes to `tally_page`, a topic no table follows, and counts every
@@ -48,6 +51,7 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
     MixedItem,
     OffsetItem,
     PlainItem,
+    QueueItem,
     ShelfItem,
     TallyItem
   }
@@ -144,5 +148,6 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
   defp resource(:desk), do: DeskItem
   defp resource(:ledger), do: LedgerItem
   defp resource(:tally), do: TallyItem
+  defp resource(:queue), do: QueueItem
   defp resource(_items), do: GatedItem
 end

@@ -14,6 +14,7 @@ defmodule MishkaGervaz.Table.Types.Filter do
   - `:date` - Date picker
   - `:date_range` - Date range picker
   - `:relation` - Relationship select (auto-loads options)
+  - `:tabs` - Tabs or segments, one per option, each with its count of rows
 
   ## Usage in DSL
 
@@ -39,7 +40,8 @@ defmodule MishkaGervaz.Table.Types.Filter do
       number: Filter.Number,
       date: Filter.Date,
       date_range: Filter.DateRange,
-      relation: Filter.Relation
+      relation: Filter.Relation,
+      tabs: Filter.Tabs
     },
     default: Filter.Text
 
