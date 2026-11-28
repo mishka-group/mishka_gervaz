@@ -1279,18 +1279,29 @@ defmodule MishkaGervaz.Form.Templates.Standard do
   defp nested_span_class(4), do: "col-span-full lg:col-span-4"
   defp nested_span_class(_), do: nil
 
-  defp busy_label(button, static) do
-    cond do
-      is_map(button) and not is_nil(button[:loading_label]) ->
-        resolve_label(button[:loading_label])
+  # What the submit reads while it runs: its `loading_label`, "Uploading…" while a chosen file has
+  # not reached the server yet, which the save sends or waits for, and "Saving…" otherwise.
+  defp busy_label(%{loading_label: label}, _assigns) when not is_nil(label),
+    do: resolve_label(label)
 
-      static.uploads not in [nil, []] ->
-        dgettext("mishka_gervaz", "Uploading…")
-
-      true ->
-        dgettext("mishka_gervaz", "Saving…")
-    end
+  defp busy_label(_button, assigns) do
+    if files_to_send?(assigns),
+      do: dgettext("mishka_gervaz", "Uploading…"),
+      else: dgettext("mishka_gervaz", "Saving…")
   end
+
+  defp files_to_send?(%{static: %{uploads: [_ | _] = uploads, id: id}} = assigns) do
+    refs = assigns[:uploads] || %{}
+
+    Enum.any?(uploads, fn upload ->
+      case refs[namespaced_upload_name(upload.name, id)] do
+        %{entries: entries} -> Enum.any?(entries, &(not &1.done?))
+        _none -> false
+      end
+    end)
+  end
+
+  defp files_to_send?(_assigns), do: false
 
   defp working_label(%{loading_label: label}) when not is_nil(label), do: resolve_label(label)
   defp working_label(_button), do: dgettext("mishka_gervaz", "Working…")
@@ -1366,7 +1377,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
     assigns =
       assigns
       |> assign(:submit_label, submit_label)
-      |> assign(:submit_busy_label, busy_label(submit_button, assigns.static))
+      |> assign(:submit_busy_label, busy_label(submit_button, assigns))
       |> assign(:discard_busy_label, working_label(discard_button))
       |> assign(:cancel_busy_label, working_label(cancel_button))
       |> assign(:next_busy_label, next_busy_label(assigns.static, state))

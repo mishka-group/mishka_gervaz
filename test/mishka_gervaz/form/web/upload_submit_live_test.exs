@@ -44,6 +44,26 @@ defmodule MishkaGervaz.Form.Web.UploadSubmitLiveTest do
     view
   end
 
+  describe "the save's working word" do
+    @busy ~s|#crate-form button[type="submit"] [data-role="gervaz-working-busy"]|
+
+    test "reads Saving… with no file chosen and Uploading… only while a file is on its way" do
+      view = open()
+      assert has_element?(view, @busy, "Saving…")
+
+      manifest =
+        file_input(view, @form, :manifest_crate, [
+          %{name: "manifest.txt", content: "first contents", type: "text/plain"}
+        ])
+
+      render_upload(manifest, "manifest.txt", 50)
+      assert has_element?(view, @busy, "Uploading…")
+
+      render_upload(manifest, "manifest.txt", 50)
+      assert has_element?(view, @busy, "Saving…")
+    end
+  end
+
   describe "a save that fails" do
     test "keeps the dropped file, so the next save hands it over" do
       view = open() |> drop("manifest.txt", "first contents")

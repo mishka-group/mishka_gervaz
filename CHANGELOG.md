@@ -48,9 +48,9 @@
   bulk actions, Load more and Load earlier, the pager's buttons and a toast's Undo take no pointer
   while LiveView marks them `phx-click-loading` or `phx-submit-loading`, and read a working word
   beside a spinner, stacked in the button's place so it keeps its width and its icon and shown
-  after 150 ms. The word is the submit button's `loading_label` ("Saving…" or "Uploading…" by
-  default), a step's `ui do loading_label ... end` for its Next ("Saving…" on a step that saves,
-  "Working…" on any other), `discard`'s `loading_label`, a row or bulk action's `ui do
+  after 150 ms. The word is the submit button's `loading_label` ("Saving…" by default, and
+  "Uploading…" while a chosen file has not finished uploading), a step's `ui do loading_label ...
+  end` for its Next ("Saving…" on a step that saves, "Working…" on any other), `discard`'s `loading_label`, a row or bulk action's `ui do
   loading_label ... end` and a question's `loading_label`, each "Working…" by default. A drawer's,
   a sheet's or a window's `:actions` and `:footer` dim the page's own buttons the same way, and a
   form's dropzone takes no file while its files upload or the form saves.
