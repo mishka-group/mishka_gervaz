@@ -58,6 +58,9 @@
   buttons the same look. No `phx-disable-with` is used, so a button's icon is never lost
 
 ### Bug fixes:
+- A table that keeps a count (`:numbered`, or `show_total true`) reads a first page that holds its
+  whole list with no count query: the total is the number of rows read, so a short list costs one
+  query. A full first page, a later page and Load more are counted as before
 - A toast is read once by a screen reader: the toasts' container is the page's one polite live
   region, and a toast inside it no longer carries a `role="status"` of its own
 - `MishkaGervaz.Table.Web.Live.reorder/2` draws a row that is still arriving: a page that hands the

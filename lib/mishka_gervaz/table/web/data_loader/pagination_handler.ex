@@ -77,6 +77,13 @@ defmodule MishkaGervaz.Table.Web.DataLoader.PaginationHandler do
       A load of a table with `keep_loaded_records true` that starts its list afresh at page N of a
       list that grows (Load more and infinite), such as one opened at page N or reloaded after a
       bulk action, reads the first N pages, so the rows the reader had stay.
+
+      A page read from the first row that needs a total reads its rows first, without a count.
+      When the read has no more rows after them, the total is the number of rows it returned, so
+      a table that fits on its first page costs one query. When it has more, they are counted
+      after the read, as `load_total/4` counts. The count runs alongside the read, as Ash runs
+      `count: true`, for a later page or Load more, for a page read after a keyset, for a table
+      whose last total is larger than the page, and for a read `load_total/4` counts by reading.
       """
       @spec load_page(State.t(), Ash.Query.t(), integer(), atom(), any()) ::
               {integer(), Ash.Page.page() | map(), boolean(), map()} | {:error, Ash.Error.t()}
@@ -105,7 +112,8 @@ defmodule MishkaGervaz.Table.Web.DataLoader.PaginationHandler do
             Ash.Query.for_read(query, action, %{}, actor: state.current_user, tenant: tenant)
 
           read_query
-          |> read_page(
+          |> read_counted_page(
+            state,
             keyset_opts(state, kind, read_query, page_size, count?),
             page_opts(state, kind, page, page_size, pagination_type, count?, keep?)
           )
@@ -184,6 +192,39 @@ defmodule MishkaGervaz.Table.Web.DataLoader.PaginationHandler do
       defp cursor(%State{after_keyset: keyset}, :more), do: {:after, keyset}
       defp cursor(%State{before_keyset: keyset}, :earlier), do: {:before, keyset}
       defp cursor(_state, :reset), do: nil
+
+      @spec read_counted_page(Ash.Query.t(), State.t(), keyword() | nil, keyword()) ::
+              {:ok, Ash.Page.page()} | {:error, Ash.Error.t()}
+      defp read_counted_page(query, state, nil, page_opts) do
+        if count_from_rows?(query, state, page_opts) do
+          with {:ok, page} <- read_page(query, nil, Keyword.put(page_opts, :count, false)),
+               do: count_page(page, query, page_opts)
+        else
+          read_page(query, nil, page_opts)
+        end
+      end
+
+      defp read_counted_page(query, _state, keyset_opts, page_opts),
+        do: read_page(query, keyset_opts, page_opts)
+
+      @spec count_from_rows?(Ash.Query.t(), State.t(), keyword()) :: boolean()
+      defp count_from_rows?(query, %State{total_count: total}, page_opts) do
+        page_opts[:count] == true and page_opts[:offset] == 0 and
+          not (is_integer(total) and total > page_opts[:limit]) and
+          not count_by_reading?(query, true)
+      end
+
+      @spec count_page(Ash.Page.page(), Ash.Query.t(), keyword()) ::
+              {:ok, Ash.Page.page()} | {:error, Ash.Error.t()}
+      defp count_page(%{more?: false, results: rows} = page, _query, _page_opts),
+        do: {:ok, %{page | count: length(rows)}}
+
+      defp count_page(page, query, page_opts) do
+        case count_rows(query, true) do
+          {:ok, count} -> {:ok, %{page | count: count}}
+          :error -> read_page(query, nil, page_opts)
+        end
+      end
 
       @spec read_page(Ash.Query.t(), keyword() | nil, keyword()) ::
               {:ok, Ash.Page.page()} | {:error, Ash.Error.t()}
@@ -339,8 +380,9 @@ defmodule MishkaGervaz.Table.Web.DataLoader.PaginationHandler do
       Whether this read should ask the data layer for a total count.
 
       `:numbered` always needs one to size its page list. Any other type needs one only if the table
-      asked to show a total (`pagination do ui do show_total true end end`) — counting is a second
-      query, and the read must be `countable`, so it stays opt-in.
+      asked to show a total (`pagination do ui do show_total true end end`) — counting can be a
+      second query, and the read must be `countable`, so it stays opt-in. A first page with no rows
+      after it is counted from its rows, with no second query (see `load_page/5`).
       """
       @spec count_requested?(State.t(), atom()) :: boolean()
       def count_requested?(_state, :numbered), do: true
