@@ -10,7 +10,7 @@ defmodule MishkaGervaz.Table.Transformers.ResolveColumns do
   - Infers column sources if not explicitly specified
   - Detects required preloads from relationship sources
   - Resolves each named `view`'s columns the same way and persists them, with the view's own
-    `empty_state` entity or `nil`, as `:mishka_gervaz_views`, keyed by the view's name
+    `empty_state` entity or `nil` and its `show_total`, as `:mishka_gervaz_views`, keyed by the view's name
 
   See `MishkaGervaz.Table.Entities.Column`,
   `MishkaGervaz.Table.Entities.AutoColumns`,
@@ -266,6 +266,7 @@ defmodule MishkaGervaz.Table.Transformers.ResolveColumns do
       column_order: column_set.column_order,
       default_sort: column_set.default_sort,
       empty_state: view_empty_state(view.empty_state),
+      show_total: view.show_total,
       detected_preloads: columns |> Enum.flat_map(&extract_preloads(&1.source)) |> Enum.uniq()
     }
   end

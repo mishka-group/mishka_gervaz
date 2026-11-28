@@ -48,6 +48,7 @@ end
 | `filter` | Ash expression \| keyword list | applied to every read of the view, under the reader's own filters; the reader cannot clear it |
 | `columns` | block | `column` entities, `column_order` and `default_sort`, as in the table's [`columns`](columns.md); no `auto_columns` |
 | `empty_state` | entity | the options of the table's [`empty_state`](states.md); shown in place of the table's whole, action included, when the view is mounted |
+| `show_total` | boolean | unset keeps the table's [`pagination ui show_total`](pagination.md); `false` reads no count for a `:load_more` or `:infinite` table (a `:numbered` one always counts) |
 
 ## Its own empty state
 
@@ -71,9 +72,24 @@ view :latest do
 end
 ```
 
+## No total where none is shown
+
+A view drawn where its total is never seen, such as a card of the newest rows with its footer
+hidden, sets `show_total false` and saves the table's count query. The table keeps its own total.
+
+```elixir
+view :latest do
+  show_total false
+
+  columns do
+    column :number
+  end
+end
+```
+
 ## What a view keeps from the table
 
-Everything but its columns, base filter and own empty state: `identity`, `source` (the read
+Everything but its columns, base filter, own empty state and `show_total`: `identity`, `source` (the read
 action too), `filters`, `row_actions`, `bulk_actions`, `pagination`, `realtime`, `url_sync`,
 `presentation`, and `empty_state` when it sets none. Rows still arrive through the stream, read async, page by page. A view preloads
 what its own columns need, not what only the table's columns need.

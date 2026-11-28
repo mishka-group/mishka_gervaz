@@ -251,6 +251,7 @@ defmodule MishkaGervaz.Table.Transformers.BuildRuntimeConfig do
         default_sort: view.default_sort
       },
       empty_state: view_empty_state(view.empty_state),
+      show_total: view.show_total,
       detected_preloads: view.detected_preloads
     }
   end

@@ -593,8 +593,8 @@ defmodule MishkaGervaz.Table.Web.State do
       @doc """
       Draws the view `view` of the resource's table (`view :name do … end`) instead of the table's
       own columns: its columns, their order and default sort, its base filter on every read, and
-      its own empty state in `config.empty_state` when it sets one. Everything else stays the
-      table's. `nil` leaves the state as it is.
+      its own empty state in `config.empty_state` when it sets one, and its `show_total` in
+      `pagination_ui` when it sets one. Everything else stays the table's. `nil` leaves the state as it is.
 
       Raises `ArgumentError` when the resource declares no view of that name. Call this at init,
       before the URL state is applied, so a sort from the address is checked against the view's
@@ -627,6 +627,7 @@ defmodule MishkaGervaz.Table.Web.State do
                 columns: columns,
                 sortable_columns: StateHelpers.get_sortable_columns(columns),
                 sort_field_map: StateHelpers.build_sort_field_map(columns),
+                pagination_ui: view_pagination_ui(static.pagination_ui, view_config),
                 view: view
             }
 
@@ -642,6 +643,11 @@ defmodule MishkaGervaz.Table.Web.State do
         do: Map.put(config, :empty_state, empty_state)
 
       defp put_view_empty_state(config, _view_keeps_the_tables), do: config
+
+      defp view_pagination_ui(%{} = ui, %{show_total: show_total}) when is_boolean(show_total),
+        do: %{ui | show_total: show_total}
+
+      defp view_pagination_ui(ui, _view_keeps_the_tables), do: ui
 
       defp override_url_sync(%{static: %{url_sync_config: config} = static} = state, false)
            when is_map(config),

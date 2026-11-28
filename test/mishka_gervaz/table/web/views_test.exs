@@ -10,6 +10,7 @@ defmodule MishkaGervaz.Table.Web.ViewsTest do
   import Phoenix.LiveViewTest
 
   alias MishkaGervaz.Resource.Info.Table, as: Info
+  alias MishkaGervaz.Table.Web.DataLoader.PaginationHandler.Default, as: PaginationHandler
   alias MishkaGervaz.Table.Web.State
   alias MishkaGervaz.Test.Resources.ViewedOrder
 
@@ -123,6 +124,21 @@ defmodule MishkaGervaz.Table.Web.ViewsTest do
                table.static.config.empty_state
 
       assert Info.view(ViewedOrder, :refunds).empty_state == nil
+    end
+
+    test "a view with show_total false keeps no total and asks for no count, a view without it keeps the table's" do
+      table = State.init("orders", ViewedOrder, @master)
+      latest = State.apply_view(table, :latest)
+      refunds = State.apply_view(table, :refunds)
+
+      assert table.static.pagination_ui.show_total
+      refute latest.static.pagination_ui.show_total
+      assert refunds.static.pagination_ui == table.static.pagination_ui
+      assert Info.view(ViewedOrder, :refunds).show_total == nil
+
+      refute PaginationHandler.count_requested?(latest, :load_more)
+      assert PaginationHandler.count_requested?(table, :load_more)
+      assert PaginationHandler.count_requested?(latest, :numbered)
     end
 
     test "a view the resource does not declare is refused" do

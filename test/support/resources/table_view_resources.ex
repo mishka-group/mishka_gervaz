@@ -3,8 +3,8 @@ defmodule MishkaGervaz.Test.Resources.ViewedOrder do
   An order table with named views: the table shows `:number`, `:customer` and `:total` by number,
   two to a page, and says "No orders found" when it is empty. The `:refunds` view shows `:number`,
   `:refund_reason` and `:amount_refunded` of refunded orders only, newest refund first, and keeps
-  the table's empty state. The `:latest` view shows `:number` and `:customer` and says
-  "No order yet." when it is empty.
+  the table's empty state. The `:latest` view shows `:number` and `:customer`, says
+  "No order yet." when it is empty and keeps no total.
   """
   use Ash.Resource,
     domain: MishkaGervaz.Test.Domain,
@@ -51,6 +51,7 @@ defmodule MishkaGervaz.Test.Resources.ViewedOrder do
       end
 
       view :latest do
+        show_total false
         empty_state message: "No order yet."
 
         columns do

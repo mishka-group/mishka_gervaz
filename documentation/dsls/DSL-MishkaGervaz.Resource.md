@@ -2216,6 +2216,7 @@ A named table over the same resource, with its own columns, base filter and empt
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`filter`](#mishka_gervaz-table-view-filter){: #mishka_gervaz-table-view-filter } | `any` |  | A base filter every read of the view applies, an Ash expression such as `expr(status == :refunded)` or a keyword list. The reader cannot clear it. |
+| [`show_total`](#mishka_gervaz-table-view-show_total){: #mishka_gervaz-table-view-show_total } | `boolean` |  | Whether the view keeps the table's total. `false` reads no count for a `:load_more` or `:infinite` table and shows no total; unset keeps the table's `pagination ui show_total`. |
 
 
 ### mishka_gervaz.table.view.columns

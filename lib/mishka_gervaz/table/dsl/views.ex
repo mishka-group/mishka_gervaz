@@ -40,6 +40,20 @@ defmodule MishkaGervaz.Table.Dsl.Views do
         end
       end
 
+  A view may also say whether it keeps the table's total, with `show_total`. A view drawn where
+  no total is shown, such as a card of the newest rows with its footer hidden, sets
+  `show_total false`, and a `:load_more` or `:infinite` table then reads no count for it; a view
+  that sets nothing keeps the table's `pagination ui show_total`. A `:numbered` table always
+  counts, to size its page list.
+
+      view :latest do
+        show_total false
+
+        columns do
+          column :number
+        end
+      end
+
   Everything else is the table's: filters, row and bulk actions, pagination, realtime and
   presentation.
   """
@@ -57,6 +71,11 @@ defmodule MishkaGervaz.Table.Dsl.Views do
       type: :any,
       doc:
         "A base filter every read of the view applies, an Ash expression such as `expr(status == :refunded)` or a keyword list. The reader cannot clear it."
+    ],
+    show_total: [
+      type: :boolean,
+      doc:
+        "Whether the view keeps the table's total. `false` reads no count for a `:load_more` or `:infinite` table and shows no total; unset keeps the table's `pagination ui show_total`."
     ]
   ]
 
