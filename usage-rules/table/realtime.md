@@ -21,19 +21,31 @@ end
 
 `enabled false` on a resource **beats** `true` on the domain: `false` is an answer, not an absence.
 
-## The parent LiveView still has one job
+## The page attaches the forwarder once
 
-The component subscribes itself, but broadcasts arrive at the **LiveView** process. Forward them:
+The component subscribes itself, but broadcasts arrive at the **LiveView** process. Put the
+forwarder on the page in `mount/3` and write no `handle_info/2` for table realtime:
 
 ```elixir
-def handle_info(
-      %Phoenix.Socket.Broadcast{
-        topic: "blog_post" <> _,
-        payload: %Ash.Notifier.Notification{} = notification
-      },
-      socket
-    ) do
-  send_update(MishkaGervaz.Table.Web.Live, id: "posts-table", pubsub_notification: notification)
+def mount(_params, _session, socket), do: {:ok, MishkaGervaz.Table.Realtime.attach(socket)}
+```
+
+It is an `attach_hook` on `:handle_info` (like `MishkaGervaz.Toast.attach/1`) that hands each
+broadcast carrying an Ash notification to every table of the page following its topic — a
+`%Phoenix.Socket.Broadcast{}` or `%{topic:, payload:}` by its prefix, a bare
+`%Ash.Notifier.Notification{}` by its resource — and stops it there. A message no table follows
+goes on to the page's own `handle_info/2`.
+
+**No double placement.** A page that attaches and still forwards by hand never sees the forwarded
+broadcasts (they are halted) — delete its forwarding clause. A page that needs them too, for a
+count beside the table, attaches with `halt: false` and must **not** `send_update` them to the
+tables again: a row handed twice in a burst is read once, but `on_realtime` would run twice. A page
+that keeps forwarding by hand does not attach, and can call `MishkaGervaz.Table.Realtime.forward/1`
+instead of naming each table:
+
+```elixir
+def handle_info(%Phoenix.Socket.Broadcast{} = broadcast, socket) do
+  MishkaGervaz.Table.Realtime.forward(broadcast)   # -> ids of the tables it reached
   {:noreply, socket}
 end
 ```
@@ -56,7 +68,7 @@ end
 
 The table subscribes to that resource's topics too (`prefix:created|updated|destroyed`, and the
 `prefix:<site_id>:…` ones for a user with a site), `prefix` defaulting to the resource's own
-`pub_sub` prefix. Its broadcasts are forwarded like the table's own.
+`pub_sub` prefix. Its broadcasts reach the table through the same forwarder as its own.
 
 Only rows the table **shows** are read again — an id of a row not shown is ignored, so another
 site's order never adds a row — through the table's own read, filters, view, `on_load` and tenant:
@@ -155,7 +167,7 @@ no JavaScript. The rows a load reads wear none. Turn it off with
 - [ ] Rows showing another resource follow it with `also`, or the page calls `touch/2`
 - [ ] `pubsub` reachable — set on the domain
 - [ ] Resource's Ash `pub_sub` notifier actually broadcasts on that prefix
-- [ ] Parent LiveView forwards `%Phoenix.Socket.Broadcast{}` via `send_update/2`
+- [ ] Page attaches `MishkaGervaz.Table.Realtime.attach/2` in `mount/3` (or forwards by hand — not both)
 - [ ] `visible` declared for any multitenant resource
 - [ ] `enabled false` on tables backed by a data layer with nothing to subscribe to
 - [ ] An `on_realtime` that halts and adds or removes rows calls `DataLoader.refresh_total/1`

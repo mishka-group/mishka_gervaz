@@ -246,20 +246,17 @@ max length — and returns `nil` when URL sync is disabled. `decode/4` takes ove
 
 ## Realtime
 
-The component subscribes itself; broadcasts land on the LiveView. Forward them:
+The component subscribes itself; broadcasts land on the LiveView. Attach the forwarder once and
+write no `handle_info/2` for them:
 
 ```elixir
-def handle_info(
-      %Phoenix.Socket.Broadcast{
-        topic: "blog_post" <> _,
-        payload: %Ash.Notifier.Notification{} = notification
-      },
-      socket
-    ) do
-  send_update(MishkaGervaz.Table.Web.Live, id: "posts-table", pubsub_notification: notification)
-  {:noreply, socket}
+def mount(_params, _session, socket) do
+  {:ok, socket |> MishkaGervaz.Table.Realtime.attach() |> MishkaGervaz.Toast.attach()}
 end
 ```
+
+`attach(socket, halt: false)` lets the page's `handle_info/2` see the forwarded broadcasts too —
+then it must not forward them itself. Details: [table/realtime.md](table/realtime.md).
 
 ## Auto-refresh
 
@@ -343,7 +340,7 @@ or a page; they carry their own exit transition in `phx-remove`, so they may sit
 - [ ] Form id from `FormInfo.component_id/1`, not a literal
 - [ ] `current_user` passed (the whole master/tenant split depends on it)
 - [ ] `handle_params` decodes `url_state` if the table declares `url_sync`
-- [ ] PubSub broadcasts forwarded if the table declares `realtime`
+- [ ] `MishkaGervaz.Table.Realtime.attach/2` in `mount/3` if the table declares `realtime`
 - [ ] `:gervaz_refresh` forwarded if the table declares `refresh`
 - [ ] `{:put_flash, kind, msg}` bridge present if any bulk hook flashes
 - [ ] `{:row_action, …}` / `{:bulk_action, …}` handled for every `:event` / `:parent` action

@@ -82,7 +82,13 @@ defmodule MishkaGervaz.Table.Web.Live do
   on the resource or domain. It uses `prefix` from the resource's realtime config and
   `pubsub` module from domain defaults.
 
-  The parent LiveView only needs to forward broadcast notifications to the component:
+  The broadcasts arrive at the page's process. `MishkaGervaz.Table.Realtime.attach/2` in the
+  page's `mount/3` hands each to the tables that follow it, so the page writes no `handle_info/2`
+  for them:
+
+      def mount(_params, _session, socket), do: {:ok, MishkaGervaz.Table.Realtime.attach(socket)}
+
+  A page may forward them itself instead (and then does not attach the forwarder):
 
       def handle_info(
             %Phoenix.Socket.Broadcast{topic: "site" <> _, payload: %Ash.Notifier.Notification{} = notification},
@@ -155,6 +161,7 @@ defmodule MishkaGervaz.Table.Web.Live do
 
   use Phoenix.LiveComponent
 
+  alias MishkaGervaz.Table.Realtime
   alias MishkaGervaz.Table.Web.{State, DataLoader, Events, Renderer, Refresh, UrlSync}
   alias MishkaGervaz.Resource.Info.Table, as: Info
   alias MishkaGervaz.Helpers
@@ -920,7 +927,8 @@ defmodule MishkaGervaz.Table.Web.Live do
 
   @spec subscribe_to_pubsub(State.t(), String.t()) :: :ok | nil
   defp subscribe_to_pubsub(
-         %State{static: %{config: config}, current_user: current_user} = state,
+         %State{static: %{config: config, resource: resource}, current_user: current_user} =
+           state,
          component_id
        ) do
     realtime = Map.get(config, :realtime) || %{}
@@ -928,13 +936,20 @@ defmodule MishkaGervaz.Table.Web.Live do
     prefix = Map.get(realtime, :prefix)
 
     if Map.get(realtime, :enabled, false) and not is_nil(pubsub) do
-      followed_prefixes = state |> followed() |> Enum.map(&followed_prefix/1)
+      also = followed(state)
 
-      [prefix | followed_prefixes]
-      |> Enum.reject(&is_nil/1)
-      |> Enum.uniq()
-      |> Enum.flat_map(&pubsub_topics_for_resource(&1, current_user))
-      |> Enum.each(&subscribe_once(pubsub, &1))
+      prefixes =
+        [prefix | Enum.map(also, &followed_prefix/1)]
+        |> Enum.reject(&is_nil/1)
+        |> Enum.uniq()
+
+      Realtime.follow(
+        component_id,
+        pubsub,
+        prefixes,
+        [resource | Enum.map(also, & &1.resource)],
+        current_user
+      )
 
       if prefix, do: Process.put({:mishka_gervaz_component, prefix}, component_id)
     end
@@ -943,44 +958,6 @@ defmodule MishkaGervaz.Table.Web.Live do
   @spec followed_prefix(map()) :: String.t() | nil
   defp followed_prefix(%{prefix: prefix}) when is_binary(prefix), do: prefix
   defp followed_prefix(%{resource: resource}), do: Ash.Notifier.PubSub.Info.prefix(resource)
-
-  # The page's process subscribes to a topic once, however many of its tables follow it, so a
-  # broadcast reaches it once.
-  @spec subscribe_once(module(), String.t()) :: :ok
-  defp subscribe_once(pubsub, topic) do
-    subscribed = Process.get(:mishka_gervaz_topics, MapSet.new())
-
-    if not MapSet.member?(subscribed, {pubsub, topic}) do
-      Phoenix.PubSub.subscribe(pubsub, topic)
-      Process.put(:mishka_gervaz_topics, MapSet.put(subscribed, {pubsub, topic}))
-    end
-
-    :ok
-  end
-
-  @spec pubsub_topics_for_resource(String.t(), map() | nil) :: list(String.t())
-  defp pubsub_topics_for_resource(prefix, current_user) do
-    site_id = MishkaGervaz.Helpers.user_tenant(current_user)
-
-    case site_id do
-      nil ->
-        [
-          "#{prefix}:created",
-          "#{prefix}:updated",
-          "#{prefix}:destroyed"
-        ]
-
-      site_id when is_binary(site_id) ->
-        [
-          "#{prefix}:created",
-          "#{prefix}:updated",
-          "#{prefix}:destroyed",
-          "#{prefix}:#{site_id}:created",
-          "#{prefix}:#{site_id}:updated",
-          "#{prefix}:#{site_id}:destroyed"
-        ]
-    end
-  end
 
   @spec get_refresh_config(State.t()) :: map()
   defp get_refresh_config(%State{static: %{config: %{refresh: refresh}}}) when is_map(refresh) do

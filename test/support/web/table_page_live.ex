@@ -24,6 +24,11 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
   `MishkaGervaz.Test.Web.TallyMark` with `also`. `send(view.pid, {:touch, ids})` hands the ids to
   `MishkaGervaz.Table.Web.Live.touch/2`.
 
+  Every route puts `MishkaGervaz.Table.Realtime.attach/2` on the page, with `halt: false` when the
+  URL carries `?pass=1`, so the realtime broadcasts reach the tables with no forwarding of the
+  page's own. The page also subscribes to `tally_page`, a topic no table follows, and counts every
+  `%Phoenix.Socket.Broadcast{}` its own `handle_info/2` sees in `#heard`.
+
   `send(view.pid, :activity)` stands for a live event of the page, such as a PubSub broadcast: it
   redraws the rail, so the page renders the table again with the `url_state` it already holds.
   `send(view.pid, {:notify, notification})` hands an Ash notification on to the table, as a page
@@ -51,7 +56,14 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
 
   @impl true
   def mount(params, _session, socket) do
-    {:ok, assign(socket, current_user: user(params), activity: 0, url_state: nil)}
+    if connected?(socket), do: Phoenix.PubSub.subscribe(MishkaGervaz.Test.PubSub, "tally_page")
+
+    new_socket =
+      socket
+      |> assign(current_user: user(params), activity: 0, heard: 0, url_state: nil)
+      |> MishkaGervaz.Table.Realtime.attach(halt: params["pass"] != "1")
+
+    {:ok, new_socket}
   end
 
   defp user(%{"site" => site_id}), do: %{id: "admin-1", site_id: site_id, role: :admin}
@@ -83,6 +95,9 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
     {:noreply, socket}
   end
 
+  def handle_info(%Phoenix.Socket.Broadcast{}, socket),
+    do: {:noreply, update(socket, :heard, &(&1 + 1))}
+
   def handle_info({:touch, ids}, socket) do
     MishkaGervaz.Table.Web.Live.touch("items", ids)
     {:noreply, socket}
@@ -101,6 +116,7 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
     >
       <:rail>
         <p id="activity">{@activity}</p>
+        <p id="heard">{@heard}</p>
       </:rail>
       <:table_footer :let={counts} :if={@live_action in [:shelf, :offset, :ledger]}>
         <span id="counts">{counts.shown} of {counts.total}</span>

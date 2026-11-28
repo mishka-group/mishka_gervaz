@@ -1,0 +1,154 @@
+defmodule MishkaGervaz.Table.RealtimeTest do
+  @moduledoc """
+  `MishkaGervaz.Table.Realtime`: the forwarder a page attaches once, so the realtime broadcasts of
+  its tables reach them with no `handle_info/2` of the page's own, driven the way a reader sees it
+  (`MishkaGervaz.Test.Web.TallyItem` on `MishkaGervaz.Test.Web.TablePageLive`'s `/tally`, which
+  follows `MishkaGervaz.Test.Web.TallyMark`, whose changes Ash publishes through the endpoint).
+  """
+  use ExUnit.Case, async: false
+
+  import Phoenix.ConnTest
+  import Phoenix.LiveViewTest
+
+  alias MishkaGervaz.Table.Realtime
+  alias MishkaGervaz.Test.Web.{Endpoint, TallyItem, TallyMark}
+
+  @endpoint Endpoint
+
+  setup do
+    on_exit(fn ->
+      for resource <- [TallyItem, TallyMark],
+          do: resource |> Ash.read!() |> Enum.each(&Ash.destroy!/1)
+    end)
+
+    :ok
+  end
+
+  defp open(path \\ "/tally") do
+    {:ok, view, _html} = live(build_conn(), path)
+    render_async(view)
+    view
+  end
+
+  defp settle(view) do
+    render(view)
+    render(view)
+    render_async(view)
+  end
+
+  defp row(item), do: ~s|#items [id$="-#{item.id}"]|
+
+  defp created(record) do
+    %Ash.Notifier.Notification{
+      resource: TallyItem,
+      action: Ash.Resource.Info.action(TallyItem, :create),
+      data: record
+    }
+  end
+
+  defp heard?(view, count), do: has_element?(view, "#heard", ~r/^\s*#{count}\s*$/)
+
+  test "a followed resource's change Ash publishes reads its row again, with no page forwarding" do
+    item = Ash.create!(TallyItem, %{title: "a first"})
+    view = open()
+
+    Ash.update!(item, %{title: "a marked"})
+    Ash.create!(TallyMark, %{item_id: item.id})
+    settle(view)
+
+    assert has_element?(view, row(item), "a marked")
+    assert heard?(view, 0)
+  end
+
+  test "a broadcast of the table's own resource places its row" do
+    Ash.create!(TallyItem, %{title: "a first"})
+    view = open()
+
+    arrived = Ash.create!(TallyItem, %{title: "b arrived"})
+    Endpoint.broadcast("tally_item:created", "created", created(arrived))
+    settle(view)
+
+    assert has_element?(view, row(arrived), "b arrived")
+    assert heard?(view, 0)
+  end
+
+  test "a broadcast no table follows goes on to the page" do
+    view = open()
+
+    Endpoint.broadcast("tally_page", "tick", %{})
+    settle(view)
+
+    assert heard?(view, 1)
+  end
+
+  test "with halt: false the page sees a forwarded broadcast too, and the row is drawn once" do
+    Ash.create!(TallyItem, %{title: "a first"})
+    view = open("/tally?pass=1")
+
+    arrived = Ash.create!(TallyItem, %{title: "b arrived"})
+    Endpoint.broadcast("tally_item:created", "created", created(arrived))
+    settle(view)
+
+    assert heard?(view, 1)
+
+    assert view |> render() |> String.split(~s|id="items_tally_items-#{arrived.id}"|) |> length() ==
+             2
+  end
+
+  describe "forward/1" do
+    setup do
+      :ok = Realtime.follow("items", MishkaGervaz.Test.PubSub, ["tally_item"], [TallyItem], nil)
+    end
+
+    test "hands a broadcast to the tables whose prefix its topic carries" do
+      notification = created(%TallyItem{id: Ash.UUID.generate()})
+
+      assert Realtime.forward(%Phoenix.Socket.Broadcast{
+               topic: "tally_item:site-1:created",
+               payload: notification
+             }) ==
+               ["items"]
+
+      assert Realtime.forward(%{
+               topic: "tally_item:updated",
+               event: "updated",
+               payload: notification
+             }) == ["items"]
+
+      assert Realtime.forward(%Phoenix.Socket.Broadcast{
+               topic: "tally_items:created",
+               payload: notification
+             }) == []
+    end
+
+    test "hands a bare notification to the tables that follow its resource" do
+      assert Realtime.forward(created(%TallyItem{id: Ash.UUID.generate()})) == ["items"]
+
+      assert Realtime.forward(%Ash.Notifier.Notification{resource: TallyMark, data: %TallyMark{}}) ==
+               []
+    end
+
+    test "leaves anything else alone" do
+      assert Realtime.forward({:something, "else"}) == []
+
+      assert Realtime.forward(%Phoenix.Socket.Broadcast{
+               topic: "tally_item:created",
+               payload: %{}
+             }) == []
+    end
+  end
+
+  test "topics/2 adds a site's own topics for a user with a site" do
+    assert Realtime.topics("p", nil) == ["p:created", "p:updated", "p:destroyed"]
+
+    assert Realtime.topics("p", %{site_id: "s"}) ==
+             [
+               "p:created",
+               "p:updated",
+               "p:destroyed",
+               "p:s:created",
+               "p:s:updated",
+               "p:s:destroyed"
+             ]
+  end
+end

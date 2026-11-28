@@ -68,7 +68,7 @@ that failed. Spark prints it as a **compile warning**: plain `mix compile` goes 
 | no rows after adding a route param | a path param whose name matches an attribute became a filter. See [table/identity.md](table/identity.md) |
 | a bulk-action flash never appears | `Phoenix.LiveView.put_flash/3` from inside the component — use `BulkActionHooks.put_flash/3` **and** add the `{:put_flash, kind, msg}` bridge |
 | the table never auto-refreshes | the parent does not forward `:gervaz_refresh` |
-| realtime updates never arrive | the parent does not forward `%Phoenix.Socket.Broadcast{}`, or `realtime.prefix` does not match the resource's `pub_sub` topic |
+| realtime updates never arrive | the page neither attaches `MishkaGervaz.Table.Realtime.attach/2` nor forwards `%Phoenix.Socket.Broadcast{}`, or `realtime.prefix` does not match the resource's `pub_sub` topic |
 | URL filters are ignored | `handle_params` does not call `UrlSync.decode/3`, or `url_state` is not passed to the component |
 | load-more loses earlier pages in a custom template | the template groups rows and needs `keep_loaded_records true` |
 | the form renders no fields | the mode is denied by `source.access`, leaving `loading: :denied` |
