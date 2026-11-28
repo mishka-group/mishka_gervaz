@@ -250,6 +250,7 @@ defmodule MishkaGervaz.Table.Transformers.BuildRuntimeConfig do
         order: view.order,
         default_sort: view.default_sort
       },
+      empty_state: view_empty_state(view.empty_state),
       detected_preloads: view.detected_preloads
     }
   end
@@ -671,19 +672,24 @@ defmodule MishkaGervaz.Table.Transformers.BuildRuntimeConfig do
   end
 
   defp build_empty_state(dsl_state) do
-    case find_entity(dsl_state, @table_path, EmptyState) do
-      nil ->
-        %{message: "No records found", icon: nil, action: nil}
-
-      entity ->
-        action =
-          if entity.action_label,
-            do: %{label: entity.action_label, path: entity.action_path, icon: entity.action_icon},
-            else: nil
-
-        %{message: entity.message || "No records found", icon: entity.icon, action: action}
-    end
+    dsl_state
+    |> find_entity(@table_path, EmptyState)
+    |> empty_state_to_map()
   end
+
+  defp empty_state_to_map(nil), do: %{message: "No records found", icon: nil, action: nil}
+
+  defp empty_state_to_map(%EmptyState{} = entity) do
+    action =
+      if entity.action_label,
+        do: %{label: entity.action_label, path: entity.action_path, icon: entity.action_icon},
+        else: nil
+
+    %{message: entity.message || "No records found", icon: entity.icon, action: action}
+  end
+
+  defp view_empty_state(nil), do: nil
+  defp view_empty_state(%EmptyState{} = entity), do: empty_state_to_map(entity)
 
   defp build_error_state(dsl_state) do
     case find_entity(dsl_state, @table_path, ErrorState) do

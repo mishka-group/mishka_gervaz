@@ -2325,6 +2325,10 @@ defmodule MishkaGervaz.Table.Templates.Shared do
   @doc """
   Renders the empty state with configurable message, icon, and action.
 
+  It draws the `empty_state` assign, which the template reads from `static.config.empty_state`:
+  the table's, or the mounted view's own when that view sets one
+  (`MishkaGervaz.Table.Web.State.apply_view/2`).
+
   On a page past the table's last one (`MishkaGervaz.Table.Web.Renderer.past_last_page?/1`) it
   says the page has no rows and its action is a button that opens page 1, in place of the
   configured message and action.

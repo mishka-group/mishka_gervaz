@@ -1,10 +1,10 @@
 defmodule MishkaGervaz.Table.Entities.View do
   @moduledoc """
   Entity struct for a named table view: another set of columns over the same resource, with a base
-  filter of its own.
+  filter of its own and, when it sets one, its own empty state.
 
   A view keeps everything else of the resource's table (identity, source, filters, row and bulk
-  actions, pagination, presentation). A mount picks it with the `view` assign of
+  actions, pagination, presentation), and the table's empty state when it sets none. A mount picks it with the `view` assign of
   `MishkaGervaz.Table.Web.Live`; a mount that names no view draws the table itself.
 
   See `MishkaGervaz.Table.Dsl.Views`,
@@ -17,6 +17,10 @@ defmodule MishkaGervaz.Table.Entities.View do
           name: atom(),
           filter: any(),
           column_set: __MODULE__.Columns.t() | [__MODULE__.Columns.t()] | nil,
+          empty_state:
+            MishkaGervaz.Table.Entities.EmptyState.t()
+            | [MishkaGervaz.Table.Entities.EmptyState.t()]
+            | nil,
           __spark_metadata__: map() | nil
         }
 
@@ -25,6 +29,7 @@ defmodule MishkaGervaz.Table.Entities.View do
     :__identifier__,
     :filter,
     column_set: [],
+    empty_state: [],
     __spark_metadata__: nil
   ]
 

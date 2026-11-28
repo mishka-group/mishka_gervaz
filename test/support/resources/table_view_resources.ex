@@ -1,9 +1,10 @@
 defmodule MishkaGervaz.Test.Resources.ViewedOrder do
   @moduledoc """
-  An order table with a named view: the table shows `:number`, `:customer` and `:total` by number,
-  two to a page, and the
-  `:refunds` view shows `:number`, `:refund_reason` and `:amount_refunded` of refunded orders only,
-  newest refund first.
+  An order table with named views: the table shows `:number`, `:customer` and `:total` by number,
+  two to a page, and says "No orders found" when it is empty. The `:refunds` view shows `:number`,
+  `:refund_reason` and `:amount_refunded` of refunded orders only, newest refund first, and keeps
+  the table's empty state. The `:latest` view shows `:number` and `:customer` and says
+  "No order yet." when it is empty.
   """
   use Ash.Resource,
     domain: MishkaGervaz.Test.Domain,
@@ -31,6 +32,8 @@ defmodule MishkaGervaz.Test.Resources.ViewedOrder do
 
       pagination type: :numbered, page_size: 2
 
+      empty_state message: "No orders found", icon: "hero-shopping-bag"
+
       view :refunds do
         filter expr(refunded == true)
 
@@ -44,6 +47,15 @@ defmodule MishkaGervaz.Test.Resources.ViewedOrder do
             sortable true
             label "Refunded"
           end
+        end
+      end
+
+      view :latest do
+        empty_state message: "No order yet."
+
+        columns do
+          column :number
+          column :customer
         end
       end
     end

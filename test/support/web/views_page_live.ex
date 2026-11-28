@@ -1,7 +1,7 @@
 defmodule MishkaGervaz.Test.Web.ViewsPageLive do
   @moduledoc """
-  A page with two tables of `MishkaGervaz.Test.Resources.ViewedOrder`: `#orders` draws the table
-  itself, and `#refunds` its `:refunds` view.
+  A page with three tables of `MishkaGervaz.Test.Resources.ViewedOrder`: `#orders` draws the table
+  itself, `#refunds` its `:refunds` view and `#latest` its `:latest` view.
   """
 
   use Phoenix.LiveView
@@ -27,6 +27,13 @@ defmodule MishkaGervaz.Test.Web.ViewsPageLive do
       id="refunds"
       resource={ViewedOrder}
       view={:refunds}
+      current_user={@current_user}
+    />
+    <.live_component
+      module={MishkaGervaz.Table.Web.Live}
+      id="latest"
+      resource={ViewedOrder}
+      view={:latest}
       current_user={@current_user}
     />
     """

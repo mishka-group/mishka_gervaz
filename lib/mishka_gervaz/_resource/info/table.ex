@@ -253,7 +253,8 @@ defmodule MishkaGervaz.Resource.Info.Table do
 
   @doc """
   The named views of a resource's table, a map of each view's name to its runtime config:
-  `:name`, `:filter`, `:columns` (shaped as the table's `config.columns`) and
+  `:name`, `:filter`, `:columns` (shaped as the table's `config.columns`), `:empty_state` (shaped
+  as the table's `config.empty_state`, or `nil` when the view keeps the table's) and
   `:detected_preloads`. Empty when the table declares none.
   """
   @spec views(module()) :: %{atom() => map()}

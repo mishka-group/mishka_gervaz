@@ -144,6 +144,7 @@ MishkaGervaz admin UI DSL configuration.
      * columns
        * column
          * ui
+     * empty_state
    * identity
    * source
      * actions
@@ -321,6 +322,7 @@ Table configuration for admin interfaces.
    * columns
      * column
        * ui
+   * empty_state
 
 
 
@@ -2193,12 +2195,13 @@ view name
 ```
 
 
-A named table over the same resource, with its own columns and base filter.
+A named table over the same resource, with its own columns, base filter and empty state.
 
 ### Nested DSLs
  * [columns](#mishka_gervaz-table-view-columns)
    * column
      * ui
+ * [empty_state](#mishka_gervaz-table-view-empty_state)
 
 
 
@@ -2322,6 +2325,34 @@ Target: `MishkaGervaz.Table.Entities.Column`
 ### Introspection
 
 Target: `MishkaGervaz.Table.Entities.View.Columns`
+
+### mishka_gervaz.table.view.empty_state
+
+
+Empty state configuration.
+
+
+
+
+
+
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`message`](#mishka_gervaz-table-view-empty_state-message){: #mishka_gervaz-table-view-empty_state-message } | `String.t` | `"No records found"` | Empty state message. |
+| [`icon`](#mishka_gervaz-table-view-empty_state-icon){: #mishka_gervaz-table-view-empty_state-icon } | `String.t` |  | Icon identifier. |
+| [`action_label`](#mishka_gervaz-table-view-empty_state-action_label){: #mishka_gervaz-table-view-empty_state-action_label } | `String.t` |  | Call-to-action button label. |
+| [`action_path`](#mishka_gervaz-table-view-empty_state-action_path){: #mishka_gervaz-table-view-empty_state-action_path } | `String.t` |  | Call-to-action button path. |
+| [`action_icon`](#mishka_gervaz-table-view-empty_state-action_icon){: #mishka_gervaz-table-view-empty_state-action_icon } | `String.t` |  | Call-to-action button icon. |
+
+
+
+
+
+### Introspection
+
+Target: `MishkaGervaz.Table.Entities.EmptyState`
 
 
 

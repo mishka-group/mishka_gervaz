@@ -592,8 +592,9 @@ defmodule MishkaGervaz.Table.Web.State do
 
       @doc """
       Draws the view `view` of the resource's table (`view :name do … end`) instead of the table's
-      own columns: its columns, their order and default sort, and its base filter on every read.
-      Everything else stays the table's. `nil` leaves the state as it is.
+      own columns: its columns, their order and default sort, its base filter on every read, and
+      its own empty state in `config.empty_state` when it sets one. Everything else stays the
+      table's. `nil` leaves the state as it is.
 
       Raises `ArgumentError` when the resource declares no view of that name. Call this at init,
       before the URL state is applied, so a sort from the address is checked against the view's
@@ -610,8 +611,13 @@ defmodule MishkaGervaz.Table.Web.State do
                   "#{inspect(resource)} declares no table view #{inspect(view)}; its views are " <>
                     inspect(resource |> Info.views() |> Map.keys())
 
-          %{columns: view_columns} ->
-            config = static.config |> Map.put(:columns, view_columns) |> Map.put(:view, view)
+          %{columns: view_columns} = view_config ->
+            config =
+              static.config
+              |> Map.put(:columns, view_columns)
+              |> Map.put(:view, view)
+              |> put_view_empty_state(view_config)
+
             column_mod = Map.get(Info.state(resource), :column, column_builder())
             columns = column_mod.build(config, resource)
 
@@ -631,6 +637,11 @@ defmodule MishkaGervaz.Table.Web.State do
             }
         end
       end
+
+      defp put_view_empty_state(config, %{empty_state: %{} = empty_state}),
+        do: Map.put(config, :empty_state, empty_state)
+
+      defp put_view_empty_state(config, _view_keeps_the_tables), do: config
 
       defp override_url_sync(%{static: %{url_sync_config: config} = static} = state, false)
            when is_map(config),
