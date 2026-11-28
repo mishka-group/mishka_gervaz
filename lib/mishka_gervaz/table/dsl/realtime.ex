@@ -32,6 +32,13 @@ defmodule MishkaGervaz.Table.Dsl.Realtime do
   read still returns is drawn again in its place, one it no longer returns leaves the list, and an
   id of a row not shown is left alone. A notification of the table's own resource is handled as
   before. A table that only follows other resources may leave its own `prefix` out.
+
+  With `slide_in true`, an id of a row not shown is read too, in the same read as the rest of the
+  burst: a row the other resource's change brings into the view, a refund on an order a Refunds
+  table did not list yet say, slides in first with the highlight of a created row, and one the read
+  does not return stays out.
+
+      also MyApp.Refund, rows: fn notification -> notification.data.order_id end, slide_in: true
   """
 
   @also_schema [
@@ -49,6 +56,12 @@ defmodule MishkaGervaz.Table.Dsl.Realtime do
     prefix: [
       type: :string,
       doc: "Topic prefix the other resource publishes under (default: its `pub_sub` prefix)."
+    ],
+    slide_in: [
+      type: :boolean,
+      default: false,
+      doc:
+        "Read the rows `rows` names that the table does not show too: each the table's read returns slides in first, highlighted as a created row is, and one it does not return stays out."
     ]
   ]
 

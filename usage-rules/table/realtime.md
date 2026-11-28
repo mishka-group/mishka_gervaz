@@ -17,7 +17,7 @@ end
 | `prefix` | string | — | topic prefix — `"posts"` ⇒ `posts:created`, … |
 | `pubsub` | `Phoenix.PubSub` module | — | usually inherited from the domain |
 | `visible` | `fn record, user -> boolean` | — | arity **2** — filters incoming updates |
-| `also` | entity, repeatable | — | another resource whose notifications read some rows again — below |
+| `also` | entity, repeatable | — | another resource whose notifications read some rows again — below; `slide_in true` reads rows not shown too |
 
 `enabled false` on a resource **beats** `true` on the domain: `false` is an answer, not an absence.
 
@@ -70,15 +70,31 @@ The table subscribes to that resource's topics too (`prefix:created|updated|dest
 `prefix:<site_id>:…` ones for a user with a site), `prefix` defaulting to the resource's own
 `pub_sub` prefix. Its broadcasts reach the table through the same forwarder as its own.
 
-Only rows the table **shows** are read again — an id of a row not shown is ignored, so another
-site's order never adds a row — through the table's own read, filters, view, `on_load` and tenant:
+Only rows the table **shows** are read again — an id of a row not shown is ignored, unless
+`slide_in true` (below) — through the table's own read, filters, view, `on_load` and tenant:
 a row still returned is drawn again in its place, one no longer returned leaves the list, and the
 total is counted again. A notification of the table's own resource is handled as before.
+
+### A row the change brings into view: `slide_in true`
+
+A change of the other resource can make a row belong to the view for the first time — a refund on
+an order a Refunds table does not list yet. Opt in with `slide_in true` and the ids of rows the
+table does not show are read too, in the same one read as the rest of the burst:
+
+```elixir
+also MyApp.Refund, rows: fn n -> n.data.order_id end, slide_in: true
+```
+
+A row the read returns slides in first, with the highlight of a created row (below), and the total
+is counted again; one it does not return (filters, search, view, `on_load`, another site's tenant)
+stays out. Rows the table shows are read as without it. Leave it off (the default) for a table
+whose rows a followed change only alters, never adds.
 
 A page that knows of a change the table hears nothing of calls the same itself:
 
 ```elixir
 MishkaGervaz.Table.Web.Live.touch("customers-table", [customer.id])   # ids or records
+MishkaGervaz.Table.Web.Live.touch("refunds-table", [order.id], slide_in: true)
 ```
 
 Touches and notifications of a burst are read together, in one read. Prefer `also`/`touch/2` over
@@ -165,6 +181,7 @@ no JavaScript. The rows a load reads wear none. Turn it off with
 ## TODO
 - [ ] `prefix` set (compile fails otherwise, unless the table only follows `also` resources)
 - [ ] Rows showing another resource follow it with `also`, or the page calls `touch/2`
+- [ ] A followed change that can bring a row into the view sets `slide_in true` (or `touch/3` with `slide_in: true`)
 - [ ] `pubsub` reachable — set on the domain
 - [ ] Resource's Ash `pub_sub` notifier actually broadcasts on that prefix
 - [ ] Page attaches `MishkaGervaz.Table.Realtime.attach/2` in `mount/3` (or forwards by hand — not both)

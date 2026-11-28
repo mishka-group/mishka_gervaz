@@ -21,8 +21,9 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
   load, and an Older button that loads them with `MishkaGervaz.Table.Web.Live.load_more/2`.
 
   On `/tally` the table is of `MishkaGervaz.Test.Web.TallyItem`, which follows
-  `MishkaGervaz.Test.Web.TallyMark` with `also`. `send(view.pid, {:touch, ids})` hands the ids to
-  `MishkaGervaz.Table.Web.Live.touch/2`.
+  `MishkaGervaz.Test.Web.TallyMark` and `MishkaGervaz.Test.Web.TallyBadge` with `also`.
+  `send(view.pid, {:touch, ids})` hands the ids to `MishkaGervaz.Table.Web.Live.touch/2`, and
+  `send(view.pid, {:touch, ids, opts})` to `MishkaGervaz.Table.Web.Live.touch/3`.
 
   On `/queue` the table is of `MishkaGervaz.Test.Web.QueueItem`, whose `:tabs` filters count their
   options.
@@ -104,6 +105,11 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
 
   def handle_info({:touch, ids}, socket) do
     MishkaGervaz.Table.Web.Live.touch("items", ids)
+    {:noreply, socket}
+  end
+
+  def handle_info({:touch, ids, opts}, socket) do
+    MishkaGervaz.Table.Web.Live.touch("items", ids, opts)
     {:noreply, socket}
   end
 

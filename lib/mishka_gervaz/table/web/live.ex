@@ -112,7 +112,9 @@ defmodule MishkaGervaz.Table.Web.Live do
   A notification of another resource the table follows with `also`
   (`MishkaGervaz.Table.Dsl.Realtime`) reads the rows its `rows` function names again, as
   `touch/2` does; the table subscribes to that resource's topics too. The page's process
-  subscribes to each topic once, however many of its tables follow it.
+  subscribes to each topic once, however many of its tables follow it. With `slide_in true` the
+  rows it names that the table does not show are read too, and each the read returns slides in
+  first, as a created row does.
 
   ## Expanded Row Content
 
@@ -232,12 +234,23 @@ defmodule MishkaGervaz.Table.Web.Live do
 
       MishkaGervaz.Table.Web.Live.touch("customers-table", [order.customer_id])
 
+  With `slide_in: true` an id of a row not shown is read too, in the same read: a row the read
+  returns slides in first with the highlight of a created row, and one it does not return stays
+  out.
+
+      MishkaGervaz.Table.Web.Live.touch("refunds-table", [refund.order_id], slide_in: true)
+
   A table can do this for itself from the notifications of another resource with `also` in its
   `realtime` section (`MishkaGervaz.Table.Dsl.Realtime`).
   """
-  @spec touch(String.t(), term() | [term()]) :: :ok
-  def touch(id, ids) when is_binary(id),
-    do: send_update(__MODULE__, id: id, touch: List.wrap(ids))
+  @spec touch(String.t(), term() | [term()], keyword()) :: :ok
+  def touch(id, ids, opts \\ []) when is_binary(id) and is_list(opts),
+    do:
+      send_update(__MODULE__,
+        id: id,
+        touch: List.wrap(ids),
+        slide_in: Keyword.get(opts, :slide_in, false)
+      )
 
   @impl true
   def mount(socket) do
@@ -287,8 +300,8 @@ defmodule MishkaGervaz.Table.Web.Live do
 
   def update(%{reorder: _moved}, socket), do: {:ok, socket}
 
-  def update(%{touch: ids}, %{assigns: %{table_state: %State{}}} = socket),
-    do: {:ok, touch_rows(socket, ids)}
+  def update(%{touch: ids} = assigns, %{assigns: %{table_state: %State{} = state}} = socket),
+    do: {:ok, touch_rows(socket, rows_to_read(ids, state, assigns[:slide_in] == true))}
 
   def update(%{touch: _ids}, socket), do: {:ok, socket}
 
@@ -504,7 +517,7 @@ defmodule MishkaGervaz.Table.Web.Live do
       state
       |> followed()
       |> Enum.filter(&(&1.resource == resource))
-      |> Enum.flat_map(&List.wrap(&1.rows.(notification)))
+      |> Enum.flat_map(&rows_to_read(&1.rows.(notification), state, &1.slide_in))
 
     touch_rows(socket, ids)
   end
@@ -515,24 +528,33 @@ defmodule MishkaGervaz.Table.Web.Live do
   defp followed(%State{static: %{config: config}}),
     do: (Map.get(config, :realtime) || %{}) |> Map.get(:also) |> List.wrap()
 
-  @spec touch_rows(Phoenix.LiveView.Socket.t(), [term()]) :: Phoenix.LiveView.Socket.t()
-  defp touch_rows(socket, ids) do
-    state = socket.assigns.table_state
+  @spec rows_to_read(term() | [term()], State.t(), boolean()) :: [term()]
+  defp rows_to_read(ids, _state, true), do: ids |> List.wrap() |> Enum.map(&row_id/1)
+
+  defp rows_to_read(ids, state, false) do
     shown = state.shown_ids || MapSet.new()
 
     ids
+    |> List.wrap()
     |> Enum.map(&row_id/1)
-    |> Enum.uniq()
     |> Enum.filter(&MapSet.member?(shown, &1))
-    |> Enum.map(&struct(state.static.resource, id: &1))
-    |> touch_shown(socket, state)
   end
 
-  @spec touch_shown([map()], Phoenix.LiveView.Socket.t(), State.t()) ::
-          Phoenix.LiveView.Socket.t()
-  defp touch_shown([], socket, _state), do: socket
+  @spec touch_rows(Phoenix.LiveView.Socket.t(), [term()]) :: Phoenix.LiveView.Socket.t()
+  defp touch_rows(socket, ids) do
+    state = socket.assigns.table_state
 
-  defp touch_shown(records, socket, state) do
+    ids
+    |> Enum.uniq()
+    |> Enum.map(&struct(state.static.resource, id: &1))
+    |> read_again(socket, state)
+  end
+
+  @spec read_again([map()], Phoenix.LiveView.Socket.t(), State.t()) ::
+          Phoenix.LiveView.Socket.t()
+  defp read_again([], socket, _state), do: socket
+
+  defp read_again(records, socket, state) do
     placed =
       if connected?(socket),
         do: Enum.reduce(records, socket, &queue_row(&2, &1)),

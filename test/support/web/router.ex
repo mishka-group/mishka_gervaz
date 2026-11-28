@@ -21,7 +21,7 @@ defmodule MishkaGervaz.Test.Web.Router do
     * `/ledger` — the same page with a multi-tenant table of `MishkaGervaz.Test.Web.LedgerItem`,
       read by a master, or with `?site=<id>` by that site's admin.
     * `/tally` — the same page with a table of `MishkaGervaz.Test.Web.TallyItem`, which follows
-      `MishkaGervaz.Test.Web.TallyMark` over realtime.
+      `MishkaGervaz.Test.Web.TallyMark` and `MishkaGervaz.Test.Web.TallyBadge` over realtime.
     * `/queue` — the same page with a table of `MishkaGervaz.Test.Web.QueueItem`, with `:tabs`
       filters that count their options.
     * `/orders` — `MishkaGervaz.Test.Web.ViewsPageLive`, a table and a named view of it on one page.

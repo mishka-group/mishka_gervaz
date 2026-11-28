@@ -27,6 +27,10 @@
   same itself with `MishkaGervaz.Table.Web.Live.touch(table_id, ids)`. A table that only follows
   other resources needs no `prefix` of its own, and the page's process subscribes to each topic
   once, however many of its tables follow it
+- `also ..., slide_in: true`, and `touch(table_id, ids, slide_in: true)`, read the ids of rows the
+  table does not show too, in the same one read: a row the other resource's change brings into the
+  view, a refund on an order the table did not list yet, slides in first with the highlight of a
+  created row, and one the table's read does not return stays out. Off by default
 - `MishkaGervaz.Table.Realtime.attach(socket)` in a page's `mount/3` hands the realtime broadcasts
   of its tables to them, a `%Phoenix.Socket.Broadcast{}` or `%{topic: _, payload: _}` by its
   topic's prefix and a bare `%Ash.Notifier.Notification{}` by its resource, so a page writes no

@@ -26,11 +26,18 @@ defmodule MishkaGervaz.DSL.RealtimeTest do
   end
 
   describe "also" do
-    test "keeps each followed resource with its rows function and prefix" do
+    test "keeps each followed resource with its rows function, prefix and slide_in" do
       config = ResourceInfo.table_config(MishkaGervaz.Test.Web.TallyItem)
 
-      assert [%{resource: MishkaGervaz.Test.Web.TallyMark, rows: rows, prefix: nil}] =
-               config.realtime.also
+      assert [
+               %{
+                 resource: MishkaGervaz.Test.Web.TallyMark,
+                 rows: rows,
+                 prefix: nil,
+                 slide_in: false
+               },
+               %{resource: MishkaGervaz.Test.Web.TallyBadge, prefix: nil, slide_in: true}
+             ] = config.realtime.also
 
       assert rows.(%{data: %{item_id: "item-1"}}) == "item-1"
     end

@@ -275,6 +275,7 @@ spark_locals_without_parens = [
   show_preview: 1,
   show_total: 1,
   show_when: 1,
+  slide_in: 1,
   sort_field: 1,
   sortable: 1,
   source: 1,

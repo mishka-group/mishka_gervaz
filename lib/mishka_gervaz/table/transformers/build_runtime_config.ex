@@ -204,7 +204,7 @@ defmodule MishkaGervaz.Table.Transformers.BuildRuntimeConfig do
           pubsub: entity.pubsub || defaults[:pubsub],
           prefix: entity.prefix,
           visible: entity.visible,
-          also: Enum.map(entity.also || [], &Map.take(&1, [:resource, :rows, :prefix]))
+          also: Enum.map(entity.also || [], &Map.take(&1, [:resource, :rows, :prefix, :slide_in]))
         }
     end
   end
