@@ -546,6 +546,31 @@ defmodule MishkaGervaz.Table.Web.RealtimeTotalTest do
       assert count_task(socket) == nil
     end
 
+    test "a row going into an empty table that keeps no count is its total, with no count read" do
+      [first] = create!(InfinitePaginationResource, 1)
+
+      state =
+        InfinitePaginationResource
+        |> loaded(master_user(), 0)
+        |> then(fn state ->
+          ui = %{state.static.pagination_ui | show_total: false}
+          %{state | static: %{state.static | pagination_ui: ui}}
+        end)
+
+      {socket, statements} =
+        Queries.count(fn ->
+          state
+          |> socket()
+          |> connected()
+          |> Phoenix.LiveView.stream_insert(state.static.stream_name, first, at: 0)
+          |> DataLoader.refresh_total()
+        end)
+
+      assert total(socket) == 1
+      assert count_task(socket) == nil
+      assert statements == 0
+    end
+
     test "an empty table with no row going in counts in a task like any other" do
       create!(BasicResource, 1)
 

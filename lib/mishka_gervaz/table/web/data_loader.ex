@@ -565,9 +565,11 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
       On a connected socket the count runs as a task, one at a time: its result is applied unless
       a newer total or a load has landed since, and calls while it runs are counted once more after
       it. A call while a load is in flight is counted once the load lands. A row going into an empty
-      table is counted at once, so it arrives with its total; so is every call on a socket that is
-      not connected. A numbered table left past its last page loads the last page. A table with no
-      total yet, or one that keeps no count, is left as it is.
+      table is counted at once, so it arrives with its total; a table that keeps no count takes the
+      rows going in as its total instead, so they still take the place of its empty state. So is
+      every call on a socket that is not connected. A numbered table left past its last page loads
+      the last page. A table with no total yet, or one that keeps no count and holds rows, is left
+      as it is.
       """
       @spec refresh_total(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
       def refresh_total(%{assigns: %{table_state: %State{loading: :loading}}} = socket),
@@ -578,13 +580,13 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
         counted =
           cond do
             total == 0 and inserting?(socket, state) ->
-              apply_total(socket, state, load_total(state))
+              apply_total(socket, state, total_or_inserted(load_total(state), socket, state))
 
             socket.assigns[:refresh_total_running] ->
               Phoenix.Component.assign(socket, :refresh_total_again, true)
 
             not Phoenix.LiveView.connected?(socket) ->
-              apply_total(socket, state, load_total(state))
+              apply_total(socket, state, total_or_inserted(load_total(state), socket, state))
 
             true ->
               start_refresh_total(socket, state)
@@ -739,6 +741,13 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
             false
         end
       end
+
+      defp total_or_inserted(:skip, socket, state) do
+        inserts = socket.assigns.streams[state.static.stream_name].inserts
+        {:ok, %{total_count: length(inserts), total_pages: state.total_pages}}
+      end
+
+      defp total_or_inserted(totals, _socket, _state), do: totals
 
       @spec start_refresh_total(Phoenix.LiveView.Socket.t(), State.t()) ::
               Phoenix.LiveView.Socket.t()
