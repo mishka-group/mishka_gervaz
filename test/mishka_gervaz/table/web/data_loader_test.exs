@@ -580,6 +580,25 @@ defmodule MishkaGervaz.Table.Web.DataLoaderTest do
       refute applied == original_query
     end
 
+    test "on_load hook can modify query by returning a plain query" do
+      alias MishkaGervaz.Table.Web.DataLoader.HookRunner
+
+      import Ash.Expr
+
+      original_query = Ash.Query.new(BasicResource)
+
+      hooks = %{
+        on_load: fn query, _state -> Ash.Query.filter(query, name == "plain") end
+      }
+
+      result = HookRunner.Default.run_hook(hooks, :on_load, [original_query, %{}])
+      applied = HookRunner.Default.apply_hook_result(result, original_query)
+
+      assert %Ash.Query{} = applied
+      assert applied == result
+      refute applied == original_query
+    end
+
     test "on_load hook {:halt, _} preserves original query" do
       alias MishkaGervaz.Table.Web.DataLoader.HookRunner
 
