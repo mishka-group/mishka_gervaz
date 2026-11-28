@@ -5,7 +5,7 @@ PubSub-driven live updates. An entity — inline (`realtime prefix: "posts"`) or
 ```elixir
 realtime do
   enabled true
-  prefix "blog_post"                       # REQUIRED whenever enabled
+  prefix "blog_post"                       # REQUIRED whenever enabled, unless only `also`
   pubsub MyApp.PubSub                      # normally set once on the domain
   visible fn record, user -> is_nil(user.site_id) or record.site_id == user.site_id end
 end
@@ -17,6 +17,7 @@ end
 | `prefix` | string | — | topic prefix — `"posts"` ⇒ `posts:created`, … |
 | `pubsub` | `Phoenix.PubSub` module | — | usually inherited from the domain |
 | `visible` | `fn record, user -> boolean` | — | arity **2** — filters incoming updates |
+| `also` | entity, repeatable | — | another resource whose notifications read some rows again — below |
 
 `enabled false` on a resource **beats** `true` on the domain: `false` is an answer, not an absence.
 
@@ -38,6 +39,39 @@ end
 ```
 
 Full integration: [../mounting.md](../mounting.md).
+
+## Rows that show another resource: `also` and `touch/2`
+
+A row that shows something of another resource — a customer's order count, a coupon's uses —
+changes when that resource does. Follow it with `also`; `rows` turns each of its notifications into
+the ids of the rows to read again (an id, a list, or `nil`):
+
+```elixir
+realtime do
+  prefix "customer"
+  also MyApp.Order, rows: fn notification -> notification.data.customer_id end
+  also MyApp.Refund, prefix: "refunds", rows: fn n -> n.data.customer_id end
+end
+```
+
+The table subscribes to that resource's topics too (`prefix:created|updated|destroyed`, and the
+`prefix:<site_id>:…` ones for a user with a site), `prefix` defaulting to the resource's own
+`pub_sub` prefix. Its broadcasts are forwarded like the table's own.
+
+Only rows the table **shows** are read again — an id of a row not shown is ignored, so another
+site's order never adds a row — through the table's own read, filters, view, `on_load` and tenant:
+a row still returned is drawn again in its place, one no longer returned leaves the list, and the
+total is counted again. A notification of the table's own resource is handled as before.
+
+A page that knows of a change the table hears nothing of calls the same itself:
+
+```elixir
+MishkaGervaz.Table.Web.Live.touch("customers-table", [customer.id])   # ids or records
+```
+
+Touches and notifications of a burst are read together, in one read. Prefer `also`/`touch/2` over
+a fake own-resource notification, and over `gervaz_refresh: true`, which reads page 1 afresh and
+drops the rows Load more read.
 
 ## `visible` keeps other tenants out
 
@@ -117,7 +151,8 @@ no JavaScript. The rows a load reads wear none. Turn it off with
 `Shared.arrived/1`.
 
 ## TODO
-- [ ] `prefix` set (compile fails otherwise)
+- [ ] `prefix` set (compile fails otherwise, unless the table only follows `also` resources)
+- [ ] Rows showing another resource follow it with `also`, or the page calls `touch/2`
 - [ ] `pubsub` reachable — set on the domain
 - [ ] Resource's Ash `pub_sub` notifier actually broadcasts on that prefix
 - [ ] Parent LiveView forwards `%Phoenix.Socket.Broadcast{}` via `send_update/2`

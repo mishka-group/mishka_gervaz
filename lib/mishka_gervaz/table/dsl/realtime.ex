@@ -13,7 +13,44 @@ defmodule MishkaGervaz.Table.Dsl.Realtime do
         prefix "site"
         pubsub MyApp.Endpoint
       end
+
+  ## Following other resources
+
+  A table whose rows show something of another resource, an order count on a customer row say,
+  follows that resource with `also`: `rows` turns each of its notifications into the ids of the
+  table's rows to read again, a single id, a list or `nil`.
+
+      realtime do
+        prefix "customer"
+        also MyApp.Order, rows: fn notification -> notification.data.customer_id end
+      end
+
+  The table subscribes to the other resource's topics too, `prefix:created|updated|destroyed`
+  and, for a user with a site, `prefix:<site_id>:...`, where `prefix` is the `also`'s own or, by
+  default, the other resource's `pub_sub` prefix. Only rows the table shows are read again, through
+  the table's read with its filters, as `MishkaGervaz.Table.Web.Live.touch/2` reads them: a row the
+  read still returns is drawn again in its place, one it no longer returns leaves the list, and an
+  id of a row not shown is left alone. A notification of the table's own resource is handled as
+  before. A table that only follows other resources may leave its own `prefix` out.
   """
+
+  @also_schema [
+    resource: [
+      type: :atom,
+      required: true,
+      doc: "The other resource whose notifications the table follows."
+    ],
+    rows: [
+      type: {:fun, 1},
+      required: true,
+      doc:
+        "Function `fn notification -> ids end` naming the table's rows to read again: an id, a list of ids, or `nil` for none."
+    ],
+    prefix: [
+      type: :string,
+      doc: "Topic prefix the other resource publishes under (default: its `pub_sub` prefix)."
+    ]
+  ]
 
   @schema [
     enabled: [
@@ -38,6 +75,19 @@ defmodule MishkaGervaz.Table.Dsl.Realtime do
   @doc false
   def schema, do: @schema
 
+  @doc false
+  def also_schema, do: @also_schema
+
+  defp also_entity do
+    %Spark.Dsl.Entity{
+      name: :also,
+      describe: "Another resource whose notifications read some of the table's rows again.",
+      target: MishkaGervaz.Table.Entities.Realtime.Also,
+      args: [:resource],
+      schema: @also_schema
+    }
+  end
+
   @doc """
   Returns the realtime entity definition.
   """
@@ -47,6 +97,7 @@ defmodule MishkaGervaz.Table.Dsl.Realtime do
       describe: "PubSub configuration for live updates.",
       target: MishkaGervaz.Table.Entities.Realtime,
       schema: @schema,
+      entities: [also: [also_entity()]],
       singleton_entity_keys: [:realtime]
     }
   end

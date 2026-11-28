@@ -133,6 +133,7 @@ MishkaGervaz admin UI DSL configuration.
 ### Nested DSLs
  * [table](#mishka_gervaz-table)
    * realtime
+     * also
    * pagination
      * ui
    * empty_state
@@ -309,6 +310,7 @@ Table configuration for admin interfaces.
  * [url_sync](#mishka_gervaz-table-url_sync)
  * [state](#mishka_gervaz-table-state)
  * [realtime](#mishka_gervaz-table-realtime)
+   * also
  * [pagination](#mishka_gervaz-table-pagination)
    * ui
  * [empty_state](#mishka_gervaz-table-empty_state)
@@ -1933,6 +1935,8 @@ Override state management modules.
 
 PubSub configuration for live updates.
 
+### Nested DSLs
+ * [also](#mishka_gervaz-table-realtime-also)
 
 
 
@@ -1947,6 +1951,38 @@ PubSub configuration for live updates.
 | [`prefix`](#mishka_gervaz-table-realtime-prefix){: #mishka_gervaz-table-realtime-prefix } | `String.t` |  | Topic prefix (e.g., "component" -> "component:created"). |
 | [`visible`](#mishka_gervaz-table-realtime-visible){: #mishka_gervaz-table-realtime-visible } | `(any, any -> any)` |  | Function `fn record, user -> boolean` for filtering updates. |
 
+
+### mishka_gervaz.table.realtime.also
+```elixir
+also resource
+```
+
+
+Another resource whose notifications read some of the table's rows again.
+
+
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`resource`](#mishka_gervaz-table-realtime-also-resource){: #mishka_gervaz-table-realtime-also-resource .spark-required} | `atom` |  | The other resource whose notifications the table follows. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`rows`](#mishka_gervaz-table-realtime-also-rows){: #mishka_gervaz-table-realtime-also-rows .spark-required} | `(any -> any)` |  | Function `fn notification -> ids end` naming the table's rows to read again: an id, a list of ids, or `nil` for none. |
+| [`prefix`](#mishka_gervaz-table-realtime-also-prefix){: #mishka_gervaz-table-realtime-also-prefix } | `String.t` |  | Topic prefix the other resource publishes under (default: its `pub_sub` prefix). |
+
+
+
+
+
+### Introspection
+
+Target: `MishkaGervaz.Table.Entities.Realtime.Also`
 
 
 

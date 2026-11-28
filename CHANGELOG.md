@@ -20,6 +20,13 @@
   row, reads "New" until its key is chosen, every row without the option reads its number, and the
   label names the row's group for a screen reader. A `:select` key's empty choice reads "Choose"
   when it sets no placeholder or one that names one of its options, so it never looks chosen
+- A table follows the notifications of other resources with `also` in its `realtime` section,
+  `also MyApp.Order, rows: fn notification -> notification.data.customer_id end`, and subscribes to
+  their topics: the rows `rows` names are read again through the table's read and filters, drawn
+  in their place or taken out of the list, and an id of a row not shown is ignored. A page does the
+  same itself with `MishkaGervaz.Table.Web.Live.touch(table_id, ids)`. A table that only follows
+  other resources needs no `prefix` of its own, and the page's process subscribes to each topic
+  once, however many of its tables follow it
 
 ### Bug fixes:
 - A toast is read once by a screen reader: the toasts' container is the page's one polite live

@@ -103,6 +103,11 @@ defmodule MishkaGervaz.Table.Web.Live do
   `MishkaGervaz.Table.Web.DataLoader.rows_in_view/2` read places every row of it. A burst that
   arrives while the table loads its rows afresh is left to that load.
 
+  A notification of another resource the table follows with `also`
+  (`MishkaGervaz.Table.Dsl.Realtime`) reads the rows its `rows` function names again, as
+  `touch/2` does; the table subscribes to that resource's topics too. The page's process
+  subscribes to each topic once, however many of its tables follow it.
+
   ## Expanded Row Content
 
   When a row is expanded via `:raw_accordion` action, send content back:
@@ -207,6 +212,26 @@ defmodule MishkaGervaz.Table.Web.Live do
   def reorder(id, moved) when is_binary(id),
     do: send_update(__MODULE__, id: id, reorder: List.wrap(moved))
 
+  @doc """
+  Reads the rows `ids` (ids or records) of the table with this component `id` again and draws them
+  in their place, for a change the table hears nothing of itself, such as an order that changes
+  the total on a customer row.
+
+  Only rows the table shows are read; an id of a row not shown is left alone. They are read as a
+  realtime update reads its row, through the table's read with its filters, view, `on_load` hook
+  and tenant: a row the read still returns is drawn again where it stands, one it no longer returns
+  leaves the list, and the footer counts again. The calls of a burst, with the realtime
+  notifications around them, are read together after it, in one read.
+
+      MishkaGervaz.Table.Web.Live.touch("customers-table", [order.customer_id])
+
+  A table can do this for itself from the notifications of another resource with `also` in its
+  `realtime` section (`MishkaGervaz.Table.Dsl.Realtime`).
+  """
+  @spec touch(String.t(), term() | [term()]) :: :ok
+  def touch(id, ids) when is_binary(id),
+    do: send_update(__MODULE__, id: id, touch: List.wrap(ids))
+
   @impl true
   def mount(socket) do
     {:ok,
@@ -254,6 +279,11 @@ defmodule MishkaGervaz.Table.Web.Live do
     do: {:ok, place_in_order(socket, moved)}
 
   def update(%{reorder: _moved}, socket), do: {:ok, socket}
+
+  def update(%{touch: ids}, %{assigns: %{table_state: %State{}}} = socket),
+    do: {:ok, touch_rows(socket, ids)}
+
+  def update(%{touch: _ids}, socket), do: {:ok, socket}
 
   def update(%{close_drawer: true} = assigns, socket) do
     socket = assign(socket, :row_drawer, nil)
@@ -452,9 +482,61 @@ defmodule MishkaGervaz.Table.Web.Live do
           handle_notification_action(notification, state, socket)
       end
     else
-      socket
+      touch_followed(notification, state, socket)
     end
   end
+
+  @spec touch_followed(
+          Ash.Notifier.Notification.t(),
+          State.t() | nil,
+          Phoenix.LiveView.Socket.t()
+        ) ::
+          Phoenix.LiveView.Socket.t()
+  defp touch_followed(%{resource: resource} = notification, %State{} = state, socket) do
+    ids =
+      state
+      |> followed()
+      |> Enum.filter(&(&1.resource == resource))
+      |> Enum.flat_map(&List.wrap(&1.rows.(notification)))
+
+    touch_rows(socket, ids)
+  end
+
+  defp touch_followed(_notification, _state, socket), do: socket
+
+  @spec followed(State.t()) :: [map()]
+  defp followed(%State{static: %{config: config}}),
+    do: (Map.get(config, :realtime) || %{}) |> Map.get(:also) |> List.wrap()
+
+  @spec touch_rows(Phoenix.LiveView.Socket.t(), [term()]) :: Phoenix.LiveView.Socket.t()
+  defp touch_rows(socket, ids) do
+    state = socket.assigns.table_state
+    shown = state.shown_ids || MapSet.new()
+
+    ids
+    |> Enum.map(&row_id/1)
+    |> Enum.uniq()
+    |> Enum.filter(&MapSet.member?(shown, &1))
+    |> Enum.map(&struct(state.static.resource, id: &1))
+    |> touch_shown(socket, state)
+  end
+
+  @spec touch_shown([map()], Phoenix.LiveView.Socket.t(), State.t()) ::
+          Phoenix.LiveView.Socket.t()
+  defp touch_shown([], socket, _state), do: socket
+
+  defp touch_shown(records, socket, state) do
+    placed =
+      if connected?(socket),
+        do: Enum.reduce(records, socket, &queue_row(&2, &1)),
+        else: place_rows(socket, state, records)
+
+    refresh_total_unless_waiting(placed)
+  end
+
+  @spec row_id(term()) :: term()
+  defp row_id(%{id: id}), do: id
+  defp row_id(id), do: id
 
   @spec run_hook(map() | nil, atom(), list()) :: any()
   defp run_hook(hooks, hook_name, args) when is_map(hooks) do
@@ -838,23 +920,42 @@ defmodule MishkaGervaz.Table.Web.Live do
 
   @spec subscribe_to_pubsub(State.t(), String.t()) :: :ok | nil
   defp subscribe_to_pubsub(
-         %State{static: %{config: config}, current_user: current_user},
+         %State{static: %{config: config}, current_user: current_user} = state,
          component_id
        ) do
-    realtime = Map.get(config, :realtime, %{})
-    enabled = Map.get(realtime, :enabled, false)
+    realtime = Map.get(config, :realtime) || %{}
     pubsub = Map.get(realtime, :pubsub)
     prefix = Map.get(realtime, :prefix)
 
-    if enabled and not is_nil(pubsub) and not is_nil(prefix) do
-      topics = pubsub_topics_for_resource(prefix, current_user)
+    if Map.get(realtime, :enabled, false) and not is_nil(pubsub) do
+      followed_prefixes = state |> followed() |> Enum.map(&followed_prefix/1)
 
-      for topic <- topics do
-        Phoenix.PubSub.subscribe(pubsub, topic)
-      end
+      [prefix | followed_prefixes]
+      |> Enum.reject(&is_nil/1)
+      |> Enum.uniq()
+      |> Enum.flat_map(&pubsub_topics_for_resource(&1, current_user))
+      |> Enum.each(&subscribe_once(pubsub, &1))
 
-      Process.put({:mishka_gervaz_component, prefix}, component_id)
+      if prefix, do: Process.put({:mishka_gervaz_component, prefix}, component_id)
     end
+  end
+
+  @spec followed_prefix(map()) :: String.t() | nil
+  defp followed_prefix(%{prefix: prefix}) when is_binary(prefix), do: prefix
+  defp followed_prefix(%{resource: resource}), do: Ash.Notifier.PubSub.Info.prefix(resource)
+
+  # The page's process subscribes to a topic once, however many of its tables follow it, so a
+  # broadcast reaches it once.
+  @spec subscribe_once(module(), String.t()) :: :ok
+  defp subscribe_once(pubsub, topic) do
+    subscribed = Process.get(:mishka_gervaz_topics, MapSet.new())
+
+    if not MapSet.member?(subscribed, {pubsub, topic}) do
+      Phoenix.PubSub.subscribe(pubsub, topic)
+      Process.put(:mishka_gervaz_topics, MapSet.put(subscribed, {pubsub, topic}))
+    end
+
+    :ok
   end
 
   @spec pubsub_topics_for_resource(String.t(), map() | nil) :: list(String.t())

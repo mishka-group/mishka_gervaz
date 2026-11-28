@@ -194,7 +194,8 @@ defmodule MishkaGervaz.Table.Transformers.BuildRuntimeConfig do
           enabled: default_if_nil(defaults[:enabled], false),
           pubsub: defaults[:pubsub],
           prefix: nil,
-          visible: nil
+          visible: nil,
+          also: []
         }
 
       entity ->
@@ -202,7 +203,8 @@ defmodule MishkaGervaz.Table.Transformers.BuildRuntimeConfig do
           enabled: default_if_nil(entity.enabled, default_if_nil(defaults[:enabled], true)),
           pubsub: entity.pubsub || defaults[:pubsub],
           prefix: entity.prefix,
-          visible: entity.visible
+          visible: entity.visible,
+          also: Enum.map(entity.also || [], &Map.take(&1, [:resource, :rows, :prefix]))
         }
     end
   end

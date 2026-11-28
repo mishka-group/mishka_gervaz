@@ -20,6 +20,10 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
   `?site=<id>` by that site's admin. Its footer shows the counts, `#more` while rows are left to
   load, and an Older button that loads them with `MishkaGervaz.Table.Web.Live.load_more/2`.
 
+  On `/tally` the table is of `MishkaGervaz.Test.Web.TallyItem`, which follows
+  `MishkaGervaz.Test.Web.TallyMark` with `also`. `send(view.pid, {:touch, ids})` hands the ids to
+  `MishkaGervaz.Table.Web.Live.touch/2`.
+
   `send(view.pid, :activity)` stands for a live event of the page, such as a PubSub broadcast: it
   redraws the rail, so the page renders the table again with the `url_state` it already holds.
   `send(view.pid, {:notify, notification})` hands an Ash notification on to the table, as a page
@@ -39,7 +43,8 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
     MixedItem,
     OffsetItem,
     PlainItem,
-    ShelfItem
+    ShelfItem,
+    TallyItem
   }
 
   @master %{id: "master-1", site_id: nil, role: :admin}
@@ -75,6 +80,11 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
 
   def handle_info({:notify, notification}, socket) do
     send_update(MishkaGervaz.Table.Web.Live, id: "items", pubsub_notification: notification)
+    {:noreply, socket}
+  end
+
+  def handle_info({:touch, ids}, socket) do
+    MishkaGervaz.Table.Web.Live.touch("items", ids)
     {:noreply, socket}
   end
 
@@ -117,5 +127,6 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
   defp resource(:shelf), do: ShelfItem
   defp resource(:desk), do: DeskItem
   defp resource(:ledger), do: LedgerItem
+  defp resource(:tally), do: TallyItem
   defp resource(_items), do: GatedItem
 end

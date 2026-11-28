@@ -71,7 +71,7 @@ Entities also take inline form: `pagination type: :infinite, page_size: 25` ·
 2. `source.actions.read` is required; `get` once rows are interactive; `destroy` once a `:destroy` action exists.
 3. `static true` columns need `requires`, and `sort_field` too if they are `sortable`.
 4. `archive` and `AshArchival.Resource` must both be present, or neither.
-5. `realtime` needs a `prefix` while enabled.
+5. `realtime` needs a `prefix` while enabled, unless it only follows other resources with `also`.
 
 Full error text and the fix for each: [troubleshooting.md](troubleshooting.md).
 

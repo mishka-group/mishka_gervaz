@@ -20,6 +20,8 @@ spark_locals_without_parens = [
   after_row_action: 3,
   after_save: 1,
   align: 1,
+  also: 1,
+  also: 2,
   always: 1,
   apply: 1,
   auto_collapse_after: 1,

@@ -25,7 +25,7 @@ that failed. Spark prints it as a **compile warning**: plain `mix compile` goes 
 | `Dropdown :x requires a ui block with label` / `requires a label in ui block` | | add `ui do label fn -> … end end` |
 | `archive section requires AshArchival.Resource extension` | an `archive` block on a non-archival resource | add the extension, or delete the block |
 | `AshArchival.Resource is in the resource extensions, but no archive configuration is defined.` | the reverse | add `archive do … end` on the resource or the domain |
-| `realtime prefix is required when enabled.` | `realtime` without `prefix` | add `prefix "posts"`, or `enabled false` |
+| `realtime prefix is required when enabled, unless …` | `realtime` without `prefix` | add `prefix "posts"`, an `also`, or `enabled false` |
 | `UI adapter module … is not loaded` / `PubSub module … is not loaded` | typo or missing dependency | check the module name |
 | pagination errors (`page_size`, `page_size_options`, `type`, `max_page_size`) | see [table/pagination.md](table/pagination.md) | `page_size ∈ options`, `max_page_size ≥ max(options)` |
 | `Duplicate notice names: …` / `Notice \`x\`: invalid notice position …` | | copy the position from [table/layout.md](table/layout.md) |

@@ -226,6 +226,7 @@ send_update(MishkaGervaz.Table.Web.Live, id: "posts-table", pubsub_notification:
 send_update(MishkaGervaz.Table.Web.Live, id: "posts-table", gervaz_refresh: true)
 send_update(MishkaGervaz.Table.Web.Live, id: "posts-table", expanded_html: html)
 send_update(MishkaGervaz.Table.Web.Live, id: "posts-table", expanded_error: reason)
+MishkaGervaz.Table.Web.Live.touch("posts-table", ids)   # read these shown rows again
 ```
 
 ## URL sync
