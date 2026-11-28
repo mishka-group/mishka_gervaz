@@ -152,7 +152,14 @@ defmodule MishkaGervaz.Form.Web.WizardLiveTest do
 
       next(view, %{"kind" => "post", "language" => "de"})
       assert has_element?(view, @submit, "Save")
-      assert has_element?(view, ~s|#{@submit}[phx-disable-with="Checking the address…"]|)
+
+      assert has_element?(
+               view,
+               ~s|#{@submit} [data-role="gervaz-working-busy"]|,
+               "Checking the address…"
+             )
+
+      refute has_element?(view, ~s|#{@submit}[phx-disable-with]|)
       refute has_element?(view, @next)
 
       submit(view)

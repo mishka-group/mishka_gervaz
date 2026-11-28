@@ -530,12 +530,18 @@ defmodule MishkaGervaz.Table.Transformers.BuildRuntimeConfig do
   end
 
   defp has_action_ui_values?(%RowAction.Ui{} = ui),
-    do: any_set?([ui.label, ui.icon, ui.class]) or ui.extra != %{}
+    do: any_set?([ui.label, ui.loading_label, ui.icon, ui.class]) or ui.extra != %{}
 
   defp has_action_ui_values?(_), do: false
 
   defp action_ui_to_map(%RowAction.Ui{} = ui),
-    do: %{label: ui.label, icon: ui.icon, class: ui.class, extra: ui.extra}
+    do: %{
+      label: ui.label,
+      loading_label: ui.loading_label,
+      icon: ui.icon,
+      class: ui.class,
+      extra: ui.extra
+    }
 
   defp build_row(dsl_state) do
     path = @table_path ++ [:row]
@@ -610,12 +616,18 @@ defmodule MishkaGervaz.Table.Transformers.BuildRuntimeConfig do
   end
 
   defp has_bulk_ui_values?(%BulkAction.Ui{} = ui),
-    do: any_set?([ui.label, ui.icon, ui.class]) or ui.extra != %{}
+    do: any_set?([ui.label, ui.loading_label, ui.icon, ui.class]) or ui.extra != %{}
 
   defp has_bulk_ui_values?(_), do: false
 
   defp bulk_ui_to_map(%BulkAction.Ui{} = ui),
-    do: %{label: ui.label, icon: ui.icon, class: ui.class, extra: ui.extra}
+    do: %{
+      label: ui.label,
+      loading_label: ui.loading_label,
+      icon: ui.icon,
+      class: ui.class,
+      extra: ui.extra
+    }
 
   defp build_pagination(dsl_state, domain_defaults) do
     domain = domain_defaults[:pagination] || %{}

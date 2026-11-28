@@ -141,6 +141,7 @@ defmodule MishkaGervaz.Test.Resources.Post do
 
           ui do
             label "Publish"
+            loading_label "Publishing…"
             icon "hero-rocket-launch"
           end
         end

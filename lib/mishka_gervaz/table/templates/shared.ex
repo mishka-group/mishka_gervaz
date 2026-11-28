@@ -21,6 +21,7 @@ defmodule MishkaGervaz.Table.Templates.Shared do
   use MishkaGervaz.Messages
 
   alias Phoenix.LiveView.JS
+  alias MishkaGervaz.UIAdapters.Tailwind
 
   import MishkaGervaz.Helpers,
     only: [
@@ -1297,7 +1298,8 @@ defmodule MishkaGervaz.Table.Templates.Shared do
 
   The default table template draws it at the end of its footer row with
   `pagination do ui do load_more_at :footer end end`; a custom template draws it wherever its
-  design puts it. `label` replaces the table's `load_more_label`.
+  design puts it. `label` replaces the table's `load_more_label`. While its read runs it takes no
+  pointer and reads "Loading…" beside a spinner (`MishkaGervaz.UIAdapters.Tailwind.working/1`).
 
       <Shared.render_load_more static={@static} state={@state} myself={@myself} />
   """
@@ -1324,12 +1326,13 @@ defmodule MishkaGervaz.Table.Templates.Shared do
       data-role="gervaz-load-more"
       phx-click="load_more"
       phx-target={@myself}
-      class={
+      class={[
         @class ||
-          "h-[38px] rounded-[11px] border border-[#dcdbf5] bg-[#f2f1fc] px-[18px] text-[12.5px] font-bold text-[#4f4bcc] transition-colors hover:bg-[#e9e7fb]"
-      }
+          "h-[38px] rounded-[11px] border border-[#dcdbf5] bg-[#f2f1fc] px-[18px] text-[12.5px] font-bold text-[#4f4bcc] transition-colors hover:bg-[#e9e7fb]",
+        Tailwind.working_class()
+      ]}
     >
-      {@label}
+      <Tailwind.working label={dgettext("mishka_gervaz", "Loading…")}>{@label}</Tailwind.working>
     </button>
     """
   end
@@ -1698,9 +1701,14 @@ defmodule MishkaGervaz.Table.Templates.Shared do
           type="button"
           phx-click="load_more"
           phx-target={@myself}
-          class="h-[42px] rounded-[12px] border border-[#dcdbf5] bg-[#f2f1fc] px-[22px] text-[12.5px] font-bold text-[#4f4bcc] transition-colors hover:bg-[#e9e7fb]"
+          class={[
+            "h-[42px] rounded-[12px] border border-[#dcdbf5] bg-[#f2f1fc] px-[22px] text-[12.5px] font-bold text-[#4f4bcc] transition-colors hover:bg-[#e9e7fb]",
+            Tailwind.working_class()
+          ]}
         >
-          {@load_more_label}
+          <Tailwind.working label={dgettext("mishka_gervaz", "Loading…")}>
+            {@load_more_label}
+          </Tailwind.working>
         </button>
       </:center>
       <:trailing :if={@range_label}>{@range_label}</:trailing>
@@ -1779,9 +1787,14 @@ defmodule MishkaGervaz.Table.Templates.Shared do
         type="button"
         phx-click="load_earlier"
         phx-target={@myself}
-        class="h-[42px] rounded-[12px] border border-[#dcdbf5] bg-[#f2f1fc] px-[22px] text-[12.5px] font-bold text-[#4f4bcc] transition-colors hover:bg-[#e9e7fb]"
+        class={[
+          "h-[42px] rounded-[12px] border border-[#dcdbf5] bg-[#f2f1fc] px-[22px] text-[12.5px] font-bold text-[#4f4bcc] transition-colors hover:bg-[#e9e7fb]",
+          Tailwind.working_class()
+        ]}
       >
-        {dgettext("mishka_gervaz", "Load earlier")}
+        <Tailwind.working label={dgettext("mishka_gervaz", "Loading…")}>
+          {dgettext("mishka_gervaz", "Load earlier")}
+        </Tailwind.working>
       </button>
     </div>
     """

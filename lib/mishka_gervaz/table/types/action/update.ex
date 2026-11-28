@@ -23,7 +23,7 @@ defmodule MishkaGervaz.Table.Types.Action.Update do
   alias MishkaGervaz.Question
 
   import MishkaGervaz.Helpers,
-    only: [action_label: 1, dynamic_component: 1, maybe_assign: 3]
+    only: [action_loading_label: 1, action_label: 1, dynamic_component: 1, maybe_assign: 3]
 
   @impl true
   def render(_assigns, action, record, ui, target) do
@@ -33,6 +33,7 @@ defmodule MishkaGervaz.Table.Types.Action.Update do
       %{__changed__: %{}}
       |> assign(:module, ui)
       |> assign(:function, :button)
+      |> maybe_assign(:loading_label, action_loading_label(action))
       |> assign(:variant, :default)
       |> assign(:label, action_label(action))
       |> maybe_assign(:icon, action[:ui][:icon])

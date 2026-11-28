@@ -5,10 +5,31 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   Provides plain Tailwind-styled components for tables and forms.
   This is the default adapter used when no other is specified.
 
-  ## Loading variants
+  ## Working buttons
 
-  A row action button dims and stops taking clicks while its click is pending, through the
-  `phx-click-loading:` variant. The host's stylesheet declares it, as a new Phoenix app's does:
+  A button that sends the server an event cannot be pressed twice and shows it is working until
+  the reply arrives, through LiveView's own `phx-click-loading` and `phx-submit-loading` classes
+  and no hook:
+
+    * `working_class/0` takes the pointer away while its click is pending; LiveView itself
+      disables a form's buttons while the form submits.
+    * `working/1` stacks a spinner and a working word, such as "Saving…" or "Working…", over what
+      the button says, in the same place, so the button keeps its width and its icon. It shows
+      after 150 ms, and goes with the reply.
+    * The form's submit reads its button's `loading_label`, Next its step's `ui` `loading_label`, a
+      row or bulk action its `ui` `loading_label`, and each has a translated default. An icon-only
+      row action shows the spinner alone in place of its icon.
+    * The buttons a page puts in a drawer's, a sheet's or a window's `:actions` or `:footer` dim
+      and take no pointer the same way (`working_inside_class/0`), and a form's dropzone takes no
+      file while the form saves.
+
+  `phx-disable-with` is not used: LiveView puts back the button's words alone when the reply
+  leaves the button as it was, and an icon drawn in it would be lost.
+
+  These classes match LiveView's classes on the button itself, so they need nothing in the host's
+  stylesheet. A row action's square, a link included, and `MishkaGervaz.UIAdapters.MediaGallery`'s
+  card buttons also dim through the `phx-click-loading:` variant, which the host's stylesheet
+  declares, as a new Phoenix app's does:
 
       @custom-variant phx-click-loading (.phx-click-loading&, .phx-click-loading &);
   """
@@ -40,6 +61,86 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   """
   @spec disabled_class() :: String.t()
   def disabled_class, do: @disabled_class
+
+  @working_class "[&.phx-click-loading]:pointer-events-none [&.phx-click-loading]:cursor-wait [&.phx-submit-loading]:cursor-wait"
+
+  @working_shown "[:is(.phx-click-loading,.phx-submit-loading)>*>&]:delay-150"
+
+  @working_inside_class "[&_button.phx-click-loading]:pointer-events-none [&_button.phx-click-loading]:cursor-wait [&_button.phx-click-loading]:opacity-70 [&_button.phx-submit-loading]:cursor-wait [&_button.phx-submit-loading]:opacity-70"
+
+  @doc """
+  The classes a button wears so it cannot be pressed again while LiveView waits on its event: no
+  pointer and a wait cursor while it carries `phx-click-loading`, a wait cursor while it carries
+  `phx-submit-loading` (LiveView disables a form's buttons while it submits).
+
+  Wear it with `working/1` inside the button, which draws the spinner and the working word.
+  """
+  @spec working_class() :: String.t()
+  def working_class, do: @working_class
+
+  @doc """
+  The classes that give every `<button>` inside an element a dimmed, unpressable look while its
+  event runs, for an area that holds buttons a page draws, such as a drawer's actions.
+  """
+  @spec working_inside_class() :: String.t()
+  def working_inside_class, do: @working_inside_class
+
+  @doc """
+  The content of a button that works: what it says, and stacked in the same place a spinner with
+  its working word, shown while the button carries `phx-click-loading` or `phx-submit-loading`.
+
+  The two layers share one grid cell, so the button keeps its width; the working layer shows only
+  after 150 ms, so a quick reply never flashes it, and goes at once with the reply. The working
+  word is `aria-hidden`: a screen reader is told by the button's own state. Put it as the button's
+  only child and give the button `working_class/0`:
+
+      <button type="submit" class={["inline-flex items-center gap-2", Tailwind.working_class()]}>
+        <Tailwind.working label={dgettext("mishka_gervaz", "Saving…")}>
+          <.icon name="hero-check" /> Save
+        </Tailwind.working>
+      </button>
+
+  ## Assigns
+    * `:label` - the working word, such as "Saving…"; without it the spinner shows alone
+    * `:label_class` - the working word's classes; `button/1` gives it `lbl`, so it is shown and
+      hidden where the button's label is
+    * `:inner_block` - what the button says while it does not work
+  """
+  attr :label, :string, default: nil
+  attr :label_class, :string, default: "whitespace-nowrap"
+  slot :inner_block, required: true
+
+  @spec working(map()) :: Phoenix.LiveView.Rendered.t()
+  def working(assigns) do
+    assigns = assign(assigns, :shown, @working_shown)
+
+    ~H"""
+    <span data-role="gervaz-working" class="inline-grid gap-[inherit] *:[grid-area:1/1]">
+      <span
+        data-role="gervaz-working-idle"
+        class={[
+          "inline-flex items-center justify-center gap-[inherit] transition-[visibility] duration-0",
+          "[:is(.phx-click-loading,.phx-submit-loading)>*>&]:invisible",
+          @shown
+        ]}
+      >
+        {render_slot(@inner_block)}
+      </span>
+      <span
+        data-role="gervaz-working-busy"
+        aria-hidden="true"
+        class={[
+          "invisible inline-flex items-center justify-center gap-1.5 transition-[visibility] duration-0",
+          "[:is(.phx-click-loading,.phx-submit-loading)>*>&]:visible",
+          @shown
+        ]}
+      >
+        <span class="size-3.5 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent" />
+        <span :if={@label not in [nil, ""]} class={@label_class}>{@label}</span>
+      </span>
+    </span>
+    """
+  end
 
   @impl true
   def text_input(assigns) do
@@ -648,9 +749,14 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           phx-click="relation_load_more"
           phx-target={@myself}
           phx-value-filter={@filter_name}
-          class="w-full border-t border-[#f0efea] px-3 py-2 text-start text-[12.5px] font-semibold text-[#4f4bcc] hover:bg-[#f7f6f3]"
+          class={[
+            "w-full border-t border-[#f0efea] px-3 py-2 text-start text-[12.5px] font-semibold text-[#4f4bcc] hover:bg-[#f7f6f3]",
+            working_class()
+          ]}
         >
-          {dgettext("mishka_gervaz", "Load more...")}
+          <.working label={dgettext("mishka_gervaz", "Loading…")}>
+            {dgettext("mishka_gervaz", "Load more...")}
+          </.working>
         </button>
       </div>
     </div>
@@ -863,9 +969,14 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           phx-click="relation_load_more"
           phx-target={@myself}
           phx-value-filter={@filter_name}
-          class="w-full border-t border-[#f0efea] px-3 py-2 text-start text-[12.5px] font-semibold text-[#4f4bcc] hover:bg-[#f7f6f3]"
+          class={[
+            "w-full border-t border-[#f0efea] px-3 py-2 text-start text-[12.5px] font-semibold text-[#4f4bcc] hover:bg-[#f7f6f3]",
+            working_class()
+          ]}
         >
-          {dgettext("mishka_gervaz", "Load more...")}
+          <.working label={dgettext("mishka_gervaz", "Loading…")}>
+            {dgettext("mishka_gervaz", "Load more...")}
+          </.working>
         </button>
       </div>
 
@@ -1027,9 +1138,14 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           phx-click="relation_load_more"
           phx-target={@myself}
           phx-value-filter={@filter_name}
-          class="w-full border-t border-[#f0efea] px-3 py-2 text-start text-[12.5px] font-semibold text-[#4f4bcc] hover:bg-[#f7f6f3]"
+          class={[
+            "w-full border-t border-[#f0efea] px-3 py-2 text-start text-[12.5px] font-semibold text-[#4f4bcc] hover:bg-[#f7f6f3]",
+            working_class()
+          ]}
         >
-          {dgettext("mishka_gervaz", "Load more...")}
+          <.working label={dgettext("mishka_gervaz", "Loading…")}>
+            {dgettext("mishka_gervaz", "Load more...")}
+          </.working>
         </button>
       </div>
     </div>
@@ -1299,6 +1415,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   end
 
   attr :label, :string, default: nil
+  attr :loading_label, :string, default: nil
   attr :class, :string, default: nil
   attr :type, :string, default: "button"
   attr :icon, :string, default: nil
@@ -1308,6 +1425,13 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     include:
       ~w(phx-click phx-target phx-value-id phx-value-event phx-value-values data-confirm disabled)
 
+  @doc """
+  A button: its icon, then its label in a `lbl` span, which a row action's square hides.
+
+  While its event runs it takes no pointer and shows a spinner with `loading_label` (default
+  "Working…") in place of its icon and label (see `working/1`); the working word is shown where
+  the label is, so an icon-only button shows the spinner alone.
+  """
   @impl true
   def button(assigns) do
     assigns =
@@ -1315,11 +1439,15 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign(:class, assigns[:class] || button_class(assigns[:variant]))
       |> assign(:icon, assigns[:icon] || button_icon(assigns[:variant]))
       |> assign_new(:label, fn -> nil end)
+      |> assign(:loading_label, assigns[:loading_label] || dgettext("mishka_gervaz", "Working…"))
+      |> assign(:working_class, @working_class)
 
     ~H"""
-    <button type={@type} class={@class} title={@label} {@rest}>
-      <.render_icon :if={@icon} name={@icon} class="size-4" />
-      <span :if={@label not in [nil, ""]} class="lbl">{@label}</span>
+    <button type={@type} class={[@class, @working_class]} title={@label} {@rest}>
+      <.working label={@loading_label} label_class="lbl">
+        <.render_icon :if={@icon} name={@icon} class="size-4" />
+        <span :if={@label not in [nil, ""]} class="lbl">{@label}</span>
+      </.working>
     </button>
     """
   end
@@ -1552,9 +1680,12 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           type="button"
           phx-click="reload"
           phx-target={@target}
-          class="inline-flex h-9 items-center rounded-[10px] border border-[#f0dcd8] bg-[#fdf3f1] px-[13px] text-[12px] font-semibold text-[#c0392b] transition-colors hover:bg-[#fbe9e7]"
+          class={[
+            "inline-flex h-9 items-center rounded-[10px] border border-[#f0dcd8] bg-[#fdf3f1] px-[13px] text-[12px] font-semibold text-[#c0392b] transition-colors hover:bg-[#fbe9e7]",
+            working_class()
+          ]}
         >
-          {@retry_label}
+          <.working label={dgettext("mishka_gervaz", "Loading…")}>{@retry_label}</.working>
         </button>
       </div>
     </div>
@@ -2335,6 +2466,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
   A `confirm` that is a question (a keyword list, see `MishkaGervaz.Question`) makes the press send
   `"ask"` with the action, and the table asks it in its question window before the action runs.
+  While the event runs the button takes no pointer and reads its `ui` `loading_label` (default
+  "Working…") beside a spinner (see `working/1`).
   """
   @impl true
   def bulk_action_button(assigns) do
@@ -2349,9 +2482,15 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         :label,
         resolve_ui_label(action) || translate_text(Phoenix.Naming.humanize(action.name))
       )
+      |> assign(
+        :loading_label,
+        resolve_label(action.ui && action.ui[:loading_label]) ||
+          dgettext("mishka_gervaz", "Working…")
+      )
       |> assign(:confirm, resolve_bulk_confirm(action.confirm, assigns[:count]))
       |> assign(:ask?, MishkaGervaz.Question.question?(action.confirm))
       |> assign(:btn_class, (action.ui && action.ui.class) || bulk_button_class(variant))
+      |> assign(:working_class, @working_class)
 
     ~H"""
     <button
@@ -2362,12 +2501,14 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       phx-value-scope={@ask? && "bulk"}
       phx-value-action={@action.name}
       phx-target={@myself}
-      class={@btn_class}
+      class={[@btn_class, @working_class]}
       data-confirm={@confirm}
     >
-      <.bulk_glyph :if={@glyph} glyph={@glyph} />
-      <.render_icon :if={is_nil(@glyph) and @hero_icon} name={@hero_icon} class="size-[14px]" />
-      {@label}
+      <.working label={@loading_label}>
+        <.bulk_glyph :if={@glyph} glyph={@glyph} />
+        <.render_icon :if={is_nil(@glyph) and @hero_icon} name={@hero_icon} class="size-[14px]" />
+        {@label}
+      </.working>
     </button>
     """
   end
@@ -2531,9 +2672,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       phx-value-page={@page}
       phx-target={@myself}
       disabled={@disabled}
-      class={@class}
+      class={[@class, working_class()]}
     >
-      {@label}
+      <.working>{@label}</.working>
     </button>
     """
   end
@@ -2568,10 +2709,11 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       class={[
         @page_class,
         (@is_active && "border-[#dcdbf5] bg-[#f2f1fc] text-[#4f4bcc]") ||
-          "border-[#ecebe6] bg-white text-[#6d6a63] hover:bg-[#f7f6f3]"
+          "border-[#ecebe6] bg-white text-[#6d6a63] hover:bg-[#f7f6f3]",
+        working_class()
       ]}
     >
-      {@page_num}
+      <.working>{@page_num}</.working>
     </button>
     """
   end
@@ -3101,6 +3243,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     * `:is_last_step` - draw no Next: the form's own submit button follows on the last step
     * `:can_advance` - Next is enabled
     * `:prev_label`, `:next_label` - the buttons' labels, "Back" and "Next" by default
+    * `:next_loading_label` - what Next reads while it runs, "Working…" by default; Back reads
+      "Working…" too (see `working/1`)
     * `:phx_target` - the form's LiveComponent, which Back's `prev_step` is sent to; given through
       `MishkaGervaz.Helpers.dynamic_component/1`, it arrives as `:"phx-target"`
     * `:class` - the container's classes
@@ -3118,6 +3262,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:is_last_step, fn -> false end)
       |> assign_new(:prev_label, fn -> dgettext("mishka_gervaz", "Back") end)
       |> assign_new(:next_label, fn -> dgettext("mishka_gervaz", "Next") end)
+      |> assign_new(:next_loading_label, fn -> dgettext("mishka_gervaz", "Working…") end)
+      |> assign(:working_class, @working_class)
       |> assign(:phx_target, assigns[:"phx-target"] || assigns[:phx_target])
       |> assign_new(:class, fn -> "flex items-center gap-2" end)
 
@@ -3129,10 +3275,12 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         data-role="gervaz-step-back"
         phx-click="prev_step"
         phx-target={@phx_target}
-        class={secondary_button_class()}
+        class={[secondary_button_class(), @working_class]}
       >
-        <.render_icon name="hero-arrow-left" class="size-4 rtl:rotate-180" />
-        {@prev_label}
+        <.working label={dgettext("mishka_gervaz", "Working…")}>
+          <.render_icon name="hero-arrow-left" class="size-4 rtl:rotate-180" />
+          {@prev_label}
+        </.working>
       </button>
 
       <button
@@ -3140,10 +3288,12 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         type="submit"
         data-role="gervaz-step-next"
         disabled={!@can_advance}
-        class={primary_button_class(@can_advance)}
+        class={[primary_button_class(@can_advance), @working_class]}
       >
-        {@next_label}
-        <.render_icon name="hero-arrow-right" class="size-4 rtl:rotate-180" />
+        <.working label={@next_loading_label}>
+          {@next_label}
+          <.render_icon name="hero-arrow-right" class="size-4 rtl:rotate-180" />
+        </.working>
       </button>
     </div>
     """
@@ -3178,18 +3328,41 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       "hover:bg-[#f7f6f3]"
   end
 
+  @doc """
+  The dropzone of a form's upload: a label around the upload's file input that a click opens and a
+  drop fills.
+
+  It takes no click and no drop while its files upload (`:busy`), reading "Uploading…", and while
+  its form saves, so files are not added twice to work under way.
+
+  ## Assigns
+    * `:upload_ref` - the upload's ref, its `phx-drop-target`
+    * `:accept`, `:max_entries` - what it takes, said under it
+    * `:busy` - its files are uploading
+    * `:class` - its classes
+  """
   @impl true
   def upload_dropzone(assigns) do
     assigns =
       assigns
       |> assign_new(:accept, fn -> nil end)
       |> assign_new(:max_entries, fn -> 1 end)
+      |> assign_new(:busy, fn -> false end)
       |> assign_new(:class, fn ->
         "flex w-full cursor-pointer flex-col items-center justify-center rounded-[14px] border-[1.5px] border-dashed border-[#d9d7d0] bg-[#faf9f6] px-4 py-[34px] text-center transition-colors hover:border-[#5b57d6] hover:bg-[#f7f6fd]"
       end)
 
     ~H"""
-    <label class={@class} phx-drop-target={@upload_ref}>
+    <label
+      class={[
+        @class,
+        "[.phx-submit-loading_&]:pointer-events-none [.phx-submit-loading_&]:cursor-wait [.phx-submit-loading_&]:opacity-60",
+        @busy && "pointer-events-none cursor-wait opacity-60"
+      ]}
+      phx-drop-target={@upload_ref}
+      aria-busy={@busy && "true"}
+      data-role="gervaz-upload-dropzone"
+    >
       <span class="mb-3 grid size-[50px] place-items-center rounded-[14px] bg-[#f2f1fc] text-[#5b57d6]">
         <svg
           viewBox="0 0 24 24"
@@ -3204,7 +3377,10 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
         </svg>
       </span>
-      <p class="text-[13.5px] font-semibold text-[#3a382f]">
+      <p :if={@busy} class="text-[13.5px] font-semibold text-[#3a382f]">
+        {dgettext("mishka_gervaz", "Uploading…")}
+      </p>
+      <p :if={!@busy} class="text-[13.5px] font-semibold text-[#3a382f]">
         <span class="text-[#4f4bcc]">{dgettext("mishka_gervaz", "Click to upload")}</span>
         {dgettext("mishka_gervaz", "or drag and drop")}
       </p>
@@ -4103,6 +4279,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   def upload_file_input(assigns) do
     assigns =
       assigns
+      |> assign_new(:busy, fn -> false end)
       |> assign_new(:accept, fn -> nil end)
       |> assign_new(:max_entries, fn -> 1 end)
       |> assign_new(:class, fn ->
@@ -4114,7 +4291,14 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
     ~H"""
     <div class="space-y-2">
-      <div class={@class}>
+      <div
+        class={[
+          @class,
+          "[.phx-submit-loading_&]:pointer-events-none [.phx-submit-loading_&]:opacity-60",
+          @busy && "pointer-events-none opacity-60"
+        ]}
+        aria-busy={@busy && "true"}
+      >
         {render_slot(@inner_block)}
       </div>
       <p :if={@accept} class="text-[11px] font-medium text-[#a8a5a0]">
@@ -4239,11 +4423,11 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     selected ++ unselected
   end
 
-  @row_action_btn "grid size-[30px] place-items-center rounded-[8px] border border-[#ecebe6] bg-[#faf9f6] text-[#5c5a54] transition-colors hover:bg-[#f2f1fc] hover:text-[#4f4bcc] [&>span:not(.lbl)]:size-[15px]! [&_.lbl]:hidden phx-click-loading:pointer-events-none phx-click-loading:opacity-70"
+  @row_action_btn "grid size-[30px] place-items-center rounded-[8px] border border-[#ecebe6] bg-[#faf9f6] text-[#5c5a54] transition-colors hover:bg-[#f2f1fc] hover:text-[#4f4bcc] [&_[data-role=gervaz-working-idle]>span:not(.lbl)]:size-[15px]! [&_.lbl]:hidden phx-click-loading:pointer-events-none phx-click-loading:opacity-70"
 
-  @row_action_danger "grid size-[30px] place-items-center rounded-[8px] border border-[#f0dcd8] bg-[#fdf3f1] text-[#c0473d] transition-colors hover:bg-[#fbe9e7] [&>span:not(.lbl)]:size-[15px]! [&_.lbl]:hidden phx-click-loading:pointer-events-none phx-click-loading:opacity-70"
+  @row_action_danger "grid size-[30px] place-items-center rounded-[8px] border border-[#f0dcd8] bg-[#fdf3f1] text-[#c0473d] transition-colors hover:bg-[#fbe9e7] [&_[data-role=gervaz-working-idle]>span:not(.lbl)]:size-[15px]! [&_.lbl]:hidden phx-click-loading:pointer-events-none phx-click-loading:opacity-70"
 
-  @row_action_success "grid size-[30px] place-items-center rounded-[8px] border border-[#cfe8dd] bg-[#eaf6ee] text-[#177a53] transition-colors hover:bg-[#dcefe4] [&>span:not(.lbl)]:size-[15px]! [&_.lbl]:hidden phx-click-loading:pointer-events-none phx-click-loading:opacity-70"
+  @row_action_success "grid size-[30px] place-items-center rounded-[8px] border border-[#cfe8dd] bg-[#eaf6ee] text-[#177a53] transition-colors hover:bg-[#dcefe4] [&_[data-role=gervaz-working-idle]>span:not(.lbl)]:size-[15px]! [&_.lbl]:hidden phx-click-loading:pointer-events-none phx-click-loading:opacity-70"
 
   defp button_class(:primary),
     do:
@@ -4676,7 +4860,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           <div
             :if={@actions != [] and @actions_at == :head}
             data-role="gervaz-panel-actions"
-            class="flex flex-none items-center gap-2"
+            class={["flex flex-none items-center gap-2", working_inside_class()]}
           >
             {render_slot(@actions)}
           </div>
@@ -4708,7 +4892,10 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         <div
           :if={@footer != [] or (@actions != [] and @actions_at != :head)}
           data-role="gervaz-panel-footer"
-          class="flex flex-none flex-wrap items-center justify-end gap-3 border-t border-[#f0efea] px-5 py-4 max-[640px]:[&>*]:min-h-[48px] max-[640px]:[&>*]:flex-1"
+          class={[
+            "flex flex-none flex-wrap items-center justify-end gap-3 border-t border-[#f0efea] px-5 py-4 max-[640px]:[&>*]:min-h-[48px] max-[640px]:[&>*]:flex-1",
+            working_inside_class()
+          ]}
         >
           {render_slot(@footer)}
           {@actions_at != :head && render_slot(@actions)}
@@ -4761,6 +4948,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     * `:typed` - what was typed so far
     * `:error` - a refusal, said under the field
     * `:confirm_label` / `:cancel_label` - the buttons' words (default "Confirm" and "Cancel")
+    * `:loading_label` - what the confirm button reads beside a spinner while its answer is sent
+      (default "Working…"); the form's own submit disables it in the meantime
     * `:on_confirm` - the event the form submits with
     * `:on_change` - the event the field's typing sends
     * `:on_cancel` - the event or `Phoenix.LiveView.JS` of Cancel, the backdrop and Escape
@@ -4777,6 +4966,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:typed, fn -> "" end)
       |> assign_new(:error, fn -> nil end)
       |> assign_new(:confirm_label, fn -> nil end)
+      |> assign_new(:loading_label, fn -> nil end)
       |> assign_new(:cancel_label, fn -> nil end)
       |> assign_new(:on_change, fn -> nil end)
       |> assign_new(:target, fn -> nil end)
@@ -4784,6 +4974,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     assigns =
       assigns
       |> assign(:confirm_label, assigns.confirm_label || dgettext("mishka_gervaz", "Confirm"))
+      |> assign(:loading_label, assigns.loading_label || dgettext("mishka_gervaz", "Working…"))
+      |> assign(:working_class, @working_class)
       |> assign(:cancel_label, assigns.cancel_label || dgettext("mishka_gervaz", "Cancel"))
       |> assign(
         :answer_label,
@@ -4873,10 +5065,12 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
             disabled={not @answered?}
             class={[
               "h-10 rounded-[11px] px-[17px] text-[13px] font-bold text-white transition-opacity disabled:cursor-not-allowed disabled:opacity-50 max-[640px]:min-h-[48px]",
-              question_tone_class(@tone)
+              "[&.phx-submit-loading]:opacity-100!",
+              question_tone_class(@tone),
+              @working_class
             ]}
           >
-            {@confirm_label}
+            <.working label={@loading_label}>{@confirm_label}</.working>
           </button>
         </div>
       </form>
@@ -5051,9 +5245,12 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         data-role="gervaz-toast-undo"
         phx-click="gervaz_toast_undo"
         phx-value-id={@toast_id}
-        class="flex-none rounded-[8px] border border-white/20 px-[9px] py-[3px] text-[11.5px] font-extrabold text-white hover:bg-white/10 pointer-coarse:-my-2.5 pointer-coarse:min-h-11"
+        class={[
+          "flex-none rounded-[8px] border border-white/20 px-[9px] py-[3px] text-[11.5px] font-extrabold text-white hover:bg-white/10 pointer-coarse:-my-2.5 pointer-coarse:min-h-11",
+          working_class()
+        ]}
       >
-        {@undo_label}
+        <.working label={dgettext("mishka_gervaz", "Working…")}>{@undo_label}</.working>
       </button>
       <.link
         :if={@navigate}

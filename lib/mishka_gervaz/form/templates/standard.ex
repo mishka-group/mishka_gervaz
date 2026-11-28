@@ -162,6 +162,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
   alias MishkaGervaz.Form.Web.Events.StepHandler
   alias MishkaGervaz.Form.Web.State
   alias MishkaGervaz.Form.Web.UploadHelpers
+  alias MishkaGervaz.UIAdapters.Tailwind
 
   @impl true
   def name, do: :standard
@@ -1291,6 +1292,23 @@ defmodule MishkaGervaz.Form.Templates.Standard do
     end
   end
 
+  defp working_label(%{loading_label: label}) when not is_nil(label), do: resolve_label(label)
+  defp working_label(_button), do: dgettext("mishka_gervaz", "Working…")
+
+  # What Next reads while it runs: its step's `ui` `loading_label`, "Saving…" on a step that saves
+  # and "Working…" on any other.
+  defp next_busy_label(%{steps: [_ | _] = steps}, %{current_step: current} = state) do
+    step = Enum.find(steps, &(&1.name == current))
+
+    cond do
+      step && step[:ui][:loading_label] -> resolve_label(step.ui.loading_label)
+      StepHandler.step_saves?(state) -> dgettext("mishka_gervaz", "Saving…")
+      true -> dgettext("mishka_gervaz", "Working…")
+    end
+  end
+
+  defp next_busy_label(_static, _state), do: dgettext("mishka_gervaz", "Working…")
+
   defp render_submit(%{static: %{submit_visible?: false}, state: %{mode: :create}} = assigns) do
     ~H""
   end
@@ -1349,6 +1367,9 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       assigns
       |> assign(:submit_label, submit_label)
       |> assign(:submit_busy_label, busy_label(submit_button, assigns.static))
+      |> assign(:discard_busy_label, working_label(discard_button))
+      |> assign(:cancel_busy_label, working_label(cancel_button))
+      |> assign(:next_busy_label, next_busy_label(assigns.static, state))
       |> assign(:cancel_label, cancel_label)
       |> assign(:show_discard, show_discard)
       |> assign(
@@ -1390,6 +1411,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
           module={@ui}
           function={:button}
           label={@cancel_label}
+          loading_label={@cancel_busy_label}
           type="button"
           class="px-1.5 py-2 text-[13px] font-semibold text-[#8a877f] transition-colors hover:text-[#1b1a18] max-[640px]:min-h-11"
           disabled={@cancel_disabled}
@@ -1406,9 +1428,12 @@ defmodule MishkaGervaz.Form.Templates.Standard do
           disabled={@discard_disabled}
           phx-click="discard"
           phx-target={@myself}
-          class="inline-flex h-[42px] items-center gap-[7px] rounded-[11px] border border-[#ecebe6] bg-white px-[15px] text-[12.5px] font-semibold text-[#5c5a54] transition-colors hover:bg-[#f7f6f3] disabled:cursor-not-allowed disabled:opacity-60 max-[640px]:h-11"
+          class={[
+            "inline-flex h-[42px] items-center gap-[7px] rounded-[11px] border border-[#ecebe6] bg-white px-[15px] text-[12.5px] font-semibold text-[#5c5a54] transition-colors hover:bg-[#f7f6f3] disabled:cursor-not-allowed disabled:opacity-60 max-[640px]:h-11",
+            Tailwind.working_class()
+          ]}
         >
-          {@discard_label}
+          <Tailwind.working label={@discard_busy_label}>{@discard_label}</Tailwind.working>
         </button>
 
         <.dynamic_component
@@ -1417,6 +1442,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
           function={:step_navigation}
           can_go_back={not @first_step?}
           is_last_step={@last_step?}
+          next_loading_label={@next_busy_label}
           phx_target={@myself}
         />
 
@@ -1425,11 +1451,11 @@ defmodule MishkaGervaz.Form.Templates.Standard do
             type="submit"
             disabled={@submit_disabled}
             data-confirm={@submit_confirm || nil}
-            phx-disable-with={@submit_busy_label}
             class={[
               "inline-flex h-[42px] items-center gap-2 px-[18px] text-[12.5px] font-bold text-white transition-opacity max-[640px]:h-11",
               (@alternatives == [] && "rounded-[11px]") || "rounded-s-[11px]",
-              "disabled:cursor-wait disabled:opacity-70",
+              "disabled:cursor-wait disabled:opacity-70 [&.phx-submit-loading]:opacity-100!",
+              Tailwind.working_class(),
               if(@submit_disabled,
                 do: "cursor-not-allowed bg-[#c3c0b8]",
                 else:
@@ -1437,19 +1463,21 @@ defmodule MishkaGervaz.Form.Templates.Standard do
               )
             ]}
           >
-            <svg
-              width="15"
-              height="15"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M20 6 9 17l-5-5" />
-            </svg>
-            {@submit_label}
+            <Tailwind.working label={@submit_busy_label}>
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M20 6 9 17l-5-5" />
+              </svg>
+              {@submit_label}
+            </Tailwind.working>
           </button>
 
           <button
@@ -2865,6 +2893,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
             upload_ref={@upload.ref}
             accept={@upload_config[:accept]}
             max_entries={@upload_config[:max_entries] || 1}
+            busy={uploading?(@upload)}
           >
             {render_live_file_input(assigns, "sr-only")}
           </.dynamic_component>
@@ -2875,6 +2904,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
             function={:upload_file_input}
             accept={@upload_config[:accept]}
             max_entries={@upload_config[:max_entries] || 1}
+            busy={uploading?(@upload)}
           >
             {render_live_file_input(assigns, nil)}
           </.dynamic_component>
@@ -2902,6 +2932,11 @@ defmodule MishkaGervaz.Form.Templates.Standard do
     </div>
     """
   end
+
+  # An upload's files are on their way while one of them has started and not finished: from its
+  # first chunk with `auto_upload`, otherwise once the form's save sends them.
+  defp uploading?(%{entries: entries}),
+    do: Enum.any?(entries, &(&1.progress > 0 and not &1.done?))
 
   defp render_live_file_input(assigns, class) do
     assigns = assign(assigns, :input_class, class)

@@ -68,6 +68,7 @@ defmodule MishkaGervaz.Test.Web.StepItem do
 
           ui do
             label "Content"
+            loading_label "Saving the body…"
           end
         end
 

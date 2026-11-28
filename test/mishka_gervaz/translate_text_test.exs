@@ -30,7 +30,8 @@ defmodule MishkaGervaz.TranslateTextTest do
       resolve_translated_options: 1,
       translate_options: 1,
       choice_options: 1,
-      action_label: 1
+      action_label: 1,
+      action_loading_label: 1
     ]
 
   defp persian(_context) do

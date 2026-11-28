@@ -23,7 +23,8 @@ defmodule MishkaGervaz.Question do
   The press sends its component `"ask"` instead of its own event, carrying the event's values; the
   component keeps the question with the event and its values (`pending/3`), and draws `window/1`.
   The window's typing sends `"question_typed"`, its button `"question_confirm"` and its Cancel,
-  backdrop and Escape `"question_cancel"`. A confirm whose answer matches (`answered?/1`) runs the
+  backdrop and Escape `"question_cancel"`. While the answer is sent the button is disabled and
+  reads its `loading_label` ("Working…" by default) beside a spinner. A confirm whose answer matches (`answered?/1`) runs the
   event it kept, with its values; one that does not stays open and says so (`refuse/1`). Nothing in
   it is JavaScript: the window is drawn and taken away by the server.
   """
@@ -43,6 +44,7 @@ defmodule MishkaGervaz.Question do
           answer: String.t() | nil,
           answer_label: String.t() | nil,
           confirm_label: String.t() | nil,
+          loading_label: String.t() | nil,
           cancel_label: String.t() | nil,
           typed: String.t(),
           error: String.t() | nil,
@@ -52,7 +54,7 @@ defmodule MishkaGervaz.Question do
 
   @doc """
   The keys of a question, as an option schema: `title`, `body`, `tone`, `answer`,
-  `answer_label`, `confirm_label` and `cancel_label`. `arg` says in the docs what a function value
+  `answer_label`, `confirm_label`, `loading_label` and `cancel_label`. `arg` says in the docs what a function value
   is given.
   """
   @spec schema(String.t()) :: keyword()
@@ -73,6 +75,11 @@ defmodule MishkaGervaz.Question do
       ],
       answer_label: [type: text, doc: "The label of the field the answer is typed into."],
       confirm_label: [type: text, doc: "The label of the button that answers."],
+      loading_label: [
+        type: text,
+        doc:
+          "What the button that answers reads beside a spinner while its answer is sent, \"Working…\" by default."
+      ],
       cancel_label: [type: text, doc: "The label of the button that closes the window."]
     ]
     |> Enum.map(fn {key, opts} ->
@@ -113,6 +120,7 @@ defmodule MishkaGervaz.Question do
         answer: read.(:answer),
         answer_label: read.(:answer_label),
         confirm_label: read.(:confirm_label),
+        loading_label: read.(:loading_label),
         cancel_label: read.(:cancel_label),
         typed: "",
         error: nil,
@@ -231,6 +239,7 @@ defmodule MishkaGervaz.Question do
       typed={@question.typed}
       error={@question.error}
       confirm_label={@question.confirm_label}
+      loading_label={@question[:loading_label]}
       cancel_label={@question.cancel_label}
       on_confirm="question_confirm"
       on_change="question_typed"

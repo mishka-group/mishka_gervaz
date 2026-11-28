@@ -45,6 +45,14 @@ defmodule MishkaGervaz.Form.Web.DiscardLiveTest do
     assert has_element?(view, @discard, "Discard")
   end
 
+  test "reads Working… beside a spinner while its click runs" do
+    view = open()
+    change(view, %{"title" => "Kit"})
+
+    assert has_element?(view, ~s|#{@discard} [data-role="gervaz-working-idle"]|, "Discard")
+    assert has_element?(view, ~s|#{@discard} [data-role="gervaz-working-busy"]|, "Working…")
+  end
+
   test "an edit goes back to the saved values" do
     plan = Ash.create!(PlanItem, %{title: "Kit", kind: :subscription, discount: 10})
     view = open("/plans?id=#{plan.id}")

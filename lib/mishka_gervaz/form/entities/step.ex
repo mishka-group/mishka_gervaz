@@ -140,11 +140,12 @@ end
 defmodule MishkaGervaz.Form.Entities.Step.Ui do
   @moduledoc """
   UI/presentation configuration for a `MishkaGervaz.Form.Entities.Step`
-  — label, icon, description, and step-container CSS classes.
+  — label, the working label of its Next, icon, description, and step-container CSS classes.
   """
 
   @type t :: %__MODULE__{
           label: String.t() | (-> String.t()) | nil,
+          loading_label: String.t() | (-> String.t()) | nil,
           icon: String.t() | nil,
           description: String.t() | nil,
           class: String.t() | nil,
@@ -154,6 +155,7 @@ defmodule MishkaGervaz.Form.Entities.Step.Ui do
         }
 
   defstruct label: nil,
+            loading_label: nil,
             icon: nil,
             description: nil,
             class: nil,
@@ -165,6 +167,11 @@ defmodule MishkaGervaz.Form.Entities.Step.Ui do
     label: [
       type: {:or, [:string, {:fun, 0}]},
       doc: "Step label."
+    ],
+    loading_label: [
+      type: {:or, [:string, {:fun, 0}]},
+      doc:
+        "What Next reads on this step beside a spinner while it runs, such as \"Checking the address…\". String or zero-arity function. Without it Next reads \"Saving…\" on a step that says `save true` and \"Working…\" on any other."
     ],
     icon: [
       type: :string,

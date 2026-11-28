@@ -262,6 +262,19 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
 
         assert one(top, ~s|[data-role="gervaz-panel-footer"]|) |> Enum.count() == 0
       end
+
+      test "dims its actions' buttons and takes their pointer while their event runs" do
+        working = String.split(Tailwind.working_inside_class())
+
+        for {doc, area} <- [
+              {render(unquote(fun), %{actions: actions_slot()}), "gervaz-panel-footer"},
+              {render(unquote(fun), %{actions: actions_slot(), actions_at: :head}),
+               "gervaz-panel-actions"}
+            ] do
+          [class] = attr(doc, ~s|[data-role="#{area}"]|, "class")
+          assert working -- String.split(class) == [], area
+        end
+      end
     end
   end
 

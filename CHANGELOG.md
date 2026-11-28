@@ -39,6 +39,19 @@
   read in a task after the rows, and after each burst of realtime changes, under the table's other
   filters but not the filter's own value: one `Ash.aggregate/3` call counts every option, or
   `counts fn query -> %{value => count} end` counts them with an aggregate the resource gives
+- Every gervaz button that sends the server an event shows it is working and cannot be pressed
+  twice: the form's submit, Next and Back, Discard, Cancel, the question window's confirm, row and
+  bulk actions, Load more and Load earlier, the pager's buttons and a toast's Undo take no pointer
+  while LiveView marks them `phx-click-loading` or `phx-submit-loading`, and read a working word
+  beside a spinner, stacked in the button's place so it keeps its width and its icon and shown
+  after 150 ms. The word is the submit button's `loading_label` ("Saving…" or "Uploading…" by
+  default), a step's `ui do loading_label ... end` for its Next ("Saving…" on a step that saves,
+  "Working…" on any other), `discard`'s `loading_label`, a row or bulk action's `ui do
+  loading_label ... end` and a question's `loading_label`, each "Working…" by default. A drawer's,
+  a sheet's or a window's `:actions` and `:footer` dim the page's own buttons the same way, and a
+  form's dropzone takes no file while its files upload or the form saves.
+  `MishkaGervaz.UIAdapters.Tailwind.working/1` and `working_class/0` give a custom template's
+  buttons the same look. No `phx-disable-with` is used, so a button's icon is never lost
 
 ### Bug fixes:
 - A toast is read once by a screen reader: the toasts' container is the page's one polite live

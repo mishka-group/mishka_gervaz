@@ -71,6 +71,18 @@ defmodule MishkaGervaz.Form.Web.StepSaveLiveTest do
       assert text(view, "#step") == "content"
     end
 
+    test "reads Saving…, or its step's loading_label, beside a spinner while it runs" do
+      view = open("/steps")
+      busy = ~s|#{@next} [data-role="gervaz-working-busy"]|
+
+      assert has_element?(view, busy, "Saving…")
+      assert has_element?(view, ~s|#{@next} [data-role="gervaz-working-idle"]|, "Next")
+
+      next(view, %{"title" => "Draft"})
+
+      assert has_element?(view, busy, "Saving the body…")
+    end
+
     test "with an error on the step's own fields, saves nothing and stays" do
       view = open("/steps")
 

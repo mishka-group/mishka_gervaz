@@ -57,7 +57,11 @@ defmodule MishkaGervaz.Table.Templates.PaginationRowTest do
 
       assert has?(leading, "select[name='size']")
       assert has?(center, "button[phx-click='load_more']")
-      assert text(center) == "Load More Posts"
+
+      assert text(LazyHTML.query(center, ~s|[data-role="gervaz-working-idle"]|)) ==
+               "Load More Posts"
+
+      assert text(LazyHTML.query(center, ~s|[data-role="gervaz-working-busy"]|)) == "Loading…"
       assert text(trailing) == "Showing 1–20 of 50"
     end
 

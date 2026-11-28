@@ -53,14 +53,26 @@ defmodule MishkaGervaz.UIAdapters.TailwindQuestionTest do
     assert attr(doc, "#ask", "phx-key") == ["escape"]
   end
 
+  @confirm_idle ~s|[data-role="gervaz-question-confirm"] [data-role="gervaz-working-idle"]|
+  @confirm_busy ~s|[data-role="gervaz-question-confirm"] [data-role="gervaz-working-busy"]|
+
   test "reads Cancel and Confirm unless given its own labels" do
     plain = render(%{})
     assert text(plain, ~s|[data-role="gervaz-question-cancel"]|) == "Cancel"
-    assert text(plain, ~s|[data-role="gervaz-question-confirm"]|) == "Confirm"
+    assert text(plain, @confirm_idle) == "Confirm"
 
     own = render(%{confirm_label: "Delete product", cancel_label: "Keep it"})
     assert text(own, ~s|[data-role="gervaz-question-cancel"]|) == "Keep it"
-    assert text(own, ~s|[data-role="gervaz-question-confirm"]|) == "Delete product"
+    assert text(own, @confirm_idle) == "Delete product"
+  end
+
+  test "its confirm reads Working…, or its loading_label, while the answer is sent" do
+    assert text(render(%{}), @confirm_busy) == "Working…"
+    assert text(render(%{loading_label: "Deleting…"}), @confirm_busy) == "Deleting…"
+    assert attr(render(%{}), @confirm_busy, "aria-hidden") == ["true"]
+
+    confirm = ~s|[data-role="gervaz-question-confirm"]|
+    assert attr(render(%{}), confirm, "phx-disable-with") == []
   end
 
   test "with an answer, asks for it and keeps its button off until it is typed" do

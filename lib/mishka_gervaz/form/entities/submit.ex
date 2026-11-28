@@ -47,7 +47,7 @@ defmodule MishkaGervaz.Form.Entities.Submit.Button do
                 loading_label: [
                   type: {:or, [:string, {:fun, 0}]},
                   doc:
-                    "What the submit button reads while its save runs, such as \"Checking the connection…\". String or zero-arity function. Without it the button reads \"Uploading…\" on a form with uploads and \"Saving…\" on any other."
+                    "What the button reads beside a spinner while its event runs, such as \"Checking the connection…\", in the button's place so it keeps its width and its icon. String or zero-arity function. Without it `create` and `update` read \"Uploading…\" on a form with uploads and \"Saving…\" on any other, and `cancel` and `discard` read \"Working…\"."
                 ],
                 confirm: [
                   type:

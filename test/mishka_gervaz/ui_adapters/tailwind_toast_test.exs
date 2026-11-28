@@ -44,7 +44,12 @@ defmodule MishkaGervaz.UIAdapters.TailwindToastTest do
 
     doc = render(%{undo_label: "Undo"})
 
-    assert text(doc, ~s|[data-role="gervaz-toast-undo"]|) == "Undo"
+    assert text(doc, ~s|[data-role="gervaz-toast-undo"] [data-role="gervaz-working-idle"]|) ==
+             "Undo"
+
+    assert text(doc, ~s|[data-role="gervaz-toast-undo"] [data-role="gervaz-working-busy"]|) ==
+             "Working…"
+
     assert attr(doc, ~s|[data-role="gervaz-toast-undo"]|, "phx-click") == ["gervaz_toast_undo"]
     assert attr(doc, ~s|[data-role="gervaz-toast-undo"]|, "phx-value-id") == ["7"]
   end

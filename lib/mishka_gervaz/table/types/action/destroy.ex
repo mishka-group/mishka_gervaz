@@ -26,7 +26,7 @@ defmodule MishkaGervaz.Table.Types.Action.Destroy do
   alias MishkaGervaz.Question
 
   import MishkaGervaz.Helpers,
-    only: [dynamic_component: 1, maybe_assign: 3, resolve_label: 1]
+    only: [action_loading_label: 1, dynamic_component: 1, maybe_assign: 3, resolve_label: 1]
 
   @impl true
   def render(_assigns, action, record, ui, target) do
@@ -34,6 +34,7 @@ defmodule MishkaGervaz.Table.Types.Action.Destroy do
       %{__changed__: %{}}
       |> assign(:module, ui)
       |> assign(:function, :button)
+      |> maybe_assign(:loading_label, action_loading_label(action))
       |> assign(:variant, :destroy)
       |> assign(:label, resolve_label(action[:ui][:label]) || dgettext("mishka_gervaz", "Delete"))
       |> assign(:icon, action[:ui][:icon] || "hero-trash")
