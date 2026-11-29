@@ -1910,9 +1910,11 @@ defmodule MishkaGervaz.Table.Templates.Shared do
   @doc """
   Where the reader is in a `:load_more` or `:infinite` list: `Showing 1–40 of 136`, from the first
   row shown to the last, of the table's total. A list opened at page 3 of 20-row pages starts at 41
-  until Load earlier brings the pages before it. The last row is `state.next_offset`, the end of the
-  rows the view shows, so a row the view took out is not counted. A page past the last reads
-  `Showing 0 of 136`.
+  until Load earlier brings the pages before it. The last row counts the rows the view shows from
+  the first one on, as `table_counts/1` counts them, so a row that came in over realtime or moved
+  into the list counts and a row the view took out does not. Before a load has counted any row it
+  is `state.next_offset`, the end of the rows read, or the end of the page. A page past the last
+  reads `Showing 0 of 136`.
 
   `nil` when the table keeps no count (`show_total false`) or holds no rows.
   """
@@ -1928,7 +1930,7 @@ defmodule MishkaGervaz.Table.Templates.Shared do
       when is_integer(total) and total > 0 and is_integer(page) and is_integer(first_page) do
     page_size = state.current_page_size || state.static.page_size
     first = (first_page - 1) * page_size + 1
-    last = min(shown_end(state, page_size), total)
+    last = min(shown_end(state, first, page_size), total)
 
     case first <= last and not MishkaGervaz.Table.Web.Renderer.past_last_page?(state) do
       true ->
@@ -1945,11 +1947,19 @@ defmodule MishkaGervaz.Table.Templates.Shared do
 
   def range_label(_state), do: nil
 
-  @spec shown_end(map(), pos_integer()) :: non_neg_integer()
-  defp shown_end(%{next_offset: offset}, _page_size) when is_integer(offset) and offset > 0,
+  @spec shown_end(map(), pos_integer(), pos_integer()) :: non_neg_integer()
+  defp shown_end(state, first, page_size) do
+    case shown_count(state) do
+      0 -> read_end(state, page_size)
+      shown -> first - 1 + shown
+    end
+  end
+
+  @spec read_end(map(), pos_integer()) :: non_neg_integer()
+  defp read_end(%{next_offset: offset}, _page_size) when is_integer(offset) and offset > 0,
     do: offset
 
-  defp shown_end(%{page: page}, page_size), do: page * page_size
+  defp read_end(%{page: page}, page_size), do: page * page_size
 
   defp render_page_size_selector(assigns) do
     ~H"""

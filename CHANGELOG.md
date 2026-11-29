@@ -64,6 +64,10 @@
   adapter's `search_select/1`, `multi_select/1` and `load_more_select/1` take it as `:empty_text`
 
 ### Bug fixes:
+- A `:load_more` or `:infinite` table's "Showing 1–3 of 3" counts the rows the view shows: a row
+  that comes in over realtime, or moves into the list, raises its last row, and a row taken out
+  of the list before it was shown no longer lowers it, where before it read "Showing 1–2 of 3"
+  with three rows drawn (`MishkaGervaz.Table.Templates.Shared.range_label/1`)
 - A form's `cancel` button is drawn as the form opens on a create as on an edit, where before a
   create form showed no Cancel until something was typed. `discard` still shows only while the
   form holds changes
