@@ -62,6 +62,10 @@ defmodule MishkaGervaz.Form.Types.Field.Relation do
   - `:load_more` → `ui.load_more_select/1`
   - `:search_multi` → `ui.multi_select/1`
 
+  The searchable modes hand the adapter the field's `ui` `empty_text`, resolved and translated as
+  its placeholder is, for the line the open list reads when it holds no option; `nil` keeps the
+  adapter's own words.
+
   `ui.select/1` is named after the form field, `form[<field>]`, and shows the field's value in
   `field_values`, or the form's value when `field_values` holds none.
   """
@@ -95,6 +99,7 @@ defmodule MishkaGervaz.Form.Types.Field.Relation do
       table_id: state_assigns[:form_id],
       options: option_list,
       placeholder: resolve_label(get_ui(field, :placeholder, "Select...")),
+      empty_text: resolve_label(get_ui(field, :empty_text)),
       icon: get_ui(field, :icon),
       has_more?: Map.get(rel_data, :has_more?, false),
       loading?: Map.get(rel_data, :loading?, false),

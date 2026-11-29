@@ -73,6 +73,14 @@ defmodule MishkaGervaz.Form.Web.SearchMultiSelectedLiveTest do
       view
     end
 
+    test "reads the field's empty_text when it holds no option" do
+      view = edit(Ash.create!(CrateItem, %{title: "Glass"})) |> opened()
+      render_async(view)
+
+      assert view |> element(@list) |> render() =~ "No tags yet"
+      refute view |> element(@list) |> render() =~ "No records found"
+    end
+
     test "closes on Escape pressed anywhere on the page" do
       Ash.create!(CrateTag, %{name: "Heavy"})
       view = edit(Ash.create!(CrateItem, %{title: "Glass"})) |> opened()

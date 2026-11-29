@@ -453,6 +453,18 @@ defmodule MishkaGervaz.Form.Entities.Field.Ui do
   — label, placeholder, description, icon, CSS classes, debounce
   override, grid span, plus add/remove labels for repeater controls.
 
+  `empty_text` is the line a searchable list reads when it holds no
+  option, for a `:relation` field in `:search` (a search select),
+  `:search_multi` or `:load_more` mode:
+
+      field :category_id, :relation do
+        mode :search_multi
+
+        ui do
+          empty_text fn -> gettext("No categories yet") end
+        end
+      end
+
   The `extra` map is the escape hatch for template-specific options
   that don't deserve a first-class schema key.
   """
@@ -477,6 +489,7 @@ defmodule MishkaGervaz.Form.Entities.Field.Ui do
           add_label: String.t() | (-> String.t()) | nil,
           remove_label: String.t() | (-> String.t()) | nil,
           disabled_prompt: String.t() | (-> String.t()) | nil,
+          empty_text: String.t() | (-> String.t()) | nil,
           extra: map(),
           __spark_metadata__: map() | nil
         }
@@ -499,6 +512,7 @@ defmodule MishkaGervaz.Form.Entities.Field.Ui do
             add_label: nil,
             remove_label: nil,
             disabled_prompt: nil,
+            empty_text: nil,
             extra: %{},
             __spark_metadata__: nil
 
@@ -582,6 +596,11 @@ defmodule MishkaGervaz.Form.Entities.Field.Ui do
     disabled_prompt: [
       type: {:or, [:string, {:fun, 0}]},
       doc: "Prompt text shown when field is disabled."
+    ],
+    empty_text: [
+      type: {:or, [:string, {:fun, 0}]},
+      doc:
+        "The line the open list of a `:relation` field in `:search` (a search select), `:search_multi` or `:load_more` mode reads when it holds no option, such as `\"No categories yet\"`. String or `fn -> gettext(...) end`. \"No records found\" when not set."
     ],
     extra: [
       type: :map,

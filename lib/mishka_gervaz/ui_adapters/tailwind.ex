@@ -438,6 +438,11 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     """
   end
 
+  # The line an open list reads when it holds no option: the caller's `:empty_text`, or
+  # "No records found".
+  defp empty_text(%{empty_text: text}) when is_binary(text) and text != "", do: text
+  defp empty_text(_assigns), do: dgettext("mishka_gervaz", "No records found")
+
   # The empty choice a select draws when the caller passes no `:prompt`: "All" for a filter, where
   # it means no filter, and none for any other select.
   defp select_prompt(:filter), do: dgettext("mishka_gervaz", "All")
@@ -590,6 +595,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   at once, because a keyup still waiting on the debounce is sent when a press on an option blurs the
   input, and its answer redraws the list between the press and the release.
 
+  `:empty_text` is the line the open list reads when it holds no option, "No records found" when
+  not given; a form passes the field's `ui` `empty_text`.
+
   `:search_event` is the event a keyup sends, `"relation_search"` by default. A form passes `nil`:
   its search box sits inside the form, whose change searches for whatever enters the box, typed,
   pasted or filled in, so a keyup would search a second time.
@@ -637,6 +645,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:id, fn -> nil end)
       |> assign_new(:drawn, fn -> nil end)
       |> assign_new(:search_event, fn -> "relation_search" end)
+      |> assign(:empty_text, empty_text(assigns))
 
     assigns =
       assign(assigns, :listbox, "search-select-#{assigns.table_id}-#{assigns.filter_name}-list")
@@ -707,7 +716,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         phx-target={@myself}
       >
         <div :if={@display_options == []} class="px-3 py-2 text-[12.5px] font-medium text-[#a8a5a0]">
-          {dgettext("mishka_gervaz", "No records found")}
+          {@empty_text}
         </div>
         <div id={@listbox} role="listbox" aria-labelledby={@id && "#{@id}-label"}>
           <%= for {entry, index} <- Enum.with_index(@display_options) do %>
@@ -862,7 +871,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   "Load more" button for pagination.
 
   The trigger carries `aria-expanded`, `"true"` while the list is open. A click outside closes the
-  list through `phx-click-away`, and the `.SearchSelect` hook closes it on Escape.
+  list through `phx-click-away`, and the `.SearchSelect` hook closes it on Escape. `:empty_text`
+  is the line an empty list reads, as `search_select/1` says.
   """
   @impl true
   def load_more_select(assigns) do
@@ -909,6 +919,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:filter_name, fn -> assigns[:name] end)
       |> assign_new(:table_id, fn -> nil end)
       |> assign_new(:myself, fn -> nil end)
+      |> assign(:empty_text, empty_text(assigns))
       |> assign_new(:id, fn -> nil end)
 
     ~H"""
@@ -950,7 +961,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         class="absolute z-50 mt-1 max-h-80 w-full overflow-x-hidden overflow-y-auto rounded-[11px] border border-[#ecebe6] bg-white shadow-[0_10px_30px_-12px_rgba(30,28,24,0.25)]"
       >
         <div :if={@display_options == []} class="px-3 py-2 text-[12.5px] font-medium text-[#a8a5a0]">
-          {dgettext("mishka_gervaz", "No records found")}
+          {@empty_text}
         </div>
         <button
           :for={{opt_label, opt_value} <- @display_options}
@@ -1005,7 +1016,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   while the list is shut, for the reason `search_select/1` gives. `:search_event` is the event a
   keyup sends, as `search_select/1` says. A click in the input, or Tab into it, opens the list
   through the `.SearchSelect` hook, at once, as `search_select/1` says. Escape closes the open
-  list wherever the focus is, and puts the focus back in the input.
+  list wherever the focus is, and puts the focus back in the input. `:empty_text` is the line an
+  empty list reads, as `search_select/1` says.
   """
   @impl true
   def multi_select(assigns) do
@@ -1035,6 +1047,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:myself, fn -> nil end)
       |> assign_new(:search_term, fn -> nil end)
       |> assign_new(:show_selected, fn -> false end)
+      |> assign(:empty_text, empty_text(assigns))
       |> assign_new(:id, fn -> nil end)
       |> assign(:selected_labels, Map.new(selected_options, fn {l, v} -> {to_string(v), l} end))
 
@@ -1116,7 +1129,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         phx-key="Escape"
       >
         <div :if={@display_options == []} class="px-3 py-2 text-[12.5px] font-medium text-[#a8a5a0]">
-          {dgettext("mishka_gervaz", "No records found")}
+          {@empty_text}
         </div>
         <button
           :for={{label, value} <- @display_options}

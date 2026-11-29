@@ -90,6 +90,7 @@ spark_locals_without_parens = [
   dropzone_text: 1,
   empty_state: 0,
   empty_state: 1,
+  empty_text: 1,
   enabled: 1,
   error_class: 1,
   error_state: 0,

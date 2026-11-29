@@ -672,6 +672,19 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
       end
     end
 
+    test "an empty open list reads the caller's empty_text, or No records found" do
+      for fun <- [:search_select, :multi_select, :load_more_select] do
+        empty = %{dropdown_open?: true, options: []}
+
+        assert relation(fun, empty) =~ "No records found", "#{fun}"
+        assert relation(fun, Map.put(empty, :empty_text, nil)) =~ "No records found", "#{fun}"
+
+        html = relation(fun, Map.put(empty, :empty_text, "No sites yet"))
+        assert html =~ "No sites yet", "#{fun}"
+        refute html =~ "No records found", "#{fun}"
+      end
+    end
+
     test "a switched-off search select is never open" do
       assert relation(:search_select, %{dropdown_open?: true, disabled: true}) =~
                ~s(aria-expanded="false")

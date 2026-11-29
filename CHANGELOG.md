@@ -58,6 +58,10 @@
   form's dropzone takes no file while its files upload or the form saves.
   `MishkaGervaz.UIAdapters.Tailwind.working/1` and `working_class/0` give a custom template's
   buttons the same look. No `phx-disable-with` is used, so a button's icon is never lost
+- A form `:relation` field in `:search`, `:search_multi` or `:load_more` mode names the line its
+  open list reads with no option: `ui do empty_text "No categories yet" end`, or
+  `fn -> gettext(...) end`, translated as its placeholder is, "No records found" when not set. The
+  adapter's `search_select/1`, `multi_select/1` and `load_more_select/1` take it as `:empty_text`
 
 ### Bug fixes:
 - A form `:combobox` field shows it has a list to pick from: the chevron a select draws sits at

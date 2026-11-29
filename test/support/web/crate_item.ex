@@ -56,6 +56,10 @@ defmodule MishkaGervaz.Test.Web.CrateItem do
           display_field :name
           mode :search_multi
           load fn query, _state -> Ash.Query.filter(query, active == true) end
+
+          ui do
+            empty_text fn -> "No tags yet" end
+          end
         end
       end
 

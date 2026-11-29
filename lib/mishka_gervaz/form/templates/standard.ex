@@ -1997,6 +1997,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         base
         |> assign(:function, :search_select)
         |> assign(:options, Map.get(options, :options, []))
+        |> assign(:empty_text, resolve_label(get_in_map(field, [:ui, :empty_text])))
         |> dynamic_component()
 
       :combobox ->

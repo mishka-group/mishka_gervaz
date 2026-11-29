@@ -120,9 +120,11 @@ second lines are translated. The UI adapter draws them with `choice_cards/1` and
 
 `label` · `placeholder` · `description` · `note` · `icon` · `class` · `wrapper_class` · `debounce` ·
 `span` · `rows` · `step` · `first_day_of_week` · `autocomplete` · `prefix` · `suffix` ·
-`add_label` · `remove_label` · `disabled_prompt` · `extra`. On a `:datetime` field `step` is the
-minutes between the times its picker offers; `first_day_of_week` (`:monday` when not set) is the day
-a calendar's weeks start on.
+`add_label` · `remove_label` · `disabled_prompt` · `empty_text` · `extra`. On a `:datetime` field
+`step` is the minutes between the times its picker offers; `first_day_of_week` (`:monday` when not
+set) is the day a calendar's weeks start on. `empty_text` is the line the open list of a `:relation`
+field in `:search`, `:search_multi` or `:load_more` mode reads when it holds no option, string or
+`fn -> dgettext(…) end`, "No records found" when not set.
 
 `prefix` and `suffix` put a unit at the start or end of a `:text`, `:password` or `:number` input,
 joined to it as one box and named to a screen reader by `aria-describedby`. The unit is only shown:
