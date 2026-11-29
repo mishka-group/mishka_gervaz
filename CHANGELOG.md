@@ -60,6 +60,11 @@
   buttons the same look. No `phx-disable-with` is used, so a button's icon is never lost
 
 ### Bug fixes:
+- A read asked for again while it runs is no longer cancelled: a table's page read and filter
+  counts and a form's record, relation options and relation search keep the running read, run the
+  newest ask once it has answered, and draw only that one (`MishkaGervaz.Messages.start_read/3`,
+  `read_answered/2`). A read cancelled in the middle of a query dropped its database connection,
+  and in a test it ended the shared Ecto sandbox (`DBConnection.OwnershipError`)
 - A table that keeps a count (`:numbered`, or `show_total true`) reads a first page that holds its
   whole list with no count query: the total is the number of rows read, so a short list costs one
   query. A full first page, a later page and Load more are counted as before

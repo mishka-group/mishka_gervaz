@@ -114,7 +114,7 @@ defmodule MishkaGervaz.Form.Web.DataLoader do
 
         socket
         |> Phoenix.Component.assign(:form_state, state)
-        |> MishkaGervaz.Messages.start_async(:load_record, fn ->
+        |> MishkaGervaz.Messages.start_read(:load_record, fn ->
           record_mod.load_for_edit(state, record_id, tenant: tenant, actor: actor)
         end)
       end
@@ -177,7 +177,7 @@ defmodule MishkaGervaz.Form.Web.DataLoader do
 
           socket
           |> Phoenix.Component.assign(:form_state, state)
-          |> MishkaGervaz.Messages.start_async(
+          |> MishkaGervaz.Messages.start_read(
             {:load_relation, field_name},
             fn ->
               relation_mod.load_options(field, state, tenant: tenant)
@@ -213,7 +213,7 @@ defmodule MishkaGervaz.Form.Web.DataLoader do
 
           socket
           |> Phoenix.Component.assign(:form_state, state)
-          |> MishkaGervaz.Messages.start_async(
+          |> MishkaGervaz.Messages.start_read(
             {:search_relation, field_name},
             fn ->
               relation_mod.search_options(field, state, search_term, tenant: tenant)

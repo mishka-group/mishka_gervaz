@@ -246,7 +246,7 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
         |> Phoenix.Component.assign(:table_state, state)
         |> Phoenix.Component.assign(:skip_next_url_sync?, !sync_url?)
         |> Phoenix.Component.assign(:url_history, Keyword.get(opts, :history, :replace))
-        |> MishkaGervaz.Messages.start_async(:load_data, fn ->
+        |> MishkaGervaz.Messages.start_read(:load_data, fn ->
           execute_load(state, query, page)
         end)
       end
@@ -613,8 +613,7 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
 
           [_ | _] ->
             socket
-            |> Phoenix.LiveView.cancel_async(:filter_counts)
-            |> MishkaGervaz.Messages.start_async(:filter_counts, fn ->
+            |> MishkaGervaz.Messages.start_read(:filter_counts, fn ->
               load_filter_counts(state)
             end)
         end

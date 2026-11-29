@@ -82,6 +82,7 @@ defmodule MishkaGervaz.Messages do
 
   @carried {__MODULE__, :carried_process_keys}
   @unset {__MODULE__, :unset}
+  @reads {__MODULE__, :reads}
 
   defmacro __using__(opts) do
     default = @default_backend
@@ -225,6 +226,60 @@ defmodule MishkaGervaz.Messages do
           Phoenix.LiveView.Socket.t()
   def start_async(socket, name, fun, opts \\ []) when is_function(fun, 0) do
     Phoenix.LiveView.start_async(socket, name, in_caller_locale(fun), opts)
+  end
+
+  @doc """
+  `start_async/4` for a read that may be asked for again while it runs (a search typed letter by
+  letter, a filter changed twice, a table refreshed by two changes), without cutting the running one.
+
+  `Phoenix.LiveView.start_async/4` under a name that runs cancels that task, and a task killed in
+  the middle of a query takes its database connection down with it: the pool opens a new one, and a
+  test's shared Ecto sandbox ends for the rest of the test (`DBConnection.OwnershipError`). Here a
+  second ask while `name` runs is kept (the newest one only) and started when the running read
+  answers; that answer is stale and `read_answered/2` says so, so only the newest read is drawn, as
+  when the old one was cancelled. The LiveView or component's `handle_async/3` calls
+  `read_answered/2` first.
+  """
+  @spec start_read(Phoenix.LiveView.Socket.t(), term(), (-> term())) ::
+          Phoenix.LiveView.Socket.t()
+  def start_read(socket, name, fun) when is_function(fun, 0) do
+    reads = Map.get(socket.private, @reads, %{})
+
+    case reads do
+      %{^name => _queued} ->
+        Phoenix.LiveView.put_private(socket, @reads, Map.put(reads, name, fun))
+
+      _idle ->
+        socket
+        |> Phoenix.LiveView.put_private(@reads, Map.put(reads, name, nil))
+        |> start_async(name, fun)
+    end
+  end
+
+  @doc """
+  Called first in `handle_async/3` with the answering read's `name`: `{:fresh, socket}` for the
+  newest read, to be drawn, or `{:stale, socket}` for one a newer ask replaced, which has just been
+  started (`start_read/3`); drop the stale answer. A name never started with `start_read/3` is
+  always fresh.
+  """
+  @spec read_answered(Phoenix.LiveView.Socket.t(), term()) ::
+          {:fresh | :stale, Phoenix.LiveView.Socket.t()}
+  def read_answered(socket, name) do
+    reads = Map.get(socket.private, @reads, %{})
+
+    case Map.fetch(reads, name) do
+      {:ok, nil} ->
+        {:fresh, Phoenix.LiveView.put_private(socket, @reads, Map.delete(reads, name))}
+
+      {:ok, newer} ->
+        {:stale,
+         socket
+         |> Phoenix.LiveView.put_private(@reads, Map.put(reads, name, nil))
+         |> start_async(name, newer)}
+
+      :error ->
+        {:fresh, socket}
+    end
   end
 
   @doc """

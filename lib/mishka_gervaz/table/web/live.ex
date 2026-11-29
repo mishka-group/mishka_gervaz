@@ -473,8 +473,10 @@ defmodule MishkaGervaz.Table.Web.Live do
 
   @impl true
   def handle_async(name, result, socket) do
-    socket = DataLoader.handle_async(name, result, socket)
-    {:noreply, socket}
+    case MishkaGervaz.Messages.read_answered(socket, name) do
+      {:fresh, fresh_socket} -> {:noreply, DataLoader.handle_async(name, result, fresh_socket)}
+      {:stale, newer_socket} -> {:noreply, newer_socket}
+    end
   end
 
   @impl true

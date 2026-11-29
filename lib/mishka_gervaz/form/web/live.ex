@@ -719,6 +719,13 @@ defmodule MishkaGervaz.Form.Web.Live do
 
   @impl true
   def handle_async(name, result, socket) do
+    case MishkaGervaz.Messages.read_answered(socket, name) do
+      {:fresh, fresh_socket} -> draw_answer(name, result, fresh_socket)
+      {:stale, newer_socket} -> {:noreply, newer_socket}
+    end
+  end
+
+  defp draw_answer(name, result, socket) do
     new_socket =
       name
       |> DataLoader.Default.handle_async_result(result, socket)
