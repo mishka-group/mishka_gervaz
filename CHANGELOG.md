@@ -64,6 +64,9 @@
   adapter's `search_select/1`, `multi_select/1` and `load_more_select/1` take it as `:empty_text`
 
 ### Bug fixes:
+- A form's `cancel` button is drawn as the form opens on a create as on an edit, where before a
+  create form showed no Cancel until something was typed. `discard` still shows only while the
+  form holds changes
 - A form `:combobox` field shows it has a list to pick from: the chevron a select draws sits at
   its input's end, with room kept so typed text never runs under it, and the input is a
   `role="combobox"` with `aria-haspopup="listbox"` over a `role="listbox"` of options, as a search

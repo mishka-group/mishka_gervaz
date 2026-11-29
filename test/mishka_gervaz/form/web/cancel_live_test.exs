@@ -3,8 +3,9 @@ defmodule MishkaGervaz.Form.Web.CancelLiveTest do
   The `cancel` button of a form's `submit` block with no `on_cancel` hook, driven the way an admin
   drives it (`MishkaGervaz.Test.Web.PlanItem` on `MishkaGervaz.Test.Web.PlanPageLive`).
 
-  On an edit it throws away the changes: the form goes back to the record's saved values, stays on
-  the record and on its tab, and nothing is saved. On a create it starts the form over empty.
+  It is shown as the form opens, on a create as on an edit. On an edit it throws away the changes:
+  the form goes back to the record's saved values, stays on the record and on its tab, and nothing
+  is saved. On a create it starts the form over empty.
   """
   use ExUnit.Case, async: false
 
@@ -35,6 +36,26 @@ defmodule MishkaGervaz.Form.Web.CancelLiveTest do
     |> render_click()
 
     render_async(view)
+  end
+
+  defp cancel?(view),
+    do: has_element?(view, ~s|#{@form} [data-role="gervaz-form-submit"] button|, "Cancel")
+
+  test "an edit and a create both show Cancel before anything is typed" do
+    assert cancel?(open("/plans"))
+
+    plan = Ash.create!(PlanItem, %{title: "Kit", discount: 10})
+    assert cancel?(open("/plans?id=#{plan.id}"))
+  end
+
+  test "Cancel stays shown once a create holds changes and after it starts over" do
+    view = open("/plans")
+
+    change(view, %{"title" => "Kit"})
+    assert cancel?(view)
+
+    cancel(view)
+    assert cancel?(view)
   end
 
   test "an edit goes back to the saved values and stays on the record and its tab" do
