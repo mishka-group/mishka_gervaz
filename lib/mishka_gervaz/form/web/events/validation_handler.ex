@@ -65,6 +65,11 @@ defmodule MishkaGervaz.Form.Web.Events.ValidationHandler do
               |> AshPhoenix.Form.params()
               |> Map.merge(incoming)
               |> merge_picked_values(state)
+              # The same defaults a save fills in, so a check that reads one (a hidden parent id)
+              # judges the typed values as the save will; a field the author emptied stays empty.
+              |> then(
+                &MishkaGervaz.Form.Web.Events.SubmitHandler.merge_defaults(state, &1, incoming)
+              )
               |> then(
                 &MishkaGervaz.Form.Web.Events.Helpers.parse_typed_params(
                   state.static.fields,

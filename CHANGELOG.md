@@ -66,6 +66,7 @@
 ### Bug fixes:
 
 - A window's body takes the window's rounded bottom corners, so the strip under a sticky submit row no longer pokes past them.
+- A create form's validate fills the same `defaults` a save does (a hidden parent id among them), so a check that reads one says its error while the author types; a field the author empties stays empty.
 - The close button of a window that draws no head stands beside its body's scrollbar instead of
   over it: it sits in a corner that keeps the scrollbar's room
   (`MishkaGervaz.UIAdapters.Tailwind.window/1`)
