@@ -563,7 +563,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   In the input, ArrowDown and ArrowUp move a highlight through the open list (and open a shut one),
   the input naming the highlighted option in `aria-activedescendant`. Enter picks the highlighted
   option, or with none the first one not already picked, and never submits the form the box sits
-  in; with the list shut Enter submits as usual. This runs in the colocated hook `.SearchSelect`,
+  in; with the list shut, gone or drawn hidden as `combobox/1`'s is, Enter submits as usual. An
+  input marked `data-free-text` takes typed text as its value, so there Enter picks only a
+  highlighted option. This runs in the colocated hook `.SearchSelect`,
   since `Phoenix.LiveView.JS` can neither stop Enter's submit nor move a highlight relative to the
   current one; the host registers it from `phoenix-colocated/mishka_gervaz` (see the README).
   The hook also closes the open list on Escape and keeps that Escape from the page, so a modal
@@ -815,8 +817,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
             const list = document.getElementById(input.getAttribute("aria-controls"));
 
-            if (!list) {
+            if (!list || !open()) {
               input.removeAttribute("aria-activedescendant");
+              list?.querySelectorAll("[data-active]").forEach((o) => o.removeAttribute("data-active"));
               if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                 e.preventDefault();
                 opens();
@@ -837,10 +840,12 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
               options[next].scrollIntoView({ block: "nearest" });
               input.setAttribute("aria-activedescendant", options[next].id);
             } else if (e.key === "Enter") {
+              const free = "freeText" in input.dataset;
+              const pick = options[current] || (!free && options.find((o) => o.getAttribute("aria-selected") !== "true"));
+              if (free && !pick) return;
               e.preventDefault();
-              const pick = options[current] || options.find((o) => o.getAttribute("aria-selected") !== "true");
               if (!pick) return;
-              input.value = pick.getAttribute("aria-selected") === "true" ? "" : pick.getAttribute("phx-value-label");
+              if (!free) input.value = pick.getAttribute("aria-selected") === "true" ? "" : pick.getAttribute("phx-value-label");
               pick.click();
             }
           });
@@ -3902,6 +3907,20 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     """
   end
 
+  @doc """
+  A text input that takes a typed value or one picked from `:options`.
+
+  The input is a combobox over a listbox, as `search_select/1`'s is: it carries `role="combobox"`,
+  `aria-haspopup="listbox"` and `aria-expanded`, `"true"` while the list is open, and each option
+  is a `role="option"` that says whether it holds the input's value. The chevron a `select/1` draws
+  sits at the input's end, so a reader sees there is a list to pick from, and the input keeps room
+  for it so typed text never runs under it.
+
+  The list opens and closes with `Phoenix.LiveView.JS` on the client. The `.SearchSelect` hook
+  closes it on Escape and Tab out, and moves a highlight through it with ArrowDown and ArrowUp;
+  Enter picks the highlighted option, and with none highlighted submits the form as usual, so a
+  typed value is never swapped for the first option.
+  """
   @impl true
   def combobox(assigns) do
     normalized = normalize_options(assigns[:options] || [])
@@ -3951,23 +3970,37 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         value={shown_value(@value)}
         placeholder={@placeholder}
         disabled={@disabled}
-        class={[@class, @icon && "ps-9 [unicode-bidi:plaintext]", @disabled && disabled_class()]}
+        class={[
+          @class,
+          "pe-[32px]!",
+          @icon && "ps-9 [unicode-bidi:plaintext]",
+          @disabled && disabled_class()
+        ]}
         phx-debounce={@phx_debounce}
+        role="combobox"
+        aria-haspopup="listbox"
         aria-controls={@dropdown_id}
         aria-expanded="false"
+        data-free-text
         phx-click={combobox_open(@dropdown_id)}
         phx-focus={combobox_open(@dropdown_id)}
         phx-keyup={combobox_open(@dropdown_id)}
         autocomplete="off"
       />
+      <.select_chevron />
       <div
         id={@dropdown_id}
         data-role="gervaz-relation-list"
+        role="listbox"
+        aria-labelledby={@id && "#{@id}-label"}
         class="absolute z-50 mt-1 hidden max-h-80 w-full overflow-auto rounded-[11px] border border-[#ecebe6] bg-white shadow-[0_10px_30px_rgba(23,22,26,0.08)]"
       >
-        <%= for {label, value} <- @options do %>
+        <%= for {{label, value}, index} <- Enum.with_index(@options) do %>
           <button
             type="button"
+            id={"#{@dropdown_id}-#{index}"}
+            role="option"
+            aria-selected={to_string(to_string(shown_value(@value)) == to_string(value))}
             phx-click={
               JS.push("combobox_select",
                 value: %{field: to_string(@field_name), value: value},
@@ -3975,7 +4008,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
               )
               |> combobox_close(@dropdown_id)
             }
-            class="block w-full px-3 py-2 text-start text-[12.5px] font-medium text-[#3a382f] transition-colors hover:bg-[#f2f1fc] hover:text-[#4f4bcc]"
+            class="block w-full px-3 py-2 text-start text-[12.5px] font-medium text-[#3a382f] transition-colors hover:bg-[#f2f1fc] hover:text-[#4f4bcc] data-[active]:bg-[#f2f1fc] data-[active]:text-[#4f4bcc]"
           >
             {label}
           </button>

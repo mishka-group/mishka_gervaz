@@ -690,6 +690,55 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
       assert html =~ "[&quot;aria-expanded&quot;,&quot;true&quot;]"
       assert html =~ "[&quot;aria-expanded&quot;,&quot;false&quot;]"
     end
+
+    # A combobox looked like a plain text field: nothing said a list of picks sat under it.
+    test "a combobox draws the select's chevron after its input, with room kept for it" do
+      html =
+        relation(:combobox, %{
+          id: "f-lang",
+          field_name: :lang,
+          target: nil,
+          phx_debounce: 300,
+          value: "en",
+          options: [{"English", "en"}, {"French", "fr"}]
+        })
+
+      doc = LazyHTML.from_fragment(html)
+      box = LazyHTML.query(doc, "#combobox-dropdown-entry-lang-box")
+
+      assert box |> LazyHTML.query("input + svg[aria-hidden=true]") |> Enum.count() == 1
+      assert box |> LazyHTML.query("svg path[d='m6 9 6 6 6-6']") |> Enum.count() == 1
+      assert [class] = attrs(doc, "input[type=text]", "class")
+      assert class =~ "pe-[32px]!"
+    end
+
+    test "a combobox is a combobox over a listbox, as a search select is" do
+      html =
+        relation(:combobox, %{
+          id: "f-lang",
+          field_name: :lang,
+          target: nil,
+          phx_debounce: 300,
+          value: "fr",
+          options: [{"English", "en"}, {"French", "fr"}]
+        })
+        |> LazyHTML.from_fragment()
+
+      input = "input[type=text]"
+      assert attrs(html, input, "role") == ["combobox"]
+      assert attrs(html, input, "aria-haspopup") == ["listbox"]
+      assert attrs(html, input, "aria-expanded") == ["false"]
+      assert attrs(html, input, "aria-controls") == ["combobox-dropdown-entry-lang"]
+      assert attrs(html, input, "data-free-text") == [""]
+
+      assert attrs(html, "#combobox-dropdown-entry-lang", "role") == ["listbox"]
+      assert attrs(html, "#combobox-dropdown-entry-lang", "aria-labelledby") == ["f-lang-label"]
+
+      assert attrs(html, "[role=option]", "id") ==
+               ["combobox-dropdown-entry-lang-0", "combobox-dropdown-entry-lang-1"]
+
+      assert attrs(html, "[role=option]", "aria-selected") == ["false", "true"]
+    end
   end
 
   describe "a string list in a form" do

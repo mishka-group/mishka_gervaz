@@ -60,6 +60,12 @@
   buttons the same look. No `phx-disable-with` is used, so a button's icon is never lost
 
 ### Bug fixes:
+- A form `:combobox` field shows it has a list to pick from: the chevron a select draws sits at
+  its input's end, with room kept so typed text never runs under it, and the input is a
+  `role="combobox"` with `aria-haspopup="listbox"` over a `role="listbox"` of options, as a search
+  select's is. ArrowDown and ArrowUp move a highlight through the open list and Enter picks it;
+  with none highlighted Enter submits the form as before, keeping the typed value
+  (`MishkaGervaz.UIAdapters.Tailwind.combobox/1`)
 - A `:segments` tabs filter in the filter toolbar is never wider than the toolbar: on a phone its
   options wrap onto more rows inside the table's frame, where before the frame cut them off
 - A toast no longer covers the buttons of an open drawer or bottom sheet: while one is open the
