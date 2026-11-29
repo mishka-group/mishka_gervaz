@@ -60,6 +60,8 @@
   buttons the same look. No `phx-disable-with` is used, so a button's icon is never lost
 
 ### Bug fixes:
+- A `:segments` tabs filter in the filter toolbar is never wider than the toolbar: on a phone its
+  options wrap onto more rows inside the table's frame, where before the frame cut them off
 - A form field it does not draw reads nothing: a relation field `restricted` for the reader
   (`restricted true` for a user who is not a master) or shown in another mode (`show_on :create` on
   an edit) no longer looks up the label of its value or loads its dependent options when the form

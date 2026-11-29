@@ -947,7 +947,7 @@ defmodule MishkaGervaz.Table.Templates.Shared do
     )
   end
 
-  defp toolbar_tabs_class(%{style: :segments}), do: "order-2 flex-none"
+  defp toolbar_tabs_class(%{style: :segments}), do: "order-2 flex-none max-w-full"
   defp toolbar_tabs_class(_tabs), do: "order-0 basis-full"
 
   defp filter_input_id(static, filter), do: "#{static.id}-filter-#{filter.name}"
