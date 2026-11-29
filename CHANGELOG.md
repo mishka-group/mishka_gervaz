@@ -64,6 +64,8 @@
   adapter's `search_select/1`, `multi_select/1` and `load_more_select/1` take it as `:empty_text`
 
 ### Bug fixes:
+
+- A window's body takes the window's rounded bottom corners, so the strip under a sticky submit row no longer pokes past them.
 - The close button of a window that draws no head stands beside its body's scrollbar instead of
   over it: it sits in a corner that keeps the scrollbar's room
   (`MishkaGervaz.UIAdapters.Tailwind.window/1`)

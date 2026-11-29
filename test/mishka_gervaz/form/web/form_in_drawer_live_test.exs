@@ -68,6 +68,12 @@ defmodule MishkaGervaz.Form.Web.FormInDrawerLiveTest do
     doc = view |> render() |> LazyHTML.from_fragment()
     body = ~s|#plan-drawer-body[data-role="gervaz-panel-body"]|
 
+    # The body is the scroll box, so it takes the panel's rounded bottom corners and clips the
+    # strip under the sticky submit row to them.
+    [body_class] = doc |> LazyHTML.query(body) |> LazyHTML.attribute("class")
+    assert body_class =~ "[border-bottom-left-radius:inherit]"
+    assert body_class =~ "[border-bottom-right-radius:inherit]"
+
     for {piece, inside, edge} <- [
           {"gervaz-form-steps", ~s|[role="tablist"]|, "top-0"},
           {"gervaz-form-submit", ~s|button[type="submit"]|, "bottom-0"}

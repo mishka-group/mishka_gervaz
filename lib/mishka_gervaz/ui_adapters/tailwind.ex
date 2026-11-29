@@ -4944,7 +4944,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         <div
           id={@id <> "-body"}
           data-role="gervaz-panel-body"
-          class="min-h-0 flex-1 overflow-y-auto px-5 py-5"
+          class="min-h-0 flex-1 overflow-y-auto px-5 py-5 [border-bottom-left-radius:inherit] [border-bottom-right-radius:inherit]"
         >
           <span
             id={@id <> "-body-start"}
