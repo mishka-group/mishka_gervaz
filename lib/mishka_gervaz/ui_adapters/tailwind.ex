@@ -1504,12 +1504,17 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     * `:value` - text placed on the clipboard
     * `:id` - DOM id (must be unique per row)
     * `:label` - tooltip / a11y title (default "Copy")
+    * `:class` - the button's classes in place of the small grey icon's, keeping `group` and
+      `data-[copied]:` for the icon swap (the question window's larger button)
   """
   @impl true
   def copy_button(assigns) do
     assigns =
       assigns
       |> assign_new(:label, fn -> dgettext("mishka_gervaz", "Copy") end)
+      |> assign_new(:class, fn ->
+        "group relative grid size-3 place-items-center text-[#c3c0b8] transition-colors hover:text-[#8a877f] focus:outline-none data-[copied]:text-[#177a53]"
+      end)
       |> assign(:copied, dgettext("mishka_gervaz", "Copied"))
 
     ~H"""
@@ -1520,7 +1525,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       data-copy={@value}
       title={@label}
       aria-label={@label}
-      class="group relative grid size-3 place-items-center text-[#c3c0b8] transition-colors hover:text-[#8a877f] focus:outline-none data-[copied]:text-[#177a53]"
+      class={@class}
     >
       <svg
         data-role="gervaz-copy-icon"
@@ -4944,7 +4949,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     * `:body` - a sentence under it
     * `:tone` - `:danger` (the default), `:warn` or `:info`: the colour of the answering button
     * `:answer` - the word to type before the button answers, or `nil`
-    * `:answer_label` - the field's label (default "Type <answer> to confirm")
+    * `:answer_label` - the field's label (default "Type this to confirm"), followed by the answer
+      in a code chip with a copy button, so the reader can copy it into the field as on GitHub
     * `:typed` - what was typed so far
     * `:error` - a refusal, said under the field
     * `:confirm_label` / `:cancel_label` - the buttons' words (default "Confirm" and "Cancel")
@@ -5023,12 +5029,28 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           {@body}
         </p>
         <div :if={@answer} class="mt-[13px]">
-          <label
-            for={@id <> "-answer"}
-            class="mb-[5px] block text-[12px] font-bold text-[#3a382f]"
+          <div
+            data-role="gervaz-question-answer"
+            class="mb-[7px] flex flex-wrap items-center gap-x-1.5 gap-y-1"
           >
-            {@answer_label}
-          </label>
+            <label for={@id <> "-answer"} class="text-[12px] font-bold text-[#3a382f]">
+              {@answer_label}
+            </label>
+            <span class="inline-flex min-w-0 max-w-full items-center gap-1 rounded-[7px] border border-[#ecebe6] bg-[#f6f5f2] py-[2px] ps-2 pe-[3px]">
+              <code
+                data-role="gervaz-question-answer-text"
+                class="min-w-0 truncate font-mono text-[12.5px] font-semibold text-[#17161a]"
+              >
+                {@answer}
+              </code>
+              <.copy_button
+                id={@id <> "-copy"}
+                value={@answer}
+                label={dgettext("mishka_gervaz", "Copy")}
+                class="group relative grid size-[24px] flex-none place-items-center rounded-[6px] text-[#8a877f] transition-colors hover:bg-white hover:text-[#3a382f] focus:outline-none focus-visible:outline-2 focus-visible:outline-[#5b57d6] data-[copied]:text-[#177a53] max-[640px]:size-9"
+              />
+            </span>
+          </div>
           <input
             id={@id <> "-answer"}
             type="text"
@@ -5078,8 +5100,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     """
   end
 
-  defp answer_label(answer),
-    do: dgettext("mishka_gervaz", "Type %{answer} to confirm", answer: answer)
+  defp answer_label(_answer), do: dgettext("mishka_gervaz", "Type this to confirm")
 
   defp question_tone_class(:warn), do: "bg-[#a5691a] hover:bg-[#8a5a00]"
 

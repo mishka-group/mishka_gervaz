@@ -80,7 +80,11 @@ defmodule MishkaGervaz.UIAdapters.TailwindQuestionTest do
 
     assert attr(asked, "#ask-answer", "name") == ["answer"]
     assert attr(asked, "#ask-answer", "value") == ["La"]
-    assert text(asked, ~s|label[for="ask-answer"]|) =~ "Lamp"
+    assert text(asked, ~s|label[for="ask-answer"]|) == "Type this to confirm"
+    assert text(asked, ~s|[data-role="gervaz-question-answer-text"]|) == "Lamp"
+    assert attr(asked, "#ask-copy", "data-copy") == ["Lamp"]
+    assert attr(asked, "#ask-copy", "phx-hook") == ["CopyToClipboard"]
+    assert attr(asked, "#ask-copy", "type") == ["button"]
     assert attr(asked, "#ask-dialog", "phx-change") == ["question_typed"]
     assert attr(asked, ~s|[data-role="gervaz-question-confirm"]|, "disabled") == [""]
 
@@ -92,6 +96,7 @@ defmodule MishkaGervaz.UIAdapters.TailwindQuestionTest do
     doc = render(%{})
 
     assert one(doc, "#ask-answer") |> Enum.count() == 0
+    assert one(doc, "#ask-copy") |> Enum.count() == 0
     assert attr(doc, "#ask-dialog", "phx-change") == []
     assert attr(doc, ~s|[data-role="gervaz-question-confirm"]|, "disabled") == []
   end

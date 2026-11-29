@@ -39,14 +39,14 @@ msgstr "Go to page %{page}"
 #: lib/mishka_gervaz/table/templates/media_gallery.ex:707
 #: lib/mishka_gervaz/table/templates/media_gallery.ex:774
 #: lib/mishka_gervaz/table/templates/shared.ex:1635
-#: lib/mishka_gervaz/table/templates/shared.ex:2444
+#: lib/mishka_gervaz/table/templates/shared.ex:2448
 #: lib/mishka_gervaz/table/templates/table.ex:915
 #: lib/mishka_gervaz/table/templates/table.ex:950
 #: lib/mishka_gervaz/table/templates/table.ex:992
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:2768
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:2816
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4523
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4565
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:2773
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:2821
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4528
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4570
 #, elixir-autogen
 msgid "Loading..."
 msgstr "Loading..."
@@ -65,7 +65,7 @@ msgstr "Clear filter"
 msgid "Search..."
 msgstr "Search..."
 
-#: lib/mishka_gervaz/form/templates/standard.ex:1810
+#: lib/mishka_gervaz/form/templates/standard.ex:1821
 #: lib/mishka_gervaz/table/templates/shared.ex:753
 #, elixir-autogen
 msgid "Select %{field} first"
@@ -99,22 +99,22 @@ msgstr[0] "%{count} active"
 msgstr[1] "%{count} active"
 
 ## States
-#: lib/mishka_gervaz/table/templates/shared.ex:2342
+#: lib/mishka_gervaz/table/templates/shared.ex:2346
 #: lib/mishka_gervaz/ui_adapters/tailwind.ex:708
 #: lib/mishka_gervaz/ui_adapters/tailwind.ex:948
 #: lib/mishka_gervaz/ui_adapters/tailwind.ex:1114
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:1628
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:1633
 #, elixir-autogen
 msgid "No records found"
 msgstr "No records found"
 
-#: lib/mishka_gervaz/table/templates/shared.ex:2399
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:1669
+#: lib/mishka_gervaz/table/templates/shared.ex:2403
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:1674
 #, elixir-autogen
 msgid "Error loading data"
 msgstr "Error loading data"
 
-#: lib/mishka_gervaz/table/templates/shared.ex:2405
+#: lib/mishka_gervaz/table/templates/shared.ex:2409
 #, elixir-autogen
 msgid "Retry"
 msgstr "Retry"
@@ -144,13 +144,13 @@ msgstr "Restore"
 msgid "Are you sure?"
 msgstr "Are you sure?"
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4976
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4982
 #, elixir-autogen
 msgid "Confirm"
 msgstr "Confirm"
 
-#: lib/mishka_gervaz/form/templates/standard.ex:1355
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4979
+#: lib/mishka_gervaz/form/templates/standard.ex:1366
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4985
 #, elixir-autogen
 msgid "Cancel"
 msgstr "Cancel"
@@ -158,13 +158,13 @@ msgstr "Cancel"
 ## Bulk Actions
 #: lib/mishka_gervaz/table/templates/shared.ex:1124
 #: lib/mishka_gervaz/table/templates/shared.ex:1144
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:2425
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:2430
 #, elixir-autogen
 msgid "%{count} selected"
 msgstr "%{count} selected"
 
 #: lib/mishka_gervaz/table/templates/shared.ex:1085
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:2427
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:2432
 #, elixir-autogen
 msgid "Clear selection"
 msgstr "Clear selection"
@@ -260,10 +260,10 @@ msgid "%{unarchived}, %{skipped} — a record with the same name already exists.
 msgstr ""
 
 #: lib/mishka_gervaz/form/templates/standard.ex:1109
-#: lib/mishka_gervaz/form/templates/standard.ex:2173
-#: lib/mishka_gervaz/form/templates/standard.ex:2308
-#: lib/mishka_gervaz/form/templates/standard.ex:2357
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:3685
+#: lib/mishka_gervaz/form/templates/standard.ex:2184
+#: lib/mishka_gervaz/form/templates/standard.ex:2319
+#: lib/mishka_gervaz/form/templates/standard.ex:2368
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:3690
 #, elixir-autogen, elixir-format
 msgid "+ Add"
 msgstr ""
@@ -274,13 +274,13 @@ msgid "Action"
 msgstr ""
 
 #: lib/mishka_gervaz/table/templates/shared.ex:1141
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:2422
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:2427
 #, elixir-autogen, elixir-format
 msgid "All except %{count} selected"
 msgstr ""
 
 #: lib/mishka_gervaz/table/templates/shared.ex:1134
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:2420
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:2425
 #, elixir-autogen, elixir-format
 msgid "All selected"
 msgstr ""
@@ -295,15 +295,15 @@ msgstr ""
 #: lib/mishka_gervaz/table/templates/shared.ex:520
 #: lib/mishka_gervaz/table/templates/shared.ex:557
 #: lib/mishka_gervaz/table/templates/shared.ex:597
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:2357
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:2362
 #, elixir-autogen, elixir-format
 msgid "Clear filters"
 msgstr ""
 
 #: lib/mishka_gervaz/table/templates/table.ex:907
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4808
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4871
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:5282
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4813
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4876
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:5303
 #, elixir-autogen, elixir-format
 msgid "Close"
 msgstr ""
@@ -343,7 +343,7 @@ msgstr ""
 msgid "From"
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:1793
+#: lib/mishka_gervaz/form/templates/standard.ex:1804
 #, elixir-autogen, elixir-format
 msgid "Loading options..."
 msgstr ""
@@ -359,10 +359,10 @@ msgid "Record Details"
 msgstr ""
 
 #: lib/mishka_gervaz/form/templates/standard.ex:1087
-#: lib/mishka_gervaz/form/templates/standard.ex:2176
-#: lib/mishka_gervaz/form/templates/standard.ex:2312
-#: lib/mishka_gervaz/form/templates/standard.ex:2361
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:3686
+#: lib/mishka_gervaz/form/templates/standard.ex:2187
+#: lib/mishka_gervaz/form/templates/standard.ex:2323
+#: lib/mishka_gervaz/form/templates/standard.ex:2372
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:3691
 #, elixir-autogen, elixir-format
 msgid "Remove"
 msgstr ""
@@ -372,8 +372,8 @@ msgstr ""
 msgid "Restore this record?"
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:1291
-#: lib/mishka_gervaz/form/templates/standard.ex:1305
+#: lib/mishka_gervaz/form/templates/standard.ex:1290
+#: lib/mishka_gervaz/form/templates/standard.ex:1316
 #, elixir-autogen, elixir-format
 msgid "Saving…"
 msgstr ""
@@ -414,8 +414,8 @@ msgstr ""
 msgid "To"
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:1288
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:3381
+#: lib/mishka_gervaz/form/templates/standard.ex:1289
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:3386
 #, elixir-autogen, elixir-format
 msgid "Uploading…"
 msgstr ""
@@ -454,63 +454,64 @@ msgstr ""
 #: lib/mishka_gervaz/ui_adapters/tailwind.ex:757
 #: lib/mishka_gervaz/ui_adapters/tailwind.ex:977
 #: lib/mishka_gervaz/ui_adapters/tailwind.ex:1146
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:1688
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:1693
 #, elixir-autogen, elixir-format
 msgid "Loading…"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:2100
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:2105
 #, elixir-autogen, elixir-format
 msgid "- less"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4305
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4310
 #, elixir-autogen, elixir-format
 msgid "Accepted: %{types}"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:2382
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:2387
 #, elixir-autogen, elixir-format
 msgid "Active"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:3621
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:3653
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:3626
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:3658
 #, elixir-autogen, elixir-format
 msgid "Add item"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:2383
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:2388
 #, elixir-autogen, elixir-format
 msgid "Archived"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:3263
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:3268
 #, elixir-autogen, elixir-format
 msgid "Back"
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:2992
+#: lib/mishka_gervaz/form/templates/standard.ex:3003
 #, elixir-autogen, elixir-format
 msgid "Cancel upload"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:3384
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:3389
 #, elixir-autogen, elixir-format
 msgid "Click to upload"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:1512
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:1514
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:5049
 #, elixir-autogen, elixir-format
 msgid "Copy"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:1513
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:1518
 #, elixir-autogen, elixir-format
 msgid "Copied"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:5157
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:5178
 #, elixir-autogen, elixir-format
 msgid "Dismiss"
 msgstr ""
@@ -520,8 +521,8 @@ msgstr ""
 msgid "Featured"
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:3030
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4324
+#: lib/mishka_gervaz/form/templates/standard.ex:3041
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4329
 #, elixir-autogen, elixir-format
 msgid "File"
 msgstr ""
@@ -560,18 +561,18 @@ msgid "Load more..."
 msgstr ""
 
 #: lib/mishka_gervaz/table/templates/shared.ex:1649
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:3264
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:3269
 #, elixir-autogen, elixir-format
 msgid "Next"
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:1488
+#: lib/mishka_gervaz/form/templates/standard.ex:1499
 #, elixir-autogen, elixir-format
 msgid "Other ways to create this"
 msgstr ""
 
 #: lib/mishka_gervaz/table/templates/shared.ex:1662
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:2637
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:2642
 #, elixir-autogen, elixir-format
 msgid "Page {page} of {total}"
 msgstr ""
@@ -581,7 +582,7 @@ msgstr ""
 msgid "Previous"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:3194
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:3199
 #, elixir-autogen, elixir-format
 msgid "Progress"
 msgstr ""
@@ -591,7 +592,7 @@ msgstr ""
 msgid "Remove %{label}"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4358
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4363
 #, elixir-autogen, elixir-format
 msgid "Remove file"
 msgstr ""
@@ -606,7 +607,7 @@ msgstr ""
 msgid "Standard Form"
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:1350
+#: lib/mishka_gervaz/form/templates/standard.ex:1361
 #, elixir-autogen, elixir-format
 msgid "Submit"
 msgstr ""
@@ -626,221 +627,221 @@ msgstr ""
 msgid "Untitled"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:3391
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4308
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:3396
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4313
 #, elixir-autogen, elixir-format
 msgid "Up to %{count} file"
 msgid_plural "Up to %{count} files"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:3385
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:3390
 #, elixir-autogen, elixir-format
 msgid "or drag and drop"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4222
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4227
 #, elixir-autogen, elixir-format
 msgid "Apr"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4209
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4214
 #, elixir-autogen, elixir-format
 msgid "April"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4226
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4231
 #, elixir-autogen, elixir-format
 msgid "Aug"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4213
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4218
 #, elixir-autogen, elixir-format
 msgid "August"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4159
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4164
 #, elixir-autogen, elixir-format
 msgid "Clear"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4230
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4235
 #, elixir-autogen, elixir-format
 msgid "Dec"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4217
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4222
 #, elixir-autogen, elixir-format
 msgid "December"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4166
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4171
 #, elixir-autogen, elixir-format
 msgid "Done"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4220
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4225
 #, elixir-autogen, elixir-format
 msgid "Feb"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4207
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4212
 #, elixir-autogen, elixir-format
 msgid "February"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4238
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4243
 #, elixir-autogen, elixir-format
 msgid "Fr"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4132
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4137
 #, elixir-autogen, elixir-format
 msgid "Hour"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4219
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4224
 #, elixir-autogen, elixir-format
 msgid "Jan"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4206
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4211
 #, elixir-autogen, elixir-format
 msgid "January"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4225
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4230
 #, elixir-autogen, elixir-format
 msgid "Jul"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4212
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4217
 #, elixir-autogen, elixir-format
 msgid "July"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4224
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4229
 #, elixir-autogen, elixir-format
 msgid "Jun"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4211
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4216
 #, elixir-autogen, elixir-format
 msgid "June"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4221
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4226
 #, elixir-autogen, elixir-format
 msgid "Mar"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4208
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4213
 #, elixir-autogen, elixir-format
 msgid "March"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4210
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4223
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4215
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4228
 #, elixir-autogen, elixir-format
 msgid "May"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4133
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4138
 #, elixir-autogen, elixir-format
 msgid "Minute"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4234
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4239
 #, elixir-autogen, elixir-format
 msgid "Mo"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4078
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4083
 #, elixir-autogen, elixir-format
 msgid "Next month"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4079
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4084
 #, elixir-autogen, elixir-format
 msgid "Next year"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4229
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4234
 #, elixir-autogen, elixir-format
 msgid "Nov"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4216
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4221
 #, elixir-autogen, elixir-format
 msgid "November"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4228
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4233
 #, elixir-autogen, elixir-format
 msgid "Oct"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4215
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4220
 #, elixir-autogen, elixir-format
 msgid "October"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4199
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4204
 #, elixir-autogen, elixir-format
 msgid "Pick a date"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4200
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4205
 #, elixir-autogen, elixir-format
 msgid "Pick a date and time"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4055
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4060
 #, elixir-autogen, elixir-format
 msgid "Previous month"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4054
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4059
 #, elixir-autogen, elixir-format
 msgid "Previous year"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4239
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4244
 #, elixir-autogen, elixir-format
 msgid "Sa"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4227
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4232
 #, elixir-autogen, elixir-format
 msgid "Sep"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4214
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4219
 #, elixir-autogen, elixir-format
 msgid "September"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4240
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4245
 #, elixir-autogen, elixir-format
 msgid "Su"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4237
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4242
 #, elixir-autogen, elixir-format
 msgid "Th"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4128
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4133
 #, elixir-autogen, elixir-format
 msgid "Time"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4235
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4240
 #, elixir-autogen, elixir-format
 msgid "Tu"
 msgstr ""
 
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4236
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4241
 #, elixir-autogen, elixir-format
 msgid "We"
 msgstr ""
@@ -855,7 +856,7 @@ msgstr ""
 msgid "%{count} selected, %{hidden} hidden by the filters"
 msgstr ""
 
-#: lib/mishka_gervaz/table/templates/shared.ex:2372
+#: lib/mishka_gervaz/table/templates/shared.ex:2376
 #, elixir-autogen, elixir-format
 msgid "Go to page 1"
 msgstr "Go to page 1"
@@ -865,7 +866,7 @@ msgstr "Go to page 1"
 msgid "Load earlier"
 msgstr ""
 
-#: lib/mishka_gervaz/table/templates/shared.ex:2371
+#: lib/mishka_gervaz/table/templates/shared.ex:2375
 #, elixir-autogen, elixir-format
 msgid "No rows on this page"
 msgstr ""
@@ -886,7 +887,7 @@ msgstr ""
 msgid "All %{count} selected"
 msgstr "All %{count} selected"
 
-#: lib/mishka_gervaz/form/templates/standard.ex:1378
+#: lib/mishka_gervaz/form/templates/standard.ex:1389
 #, elixir-autogen, elixir-format
 msgid "Discard"
 msgstr ""
@@ -896,11 +897,6 @@ msgstr ""
 #: lib/mishka_gervaz/toast.ex:163
 #, elixir-autogen, elixir-format
 msgid "Open"
-msgstr ""
-
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:5082
-#, elixir-autogen, elixir-format
-msgid "Type %{answer} to confirm"
 msgstr ""
 
 #: lib/mishka_gervaz/question.ex:209
@@ -923,12 +919,12 @@ msgstr ""
 msgid "File type not accepted"
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:2993
+#: lib/mishka_gervaz/form/templates/standard.ex:3004
 #, elixir-autogen, elixir-format
 msgid "Remove %{name}"
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:2930
+#: lib/mishka_gervaz/form/templates/standard.ex:2941
 #, elixir-autogen, elixir-format
 msgid "This file is empty: %{name}"
 msgstr ""
@@ -965,15 +961,20 @@ msgstr ""
 msgid "New"
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:1296
-#: lib/mishka_gervaz/form/templates/standard.ex:1306
-#: lib/mishka_gervaz/form/templates/standard.ex:1310
+#: lib/mishka_gervaz/form/templates/standard.ex:1307
+#: lib/mishka_gervaz/form/templates/standard.ex:1317
+#: lib/mishka_gervaz/form/templates/standard.ex:1321
 #: lib/mishka_gervaz/ui_adapters/tailwind.ex:1442
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:2488
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:3265
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:3280
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4977
-#: lib/mishka_gervaz/ui_adapters/tailwind.ex:5253
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:2493
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:3270
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:3285
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:4983
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:5274
 #, elixir-autogen, elixir-format
 msgid "Working…"
+msgstr ""
+
+#: lib/mishka_gervaz/ui_adapters/tailwind.ex:5103
+#, elixir-autogen, elixir-format
+msgid "Type this to confirm"
 msgstr ""
