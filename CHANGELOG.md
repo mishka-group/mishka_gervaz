@@ -60,6 +60,10 @@
   buttons the same look. No `phx-disable-with` is used, so a button's icon is never lost
 
 ### Bug fixes:
+- A form field it does not draw reads nothing: a relation field `restricted` for the reader
+  (`restricted true` for a user who is not a master) or shown in another mode (`show_on :create` on
+  an edit) no longer looks up the label of its value or loads its dependent options when the form
+  opens, which cost a query each (`MishkaGervaz.Form.Web.State.Helpers.drawn?/2`)
 - A read asked for again while it runs is no longer cancelled: a table's page read and filter
   counts and a form's record, relation options and relation search keep the running read, run the
   newest ask once it has answered, and draw only that one (`MishkaGervaz.Messages.start_read/3`,

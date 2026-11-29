@@ -484,6 +484,22 @@ defmodule MishkaGervaz.Form.Web.State do
     end
 
     @doc """
+    Whether the form draws `field` for this reader in its mode: not `restricted` for them
+    (`restricted true` draws only for a master, `restricted fn state -> … end` hides it when it
+    answers `true`, the rule of `MishkaGervaz.Helpers.accessible?/2`) and `show_on` either unset or
+    the form's `state.mode`. Its `visible` is left out: it can change with what is typed. A field
+    that is not drawn reads nothing: no label of its value and no options are looked up for it.
+
+        drawn?(%{restricted: true, show_on: :create}, %{master_user?: false, mode: :create})
+        #=> false
+    """
+    @spec drawn?(map(), map()) :: boolean()
+    def drawn?(field, state) do
+      Map.get(field, :show_on) in [nil, Map.get(state, :mode)] and
+        MishkaGervaz.Helpers.accessible?(Map.delete(field, :visible), state)
+    end
+
+    @doc """
     Whether `field` is drawn read-only and left out of what the form saves.
 
     True when the field declares `readonly true` or `readonly fn state -> … end` says so, or when
