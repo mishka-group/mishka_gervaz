@@ -64,6 +64,9 @@
   adapter's `search_select/1`, `multi_select/1` and `load_more_select/1` take it as `:empty_text`
 
 ### Bug fixes:
+- The close button of a window that draws no head stands beside its body's scrollbar instead of
+  over it: it sits in a corner that keeps the scrollbar's room
+  (`MishkaGervaz.UIAdapters.Tailwind.window/1`)
 - A `:load_more` or `:infinite` table's "Showing 1–3 of 3" counts the rows the view shows: a row
   that comes in over realtime, or moves into the list, raises its last row, and a row taken out
   of the list before it was shown no longer lowers it, where before it read "Showing 1–2 of 3"

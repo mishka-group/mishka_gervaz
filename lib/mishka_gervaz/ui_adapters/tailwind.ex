@@ -4706,8 +4706,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   It opens and closes as `drawer/1` does, through `show_window/2` and `hide_window/2`, and takes its
   assigns. Its body scrolls when it is taller than the screen, its head and its foot stay. Without
   a `:title`, `:icon`, `:sub` or `:chips` it draws no head and its close button stands in the top
-  corner, for a body that draws its own head, such as a gervaz form with a header. `:class`
-  replaces the panel's width classes (`sm:w-[min(560px,calc(100vw-48px))]`).
+  corner, for a body that draws its own head, such as a gervaz form with a header. The corner keeps
+  the room the body's scrollbar takes, so the button stands beside the scrollbar, never over it.
+  `:class` replaces the panel's width classes (`sm:w-[min(560px,calc(100vw-48px))]`).
   """
   @impl true
   def window(assigns) do
@@ -4859,18 +4860,23 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
             @kind == :window && "sm:hidden"
           ]}
         />
-        <button
+        <div
           :if={not @head?}
-          id={@id <> "-close"}
-          type="button"
-          data-role="gervaz-panel-close"
-          aria-label={dgettext("mishka_gervaz", "Close")}
-          data-confirm={@confirm_close}
-          phx-click={@close_js}
-          class="absolute end-3 top-3 z-10 grid size-11 place-items-center rounded-[10px] text-[#8a877f] transition-colors hover:bg-[#f6f5f2] hover:text-[#1b1a18]"
+          data-role="gervaz-panel-corner"
+          class="pointer-events-none absolute inset-x-0 top-1.5 z-10 flex justify-end overflow-hidden py-1.5 pe-3 [scrollbar-gutter:stable]"
         >
-          <.render_icon name="hero-x-mark" class="size-5" />
-        </button>
+          <button
+            id={@id <> "-close"}
+            type="button"
+            data-role="gervaz-panel-close"
+            aria-label={dgettext("mishka_gervaz", "Close")}
+            data-confirm={@confirm_close}
+            phx-click={@close_js}
+            class="pointer-events-auto grid size-11 place-items-center rounded-[10px] text-[#8a877f] transition-colors hover:bg-[#f6f5f2] hover:text-[#1b1a18]"
+          >
+            <.render_icon name="hero-x-mark" class="size-5" />
+          </button>
+        </div>
         <div
           :if={@head?}
           data-role="gervaz-panel-head"

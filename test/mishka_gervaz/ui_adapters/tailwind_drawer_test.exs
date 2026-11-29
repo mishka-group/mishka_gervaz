@@ -354,6 +354,26 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
     assert attr(doc, "#edit-close", "aria-label") == ["Close"]
   end
 
+  test "a window without a head keeps its close button beside the body's scrollbar" do
+    doc = render(:window, %{title: nil})
+    [corner] = attr(doc, ~s|#edit-panel > [data-role="gervaz-panel-corner"]|, "class")
+    [close] = attr(doc, ~s|[data-role="gervaz-panel-corner"] > #edit-close|, "class")
+
+    assert corner =~ "absolute inset-x-0"
+    assert corner =~ "overflow-hidden"
+    assert corner =~ "[scrollbar-gutter:stable]"
+    assert corner =~ "pointer-events-none"
+    assert close =~ "pointer-events-auto"
+    refute close =~ "absolute"
+
+    ids = doc |> LazyHTML.query("#edit-panel [id]") |> LazyHTML.attribute("id")
+
+    assert Enum.find_index(ids, &(&1 == "edit-close")) <
+             Enum.find_index(ids, &(&1 == "edit-body"))
+
+    assert attr(doc, "#edit-body", "class") |> hd() =~ "overflow-y-auto"
+  end
+
   test "a drawer without a title keeps its head with the close button" do
     doc = render(:drawer, %{title: nil})
 
