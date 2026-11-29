@@ -81,6 +81,8 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
     |> Enum.filter(fn [op, _args] -> op in ["focus", "focus_first"] end)
   end
 
+  defp ops([encoded]), do: Jason.decode!(encoded)
+
   defp one(doc, selector), do: LazyHTML.query(doc, selector)
   defp attr(doc, selector, name), do: doc |> one(selector) |> LazyHTML.attribute(name)
 
@@ -185,6 +187,36 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
 
         assert attr(doc, "#edit-panel", "phx-window-keydown") |> hd() =~ "close_drawer"
         assert attr(doc, "#edit-panel", "phx-key") == ["escape"]
+      end
+
+      test "marks the page's body with its kind while open, and every close takes the mark away" do
+        kind = Atom.to_string(unquote(fun))
+        doc = render(unquote(fun), %{show: true, on_close: JS.push("close_drawer")})
+
+        assert ["set_attr", %{"attr" => ["data-gervaz-panel", kind], "to" => "body"}] in ops(
+                 attr(doc, "#edit", "phx-mounted")
+               )
+
+        closes = [
+          attr(doc, "#edit-close", "phx-click"),
+          attr(doc, "#edit-backdrop", "phx-click"),
+          attr(doc, "#edit-panel", "phx-window-keydown"),
+          attr(doc, "#edit", "phx-remove")
+        ]
+
+        for close <- closes do
+          assert ["remove_attr", %{"attr" => "data-gervaz-panel", "to" => "body"}] in ops(close)
+        end
+      end
+
+      test "a request_close that takes the panel away still takes the body's mark away" do
+        doc = render(unquote(fun), %{show: true, request_close: JS.push("ask_close")})
+
+        refute attr(doc, "#edit-close", "phx-click") |> hd() =~ "data-gervaz-panel"
+
+        assert ["remove_attr", %{"attr" => "data-gervaz-panel", "to" => "body"}] in ops(
+                 attr(doc, "#edit", "phx-remove")
+               )
       end
 
       test "asks its confirm_close first, and then Escape does not close it" do
@@ -331,6 +363,12 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
   test "show_drawer/2 and hide_drawer/2 move the panel in and out by JS" do
     assert %JS{ops: [_ | _]} = Tailwind.show_drawer("edit")
     assert %JS{ops: [_ | _]} = Tailwind.hide_sheet(JS.push("closed"), "edit")
+  end
+
+  test "hide_drawer/2, hide_sheet/2 and hide_window/2 take the body's mark away" do
+    for hide <- [&Tailwind.hide_drawer/2, &Tailwind.hide_sheet/2, &Tailwind.hide_window/2] do
+      assert ["remove_attr", %{attr: "data-gervaz-panel", to: "body"}] in hide.(%JS{}, "edit").ops
+    end
   end
 
   test "show_window/2 opens the window's panel and focuses in it, hide_window/2 hands the focus back" do

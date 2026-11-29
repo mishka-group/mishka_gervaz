@@ -62,6 +62,11 @@
 ### Bug fixes:
 - A `:segments` tabs filter in the filter toolbar is never wider than the toolbar: on a phone its
   options wrap onto more rows inside the table's frame, where before the frame cut them off
+- A toast no longer covers the buttons of an open drawer or bottom sheet: while one is open the
+  toasts rise above its foot and a gervaz form's submit row in it (a window in the middle of the
+  screen lifts them only on a phone, where it is a bottom sheet). The adapter's drawer, sheet and
+  window mark the page's `<body>` with `data-gervaz-panel` while open, and every close takes the
+  mark away (`MishkaGervaz.Toast.toasts/1`, `MishkaGervaz.UIAdapters.Tailwind.drawer/1`)
 - A form field it does not draw reads nothing: a relation field `restricted` for the reader
   (`restricted true` for a user who is not a master) or shown in another mode (`show_on :create` on
   an edit) no longer looks up the label of its value or loads its dependent options when the form

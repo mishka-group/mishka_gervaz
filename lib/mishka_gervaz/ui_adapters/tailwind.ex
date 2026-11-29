@@ -4598,6 +4598,12 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   field. The close button comes before the body, so Shift+Tab reaches it, as does Escape. Closing it scrolls its body back to the
   top, so it opens at the top again and not where the reader left it.
 
+  While it is open the page's `<body>` carries `data-gervaz-panel="drawer"` (`"sheet"` for
+  `sheet/1`, `"window"` for `window/1`), so what sits fixed over the page can make room for the
+  panel: `MishkaGervaz.Toast.toasts/1` lifts its toasts above the panel's buttons. Every close takes
+  it away again, the close button, the backdrop, Escape, `hide_drawer/2` and the panel being taken
+  out of the page by the server (its `phx-remove` runs the same close).
+
   ## Assigns
     * `:id` - required; the panel is `<id>-panel`, its title `<id>-title`, its sub line `<id>-sub`,
       its body `<id>-body`, the body's top `<id>-body-start` and its close button `<id>-close`
@@ -4667,7 +4673,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
   @doc "The `Phoenix.LiveView.JS` that opens the drawer `id`: its backdrop fades in, its panel slides in."
   @spec show_drawer(JS.t(), String.t()) :: JS.t()
-  def show_drawer(js \\ %JS{}, id), do: show_panel(js, id, @drawer_motion)
+  def show_drawer(js \\ %JS{}, id), do: show_panel(js, id, :drawer, @drawer_motion)
 
   @doc "The `Phoenix.LiveView.JS` that closes the drawer `id`."
   @spec hide_drawer(JS.t(), String.t()) :: JS.t()
@@ -4675,7 +4681,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
   @doc "The `Phoenix.LiveView.JS` that opens the bottom sheet `id`."
   @spec show_sheet(JS.t(), String.t()) :: JS.t()
-  def show_sheet(js \\ %JS{}, id), do: show_panel(js, id, @sheet_motion)
+  def show_sheet(js \\ %JS{}, id), do: show_panel(js, id, :sheet, @sheet_motion)
 
   @doc "The `Phoenix.LiveView.JS` that closes the bottom sheet `id`."
   @spec hide_sheet(JS.t(), String.t()) :: JS.t()
@@ -4683,13 +4689,13 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
   @doc "The `Phoenix.LiveView.JS` that opens the window `id`: its backdrop fades in, its panel grows in."
   @spec show_window(JS.t(), String.t()) :: JS.t()
-  def show_window(js \\ %JS{}, id), do: show_panel(js, id, @window_motion)
+  def show_window(js \\ %JS{}, id), do: show_panel(js, id, :window, @window_motion)
 
   @doc "The `Phoenix.LiveView.JS` that closes the window `id`."
   @spec hide_window(JS.t(), String.t()) :: JS.t()
   def hide_window(js \\ %JS{}, id), do: hide_panel(js, id, @window_motion)
 
-  defp show_panel(js, id, {property, away, shown}) do
+  defp show_panel(js, id, kind, {property, away, shown}) do
     js
     |> JS.push_focus()
     |> JS.show(to: "#" <> id)
@@ -4706,6 +4712,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         {property <> " ease-out duration-200 motion-reduce:transition-none", away, shown}
     )
     |> JS.add_class("overflow-hidden", to: "body")
+    |> JS.set_attribute({"data-gervaz-panel", Atom.to_string(kind)}, to: "body")
     |> JS.focus_first(to: panel_focus(id))
   end
 
@@ -4729,6 +4736,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     )
     |> JS.hide(to: "#" <> id, time: 200, transition: {"block", "block", "block"})
     |> JS.remove_class("overflow-hidden", to: "body")
+    |> JS.remove_attribute("data-gervaz-panel", to: "body")
     |> JS.pop_focus()
   end
 
