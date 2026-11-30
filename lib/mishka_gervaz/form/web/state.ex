@@ -27,9 +27,9 @@ defmodule MishkaGervaz.Form.Web.State do
 
   ## List rows
 
-  `list_focus` counts, per `:string_list` field, the times Add found the field's last row empty: it
-  adds no second empty row then, and the template draws a mark named after the count that puts the
-  cursor in that row.
+  `list_focus` counts, per `:string_list` field, the times Add was pressed: Add appends a row, or
+  with the last row still empty adds none, and the template draws a mark named after the count that
+  puts the cursor in the last row.
 
   ## Changes
 

@@ -334,7 +334,23 @@ defmodule MishkaGervaz.Form.Web.Events.RelationValuesAcrossValidateTest do
       {:noreply, socket} = Events.handle("add_list_item", %{"field" => "tags"}, socket)
 
       assert socket.assigns.form_state.field_values.tags == ["alpha", ""]
-      assert socket.assigns.form_state.list_focus == %{}
+    end
+
+    test "Add that appends a row puts the cursor in the new row" do
+      socket = create_form("string-list-form", StringListForm)
+      {:noreply, socket} = Events.handle("add_list_item", %{"field" => "tags"}, socket)
+
+      assert socket.assigns.form_state.field_values.tags == [""]
+      assert socket.assigns.form_state.list_focus == %{tags: 1}
+
+      [mounted] =
+        socket
+        |> render_form()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("#string-list-string-list-form-tags-focus-1[hidden]")
+        |> LazyHTML.attribute("phx-mounted")
+
+      assert mounted =~ "#string-list-string-list-form-tags-0 input"
     end
 
     test "Add with the last row still empty adds none and puts the cursor in it" do
@@ -343,13 +359,13 @@ defmodule MishkaGervaz.Form.Web.Events.RelationValuesAcrossValidateTest do
       {:noreply, socket} = Events.handle("add_list_item", %{"field" => "tags"}, socket)
 
       assert socket.assigns.form_state.field_values.tags == [""]
-      assert socket.assigns.form_state.list_focus == %{tags: 1}
-      assert render_form(socket) =~ ~s(id="string-list-string-list-form-tags-focus-1")
+      assert socket.assigns.form_state.list_focus == %{tags: 2}
+      assert render_form(socket) =~ ~s(id="string-list-string-list-form-tags-focus-2")
 
       {:noreply, socket} = Events.handle("add_list_item", %{"field" => "tags"}, socket)
 
-      assert socket.assigns.form_state.list_focus == %{tags: 2}
-      assert render_form(socket) =~ ~s(id="string-list-string-list-form-tags-focus-2")
+      assert socket.assigns.form_state.list_focus == %{tags: 3}
+      assert render_form(socket) =~ ~s(id="string-list-string-list-form-tags-focus-3")
     end
   end
 end

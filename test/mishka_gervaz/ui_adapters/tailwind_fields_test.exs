@@ -915,6 +915,24 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
                ~r/<div data-role="gervaz-list-add" class="flex h-11 items-center">\s*<button[^>]*phx-click="add_list_item"/
     end
 
+    test "its add button reads its label once, with no icon adding a second plus" do
+      html =
+        render(:string_list_input, %{
+          items: [],
+          field_name: "images",
+          add_label: "+ Add an image"
+        })
+
+      [button] =
+        html
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("[data-role=gervaz-list-add] button")
+        |> Enum.to_list()
+
+      assert button |> LazyHTML.text() |> String.trim() == "+ Add an image"
+      assert button |> LazyHTML.query(".hero-plus") |> Enum.empty?()
+    end
+
     test "under the items it holds, and nowhere when the list is switched off" do
       assert list(["https://a.test"]) =~ ~s(data-role="gervaz-list-add")
       refute list(["https://a.test"], true) =~ ~s(data-role="gervaz-list-add")

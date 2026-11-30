@@ -1187,18 +1187,20 @@ defmodule MishkaGervaz.Form.Web.Events do
   end
 
   # Add decides from the rows the server holds, which a typed row's change reaches first (the press
-  # blurs the input, which sends its change). With the last row still empty no second one is added:
-  # the field's `list_focus` count goes up, and the template's mark puts the cursor in that row.
+  # blurs the input, which sends its change). It appends an empty row, or with the last row still
+  # empty adds none. Either way the field's `list_focus` count goes up, and the template's mark puts
+  # the cursor in the last row: the new one, or the empty one it kept.
   defp add_list_row(state, field_atom, items) do
+    list_focus = Map.update(state.list_focus, field_atom, 1, &(&1 + 1))
+
     case List.last(items) do
       "" ->
-        list_focus = Map.update(state.list_focus, field_atom, 1, &(&1 + 1))
         State.update(state, list_focus: list_focus)
 
       _filled_or_none ->
         filled = Enum.reject(items, &(is_nil(&1) or &1 == ""))
         field_values = Map.put(state.field_values, field_atom, filled ++ [""])
-        State.update(state, field_values: field_values, dirty?: true)
+        State.update(state, field_values: field_values, list_focus: list_focus, dirty?: true)
     end
   end
 

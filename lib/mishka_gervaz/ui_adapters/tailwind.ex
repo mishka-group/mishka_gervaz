@@ -3788,8 +3788,11 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
   Add always sends `add_list_item`, so the server decides from the rows it holds: pressing it blurs
   a row being typed in, which sends that row's change first. The server adds a row, or with the last
-  row still empty raises `:focus_mark`, a count, and the hidden mark named after it puts the cursor
-  in that row. At `:max_items` rows Add is switched off and says how many the field takes.
+  row still empty adds none, and raises `:focus_mark`, a count: the hidden mark named after it puts
+  the cursor in the last row, the new one or the empty one kept. At `:max_items` rows Add is
+  switched off and says how many the field takes. The button reads `:add_label` alone ("+ Add" by
+  default) with no icon of its own, as a nested field's Add does, so a label starting with "+"
+  shows one plus.
   """
   @impl true
   def string_list_input(assigns) do
@@ -3861,7 +3864,6 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           disabled={@full?}
           class="inline-flex h-9 items-center gap-[7px] rounded-[10px] border border-[#dcdbf5] bg-[#f2f1fc] px-[13px] text-[12px] font-semibold text-[#4f4bcc] transition-colors hover:bg-[#e9e7fb] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <.render_icon name="hero-plus" class="w-4 h-4" />
           {@add_label}
         </button>
         <span
@@ -3883,8 +3885,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     """
   end
 
-  # The server answers an Add pressed on an empty last row by raising `:focus_mark`; the mark named
-  # after it is new each time, so LiveView mounts it again and the cursor goes to that row.
+  # The server answers each Add by raising `:focus_mark`; the mark named after it is new each time,
+  # so LiveView mounts it again and the cursor goes to the last row.
   defp list_focus_last(%{focus_mark: mark, items: [_ | _] = items} = assigns)
        when is_integer(mark) do
     JS.focus(
