@@ -172,6 +172,21 @@ defmodule MishkaGervaz.Helpers do
   end
 
   @doc """
+  What a row action's button reads while its event runs: its `ui` `loading_label`, translated in
+  the caller's locale, or `nil` for the UI adapter's own ("Working…").
+
+  ## Examples
+
+      iex> MishkaGervaz.Helpers.action_loading_label(%{ui: %{loading_label: "Archiving…"}})
+      "Archiving…"
+
+      iex> MishkaGervaz.Helpers.action_loading_label(%{ui: nil})
+      nil
+  """
+  @spec action_loading_label(map()) :: String.t() | nil
+  def action_loading_label(action), do: resolve_label(action[:ui][:loading_label])
+
+  @doc """
   Resolves an action's `confirm` — the sibling of `resolve_label/1` for a message that needs the
   record.
 

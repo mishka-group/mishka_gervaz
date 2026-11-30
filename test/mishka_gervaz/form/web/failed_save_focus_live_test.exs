@@ -65,6 +65,21 @@ defmodule MishkaGervaz.Form.Web.FailedSaveFocusLiveTest do
       assert Ash.read!(RuleItem) == []
     end
 
+    test "draws its mark after the reply, so LiveView's return of the focus to the submit button comes first" do
+      view = open("/rules")
+
+      reply =
+        view
+        |> form("#rule-form", %{"form" => %{"name" => "", "seats" => ""}})
+        |> render_submit()
+
+      refute reply =~ "rule-failed-save-1"
+      assert reply =~ "rule-field-name"
+
+      assert [{"rule-failed-save-1", [{"focus_first", %{"to" => "#rule-field-name"}}]}] =
+               marks(view, "rule")
+    end
+
     test "draws a new mark each time, so a second refusal moves the reader again" do
       view = open("/rules")
       save(view, "#rule-form", %{"name" => "", "seats" => "2"})
@@ -138,7 +153,8 @@ defmodule MishkaGervaz.Form.Web.FailedSaveFocusLiveTest do
         | static: static,
           errors: %{},
           form_errors: ["This entry changed in another tab."],
-          failed_saves: 1
+          failed_saves: 1,
+          failed_focus: 1
       }
 
       html =

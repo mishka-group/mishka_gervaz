@@ -94,9 +94,14 @@ this row instead ([table/pagination.md](table/pagination.md)).
 | `notify_dirty` | — | `true` sends the page `{:form_dirty, id, dirty?}` — see "Unsaved changes" |
 | `notify_failed` | — | `true` sends the page `{:form_failed, id, failure}` on each refused save — see "After a refused save" |
 | `:body` slot | — | the page places the groups in its own markup — see "Placing the groups in the page" |
+| `:in_step` slot | — | the page's own markup in one step of a wizard or tabs form — see [form/layout.md](form/layout.md) "The page's markup in a step" |
+| `navigation` | — | `:sequential` or `:free` in place of the resource's — see [form/layout.md](form/layout.md) "What the page chooses" |
+| `step` | — | the step a wizard or tabs form opens on — see [form/layout.md](form/layout.md) |
+| `notify_step` | — | `true` sends the page `{:form_step, id, step}` each time the form moves to another step |
+| `notify_busy` | — | `true` sends the page `{:form_busy, id, :submit \| :next_step}` for each save or Next the form drops while it reads its record again (after an update save, a Discard or a start over); the press is not run later |
 
-Changing `record_id` or `defaults` re-initializes the form. The others are applied **at init
-only**. An update that leaves `defaults` out, such as the `send_update/2` a table's Edit sends with
+Changing `record_id` or `defaults` re-initializes the form; a changed `navigation` or `step` is
+applied as it changes. The others are applied **at init only**. An update that leaves `defaults` out, such as the `send_update/2` a table's Edit sends with
 only a `record_id`, keeps the defaults the form has; pass `defaults: nil` to drop them.
 
 ### `hidden_fields` + `defaults` go together
@@ -185,12 +190,14 @@ showing an error, in the order the form declares them, and the messages above th
 ### Form
 
 ```elixir
-def handle_info({:form_saved, :create, result}, socket), do: …
+def handle_info({:form_saved, :create, result}, socket), do: …   # also from a step that says `save true`
 def handle_info({:form_saved, :update, result}, socket), do: …
 def handle_info({:form_cancelled, resource}, socket), do: …
 def handle_info({:form_event, event, params}, socket), do: …   # any unrecognized form event
 def handle_info({:form_dirty, id, dirty?}, socket), do: …       # only with notify_dirty={true}
 def handle_info({:form_failed, id, failure}, socket), do: …     # only with notify_failed={true}
+def handle_info({:form_step, id, step}, socket), do: …          # only with notify_step={true}
+def handle_info({:form_busy, id, action}, socket), do: …        # only with notify_busy={true}
 ```
 
 ### Table
@@ -219,6 +226,8 @@ send_update(MishkaGervaz.Table.Web.Live, id: "posts-table", pubsub_notification:
 send_update(MishkaGervaz.Table.Web.Live, id: "posts-table", gervaz_refresh: true)
 send_update(MishkaGervaz.Table.Web.Live, id: "posts-table", expanded_html: html)
 send_update(MishkaGervaz.Table.Web.Live, id: "posts-table", expanded_error: reason)
+MishkaGervaz.Table.Web.Live.touch("posts-table", ids)   # read these shown rows again
+MishkaGervaz.Table.Web.Live.touch("posts-table", ids, slide_in: true)   # rows not shown slide in
 ```
 
 ## URL sync
@@ -238,20 +247,17 @@ max length — and returns `nil` when URL sync is disabled. `decode/4` takes ove
 
 ## Realtime
 
-The component subscribes itself; broadcasts land on the LiveView. Forward them:
+The component subscribes itself; broadcasts land on the LiveView. Attach the forwarder once and
+write no `handle_info/2` for them:
 
 ```elixir
-def handle_info(
-      %Phoenix.Socket.Broadcast{
-        topic: "blog_post" <> _,
-        payload: %Ash.Notifier.Notification{} = notification
-      },
-      socket
-    ) do
-  send_update(MishkaGervaz.Table.Web.Live, id: "posts-table", pubsub_notification: notification)
-  {:noreply, socket}
+def mount(_params, _session, socket) do
+  {:ok, socket |> MishkaGervaz.Table.Realtime.attach() |> MishkaGervaz.Toast.attach()}
 end
 ```
+
+`attach(socket, halt: false)` lets the page's `handle_info/2` see the forwarded broadcasts too —
+then it must not forward them itself. Details: [table/realtime.md](table/realtime.md).
 
 ## Auto-refresh
 
@@ -335,7 +341,7 @@ or a page; they carry their own exit transition in `phx-remove`, so they may sit
 - [ ] Form id from `FormInfo.component_id/1`, not a literal
 - [ ] `current_user` passed (the whole master/tenant split depends on it)
 - [ ] `handle_params` decodes `url_state` if the table declares `url_sync`
-- [ ] PubSub broadcasts forwarded if the table declares `realtime`
+- [ ] `MishkaGervaz.Table.Realtime.attach/2` in `mount/3` if the table declares `realtime`
 - [ ] `:gervaz_refresh` forwarded if the table declares `refresh`
 - [ ] `{:put_flash, kind, msg}` bridge present if any bulk hook flashes
 - [ ] `{:row_action, …}` / `{:bulk_action, …}` handled for every `:event` / `:parent` action

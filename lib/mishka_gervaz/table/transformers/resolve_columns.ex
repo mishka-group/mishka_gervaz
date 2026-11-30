@@ -9,8 +9,8 @@ defmodule MishkaGervaz.Table.Transformers.ResolveColumns do
   - Applies column order from `column_order` option
   - Infers column sources if not explicitly specified
   - Detects required preloads from relationship sources
-  - Resolves each named `view`'s columns the same way and persists them as
-    `:mishka_gervaz_views`, keyed by the view's name
+  - Resolves each named `view`'s columns the same way and persists them, with the view's own
+    `empty_state` entity or `nil` and its `show_total`, as `:mishka_gervaz_views`, keyed by the view's name
 
   See `MishkaGervaz.Table.Entities.Column`,
   `MishkaGervaz.Table.Entities.AutoColumns`,
@@ -25,7 +25,7 @@ defmodule MishkaGervaz.Table.Transformers.ResolveColumns do
   alias Spark.Dsl.Transformer
   alias MishkaGervaz.Table.Entities.Column
   alias MishkaGervaz.Table.Entities.AutoColumns
-  alias MishkaGervaz.Table.Entities.View
+  alias MishkaGervaz.Table.Entities.{EmptyState, View}
   import MishkaGervaz.Table.Transformers.Helpers
 
   @columns_path [:mishka_gervaz, :table, :columns]
@@ -265,9 +265,16 @@ defmodule MishkaGervaz.Table.Transformers.ResolveColumns do
       order: Enum.map(columns, & &1.name),
       column_order: column_set.column_order,
       default_sort: column_set.default_sort,
+      empty_state: view_empty_state(view.empty_state),
+      show_total: view.show_total,
       detected_preloads: columns |> Enum.flat_map(&extract_preloads(&1.source)) |> Enum.uniq()
     }
   end
+
+  @spec view_empty_state(EmptyState.t() | [EmptyState.t()] | nil) :: EmptyState.t() | nil
+  defp view_empty_state(%EmptyState{} = empty_state), do: empty_state
+  defp view_empty_state([%EmptyState{} = empty_state | _]), do: empty_state
+  defp view_empty_state(_none), do: nil
 
   @spec view_column_set(View.Columns.t() | [View.Columns.t()] | nil) :: View.Columns.t()
   defp view_column_set(%View.Columns{} = column_set), do: column_set

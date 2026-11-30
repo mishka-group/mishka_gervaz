@@ -29,6 +29,11 @@ defmodule MishkaGervaz.Table.Web.State do
   row action, less the rows taken out. The footer counts them (`MishkaGervaz.Table.Templates.Shared.table_counts/1`),
   so a row that comes in is counted once, and a row read again by Load more is not counted twice.
 
+  `filter_counts` holds, by filter name, the count of rows behind each option of the table's
+  `:tabs` filters, keyed by the option's value as text and `""` for its All option, read after
+  each load by `MishkaGervaz.Table.Web.DataLoader.count_filters/1`; a filter not yet counted has
+  no entry.
+
   `hidden_ids` holds the picked rows, of `selected_ids`, that the table's read no longer finds, such
   as rows a search hides. A bulk action reaches only the rows the read finds, so the bulk bar counts
   the picked rows without them and says how many the filters hide. A load that starts the list
@@ -215,6 +220,7 @@ defmodule MishkaGervaz.Table.Web.State do
     :sort_fields,
     :archive_status,
     :relation_filter_state,
+    :filter_counts,
     :selected_ids,
     :excluded_ids,
     :hidden_ids,
@@ -260,6 +266,7 @@ defmodule MishkaGervaz.Table.Web.State do
           sort_fields: list({atom(), :asc | :desc}),
           archive_status: archive_status(),
           relation_filter_state: %{atom() => map()},
+          filter_counts: %{atom() => %{String.t() => non_neg_integer()}},
           selected_ids: MapSet.t(any()),
           excluded_ids: MapSet.t(any()),
           hidden_ids: MapSet.t(any()),
@@ -480,6 +487,7 @@ defmodule MishkaGervaz.Table.Web.State do
           sort_fields: StateHelpers.get_default_sort(config, columns),
           archive_status: :active,
           relation_filter_state: %{},
+          filter_counts: %{},
           selected_ids: MapSet.new(),
           excluded_ids: MapSet.new(),
           hidden_ids: MapSet.new(),
@@ -584,8 +592,9 @@ defmodule MishkaGervaz.Table.Web.State do
 
       @doc """
       Draws the view `view` of the resource's table (`view :name do … end`) instead of the table's
-      own columns: its columns, their order and default sort, and its base filter on every read.
-      Everything else stays the table's. `nil` leaves the state as it is.
+      own columns: its columns, their order and default sort, its base filter on every read, and
+      its own empty state in `config.empty_state` when it sets one, and its `show_total` in
+      `pagination_ui` when it sets one. Everything else stays the table's. `nil` leaves the state as it is.
 
       Raises `ArgumentError` when the resource declares no view of that name. Call this at init,
       before the URL state is applied, so a sort from the address is checked against the view's
@@ -602,8 +611,13 @@ defmodule MishkaGervaz.Table.Web.State do
                   "#{inspect(resource)} declares no table view #{inspect(view)}; its views are " <>
                     inspect(resource |> Info.views() |> Map.keys())
 
-          %{columns: view_columns} ->
-            config = static.config |> Map.put(:columns, view_columns) |> Map.put(:view, view)
+          %{columns: view_columns} = view_config ->
+            config =
+              static.config
+              |> Map.put(:columns, view_columns)
+              |> Map.put(:view, view)
+              |> put_view_empty_state(view_config)
+
             column_mod = Map.get(Info.state(resource), :column, column_builder())
             columns = column_mod.build(config, resource)
 
@@ -613,6 +627,7 @@ defmodule MishkaGervaz.Table.Web.State do
                 columns: columns,
                 sortable_columns: StateHelpers.get_sortable_columns(columns),
                 sort_field_map: StateHelpers.build_sort_field_map(columns),
+                pagination_ui: view_pagination_ui(static.pagination_ui, view_config),
                 view: view
             }
 
@@ -623,6 +638,16 @@ defmodule MishkaGervaz.Table.Web.State do
             }
         end
       end
+
+      defp put_view_empty_state(config, %{empty_state: %{} = empty_state}),
+        do: Map.put(config, :empty_state, empty_state)
+
+      defp put_view_empty_state(config, _view_keeps_the_tables), do: config
+
+      defp view_pagination_ui(%{} = ui, %{show_total: show_total}) when is_boolean(show_total),
+        do: %{ui | show_total: show_total}
+
+      defp view_pagination_ui(ui, _view_keeps_the_tables), do: ui
 
       defp override_url_sync(%{static: %{url_sync_config: config} = static} = state, false)
            when is_map(config),

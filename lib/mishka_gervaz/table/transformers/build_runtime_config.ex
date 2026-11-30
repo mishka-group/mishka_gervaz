@@ -194,7 +194,8 @@ defmodule MishkaGervaz.Table.Transformers.BuildRuntimeConfig do
           enabled: default_if_nil(defaults[:enabled], false),
           pubsub: defaults[:pubsub],
           prefix: nil,
-          visible: nil
+          visible: nil,
+          also: []
         }
 
       entity ->
@@ -202,7 +203,8 @@ defmodule MishkaGervaz.Table.Transformers.BuildRuntimeConfig do
           enabled: default_if_nil(entity.enabled, default_if_nil(defaults[:enabled], true)),
           pubsub: entity.pubsub || defaults[:pubsub],
           prefix: entity.prefix,
-          visible: entity.visible
+          visible: entity.visible,
+          also: Enum.map(entity.also || [], &Map.take(&1, [:resource, :rows, :prefix, :slide_in]))
         }
     end
   end
@@ -248,6 +250,8 @@ defmodule MishkaGervaz.Table.Transformers.BuildRuntimeConfig do
         order: view.order,
         default_sort: view.default_sort
       },
+      empty_state: view_empty_state(view.empty_state),
+      show_total: view.show_total,
       detected_preloads: view.detected_preloads
     }
   end
@@ -416,6 +420,9 @@ defmodule MishkaGervaz.Table.Transformers.BuildRuntimeConfig do
       apply: filter.apply,
       mode: filter.mode || :static,
       page_size: filter.page_size || 20,
+      include_all: default_if_nil(filter.include_all, true),
+      counts: default_if_nil(filter.counts, true),
+      style: filter.style || :tabs,
       type_module: filter.type_module,
       id_type: id_type,
       ui: maybe_ui(ui, &filter_ui_to_map/1, &has_filter_ui_values?/1),
@@ -426,7 +433,7 @@ defmodule MishkaGervaz.Table.Transformers.BuildRuntimeConfig do
   defp resolve_filter_options(%{options: opts}, _) when not is_nil(opts), do: opts
 
   defp resolve_filter_options(%{type: type, source: src, name: name}, ash_attrs)
-       when type in [:select, :multi_select] do
+       when type in [:select, :multi_select, :tabs] do
     attr_name = src || name
 
     case ash_attrs[attr_name] do
@@ -525,12 +532,18 @@ defmodule MishkaGervaz.Table.Transformers.BuildRuntimeConfig do
   end
 
   defp has_action_ui_values?(%RowAction.Ui{} = ui),
-    do: any_set?([ui.label, ui.icon, ui.class]) or ui.extra != %{}
+    do: any_set?([ui.label, ui.loading_label, ui.icon, ui.class]) or ui.extra != %{}
 
   defp has_action_ui_values?(_), do: false
 
   defp action_ui_to_map(%RowAction.Ui{} = ui),
-    do: %{label: ui.label, icon: ui.icon, class: ui.class, extra: ui.extra}
+    do: %{
+      label: ui.label,
+      loading_label: ui.loading_label,
+      icon: ui.icon,
+      class: ui.class,
+      extra: ui.extra
+    }
 
   defp build_row(dsl_state) do
     path = @table_path ++ [:row]
@@ -605,12 +618,18 @@ defmodule MishkaGervaz.Table.Transformers.BuildRuntimeConfig do
   end
 
   defp has_bulk_ui_values?(%BulkAction.Ui{} = ui),
-    do: any_set?([ui.label, ui.icon, ui.class]) or ui.extra != %{}
+    do: any_set?([ui.label, ui.loading_label, ui.icon, ui.class]) or ui.extra != %{}
 
   defp has_bulk_ui_values?(_), do: false
 
   defp bulk_ui_to_map(%BulkAction.Ui{} = ui),
-    do: %{label: ui.label, icon: ui.icon, class: ui.class, extra: ui.extra}
+    do: %{
+      label: ui.label,
+      loading_label: ui.loading_label,
+      icon: ui.icon,
+      class: ui.class,
+      extra: ui.extra
+    }
 
   defp build_pagination(dsl_state, domain_defaults) do
     domain = domain_defaults[:pagination] || %{}
@@ -654,19 +673,24 @@ defmodule MishkaGervaz.Table.Transformers.BuildRuntimeConfig do
   end
 
   defp build_empty_state(dsl_state) do
-    case find_entity(dsl_state, @table_path, EmptyState) do
-      nil ->
-        %{message: "No records found", icon: nil, action: nil}
-
-      entity ->
-        action =
-          if entity.action_label,
-            do: %{label: entity.action_label, path: entity.action_path, icon: entity.action_icon},
-            else: nil
-
-        %{message: entity.message || "No records found", icon: entity.icon, action: action}
-    end
+    dsl_state
+    |> find_entity(@table_path, EmptyState)
+    |> empty_state_to_map()
   end
+
+  defp empty_state_to_map(nil), do: %{message: "No records found", icon: nil, action: nil}
+
+  defp empty_state_to_map(%EmptyState{} = entity) do
+    action =
+      if entity.action_label,
+        do: %{label: entity.action_label, path: entity.action_path, icon: entity.action_icon},
+        else: nil
+
+    %{message: entity.message || "No records found", icon: entity.icon, action: action}
+  end
+
+  defp view_empty_state(nil), do: nil
+  defp view_empty_state(%EmptyState{} = entity), do: empty_state_to_map(entity)
 
   defp build_error_state(dsl_state) do
     case find_entity(dsl_state, @table_path, ErrorState) do

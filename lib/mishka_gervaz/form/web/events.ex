@@ -8,7 +8,8 @@ defmodule MishkaGervaz.Form.Web.Events do
   - Wizard step navigation
   - Upload events
   - Relation field search/select
-  - Cancel
+  - Cancel — runs the `on_cancel` hook and returns to an empty create form; without the hook an
+    edit puts back the record's saved values on the step it is on, and a create starts over empty
   - Reset — starts the form over as an empty create form, see `MishkaGervaz.Form.Web.Live.reset/2`
   - Discard — puts the form back to its starting values, see `MishkaGervaz.Form.Web.Live.discard/1`
   - Nested/array field management
@@ -77,6 +78,8 @@ defmodule MishkaGervaz.Form.Web.Events do
   alias MishkaGervaz.Form.Types.Field.DateTime, as: DateTimeField
   alias MishkaGervaz.Form.Web.UploadHelpers
   alias MishkaGervaz.Resource.Info.Form, as: Info
+
+  @max_empty_files 20
 
   @type socket :: Phoenix.LiveView.Socket.t()
   @type state :: State.t()
@@ -237,19 +240,9 @@ defmodule MishkaGervaz.Form.Web.Events do
     do: {:noreply, Phoenix.Component.assign(socket, :question, nil)}
 
   def do_handle("cancel", _params, state, socket) do
-    cancel_button = state.static.submit[:cancel]
-
-    if submit_button_allowed?(cancel_button, state) do
-      state = run_hook(state, :on_cancel, [state]) || state
-
-      if has_hook?(state, :on_cancel) do
-        send(self(), {:form_cancelled, state.static.resource})
-      end
-
-      {:noreply, reset_to_create_mode(state, socket)}
-    else
-      {:noreply, socket}
-    end
+    if submit_button_allowed?(state.static.submit[:cancel], state),
+      do: {:noreply, cancel(state, socket)},
+      else: {:noreply, socket}
   end
 
   def do_handle("reset", _params, _state, socket),
@@ -408,6 +401,30 @@ defmodule MishkaGervaz.Form.Web.Events do
     end
   end
 
+  def do_handle("upload_empty", %{"upload" => upload_name, "names" => names}, state, socket)
+      when is_list(names) do
+    if MishkaGervaz.Helpers.known_name?(upload_name, state, :uploads) do
+      named =
+        names
+        |> Enum.filter(&is_binary/1)
+        |> Enum.take(@max_empty_files)
+        |> Enum.map(&UploadHelpers.safe_client_name/1)
+
+      empty_files = Map.put(state.empty_files, String.to_existing_atom(upload_name), named)
+
+      new_socket =
+        Phoenix.Component.assign(
+          socket,
+          :form_state,
+          State.update(state, empty_files: empty_files)
+        )
+
+      {:noreply, new_socket}
+    else
+      {:noreply, socket}
+    end
+  end
+
   def do_handle(
         "delete_existing_file",
         %{"upload" => upload_name, "file-id" => file_id},
@@ -523,27 +540,41 @@ defmodule MishkaGervaz.Form.Web.Events do
   end
 
   def do_handle("add_list_item", %{"field" => field_name}, state, socket) do
-    if MishkaGervaz.Helpers.known_name?(field_name, state) do
-      case state.form do
-        nil ->
-          {:noreply, socket}
-
-        form ->
-          field_atom = String.to_existing_atom(field_name)
-
-          current_items =
-            form
-            |> Phoenix.HTML.Form.input_value(field_atom)
-            |> List.wrap()
-            |> Enum.reject(&(is_nil(&1) or &1 == ""))
-
-          field_values = Map.put(state.field_values, field_atom, current_items ++ [""])
-          state = State.update(state, field_values: field_values, dirty?: true)
-          socket = Phoenix.Component.assign(socket, :form_state, state)
-          {:noreply, socket}
-      end
+    with true <- MishkaGervaz.Helpers.known_name?(field_name, state),
+         %Phoenix.HTML.Form{} = form <- state.form do
+      field_atom = String.to_existing_atom(field_name)
+      items = get_list_items(form, field_atom, state.field_values)
+      new_state = add_list_row(state, field_atom, items)
+      {:noreply, Phoenix.Component.assign(socket, :form_state, new_state)}
     else
-      {:noreply, socket}
+      _no_list -> {:noreply, socket}
+    end
+  end
+
+  # One row of a `:string_list` set to `value` (a picture picked from a library beside the row):
+  # the row at `index`, or a new last row when `index` is the row count.
+  def do_handle(
+        "set_list_item",
+        %{"field" => field_name, "index" => index, "value" => value},
+        state,
+        socket
+      )
+      when is_binary(value) do
+    with true <- MishkaGervaz.Helpers.known_name?(field_name, state),
+         %Phoenix.HTML.Form{} = form <- state.form,
+         {index, ""} <- Integer.parse(to_string(index)) do
+      field_atom = String.to_existing_atom(field_name)
+      items = get_list_items(form, field_atom, state.field_values)
+
+      new_items =
+        if index >= length(items),
+          do: items ++ [value],
+          else: List.replace_at(items, index, value)
+
+      {:noreply,
+       Phoenix.Component.assign(socket, :form_state, list_rows(state, field_name, new_items))}
+    else
+      _no_list -> {:noreply, socket}
     end
   end
 
@@ -897,11 +928,17 @@ defmodule MishkaGervaz.Form.Web.Events do
   defp halt_messages(_reason), do: [dgettext("mishka_gervaz", "The changes were not saved.")]
 
   # Next, pressed or the form's submit on a step before the last: what the form holds is validated,
-  # then the step handler moves on or shows the step's errors.
+  # then the step handler moves on or shows the step's errors. A step that says `save true` and
+  # holds no error on its fields is saved instead; the save opens the next step.
   defp next_step(params, state, socket) do
     {:noreply, socket} = do_handle("validate", params, state, socket)
     validated = socket.assigns.form_state
-    step_handler(validated).advance(validated, socket)
+    handler = step_handler(validated)
+
+    if StepHandler.step_saves?(validated) and
+         handler.can_advance?(validated, validated.current_step),
+       do: save(params, validated, socket),
+       else: handler.advance(validated, socket)
   end
 
   # A save on a step before the last moves a wizard on, and a tabs form whose steps open in order;
@@ -1077,6 +1114,24 @@ defmodule MishkaGervaz.Form.Web.Events do
 
   def maybe_decode_json(v), do: v
 
+  # Cancel with an `on_cancel` hook runs it, tells the page and returns to an empty create form.
+  # Without one, an edit throws its changes away and stays on the record and its step, and a create
+  # starts over empty.
+  defp cancel(state, socket) do
+    cond do
+      has_hook?(state, :on_cancel) ->
+        state = run_hook(state, :on_cancel, [state]) || state
+        send(self(), {:form_cancelled, state.static.resource})
+        reset_to_create_mode(state, socket)
+
+      state.mode == :update and not is_nil(socket.assigns[:record_id]) ->
+        MishkaGervaz.Form.Web.Live.reopen(socket, socket.assigns.record_id, state.current_step)
+
+      true ->
+        reset_to_create_mode(state, socket)
+    end
+  end
+
   @doc false
   def reset_to_create_mode(state, socket) do
     socket = cancel_pending_uploads(state, socket)
@@ -1096,7 +1151,9 @@ defmodule MishkaGervaz.Form.Web.Events do
 
       case acc.assigns[:uploads][ns_name] do
         %{entries: entries} when entries != [] ->
-          Enum.reduce(entries, acc, fn entry, inner_acc ->
+          entries
+          |> Enum.reject(& &1.cancelled?)
+          |> Enum.reduce(acc, fn entry, inner_acc ->
             Phoenix.LiveView.cancel_upload(inner_acc, ns_name, entry.ref)
           end)
 
@@ -1153,6 +1210,46 @@ defmodule MishkaGervaz.Form.Web.Events do
         |> Phoenix.HTML.Form.input_value(field_atom)
         |> List.wrap()
         |> Enum.reject(&is_nil/1)
+    end
+  end
+
+  # Add decides from the rows the server holds, which a typed row's change reaches first (the press
+  # blurs the input, which sends its change). It appends an empty row, or with the last row still
+  # empty adds none. Either way the field's `list_focus` count goes up, and the template's mark puts
+  # the cursor in the last row: the new one, or the empty one it kept.
+  # The form validated with `items` (its empty rows left out of the params) and the rows drawn as
+  # they are, as `remove_list_item` does it.
+  defp list_rows(state, field_name, items) do
+    field_atom = String.to_existing_atom(field_name)
+    valid_items = Enum.reject(items, &(is_nil(&1) or &1 == ""))
+    params = Map.put(AshPhoenix.Form.params(state.form.source), field_name, valid_items)
+
+    validated =
+      state.form.source
+      |> AshPhoenix.Form.validate(params)
+      |> Phoenix.Component.to_form()
+
+    errors = validation_handler(state).build_errors(validated)
+
+    State.update(state,
+      form: validated,
+      errors: errors,
+      field_values: Map.put(state.field_values, field_atom, items),
+      dirty?: true
+    )
+  end
+
+  defp add_list_row(state, field_atom, items) do
+    list_focus = Map.update(state.list_focus, field_atom, 1, &(&1 + 1))
+
+    case List.last(items) do
+      "" ->
+        State.update(state, list_focus: list_focus)
+
+      _filled_or_none ->
+        filled = Enum.reject(items, &(is_nil(&1) or &1 == ""))
+        field_values = Map.put(state.field_values, field_atom, filled ++ [""])
+        State.update(state, field_values: field_values, list_focus: list_focus, dirty?: true)
     end
   end
 

@@ -357,6 +357,33 @@ defmodule MishkaGervaz.Form.Web.DataLoader.HelpersTest do
       assert :ets.tab2list(calls) == [{:language}]
     end
 
+    test "skips a field the form does not draw: restricted for the reader, or another mode's" do
+      fields = [
+        %{name: :site_id, depends_on: nil, type: :relation},
+        %{name: :owner_id, depends_on: :site_id, type: :relation, restricted: true},
+        %{name: :plan_id, depends_on: :site_id, type: :relation, show_on: :create},
+        %{name: :team_id, depends_on: :site_id, type: :relation}
+      ]
+
+      loaded = fn state ->
+        calls = :ets.new(:calls, [:public, :ordered_set])
+
+        Helpers.load_dependent_relations(:socket, state, fn socket, _state, name ->
+          :ets.insert(calls, {name})
+          socket
+        end)
+
+        calls |> :ets.tab2list() |> Enum.map(&elem(&1, 0))
+      end
+
+      base = [static: [fields: fields], field_values: %{site_id: "s1"}]
+
+      assert loaded.(state_with(base ++ [master_user?: false, mode: :update])) == [:team_id]
+
+      assert loaded.(state_with(base ++ [master_user?: true, mode: :create])) ==
+               [:owner_id, :plan_id, :team_id]
+    end
+
     test "no-op when no dependent relations satisfy the predicate" do
       state =
         state_with(
@@ -366,6 +393,50 @@ defmodule MishkaGervaz.Form.Web.DataLoader.HelpersTest do
 
       load_fn = fn _, _, _ -> raise "shouldn't be called" end
       assert Helpers.load_dependent_relations(:socket, state, load_fn) == :socket
+    end
+  end
+
+  defmodule SelectedRecorder do
+    @moduledoc false
+    def resolve_selected(field, _state, ids) do
+      send(self(), {:resolved, field.name, ids})
+      {:ok, []}
+    end
+  end
+
+  describe "load_readonly_relation_options/3" do
+    # A read-only or searched relation with a value looks its label up (one query); a field the
+    # form does not draw (restricted for the reader, or `show_on` another mode) looks nothing up.
+    test "resolves only the labels of the fields the form draws" do
+      fields = [
+        %{name: :site_id, type: :relation, mode: :search, restricted: true, show_on: :create},
+        %{name: :plan_id, type: :relation, mode: :search, show_on: :create},
+        %{name: :owner_id, type: :relation, readonly: true, restricted: true},
+        %{name: :team_id, type: :relation, mode: :search}
+      ]
+
+      values = %{site_id: "s1", plan_id: "p1", owner_id: "o1", team_id: "t1"}
+      base = [static: [fields: fields], field_values: values]
+
+      Helpers.load_readonly_relation_options(
+        :socket,
+        state_with(base ++ [master_user?: false, mode: :update]),
+        SelectedRecorder
+      )
+
+      assert_received {:resolved, :team_id, ["t1"]}
+      refute_received {:resolved, :site_id, _ids}
+      refute_received {:resolved, :plan_id, _ids}
+      refute_received {:resolved, :owner_id, _ids}
+
+      Helpers.load_readonly_relation_options(
+        :socket,
+        state_with(base ++ [master_user?: true, mode: :create]),
+        SelectedRecorder
+      )
+
+      for name <- [:site_id, :plan_id, :owner_id, :team_id],
+          do: assert_received({:resolved, ^name, _})
     end
   end
 end

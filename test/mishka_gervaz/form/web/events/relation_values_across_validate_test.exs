@@ -273,6 +273,32 @@ defmodule MishkaGervaz.Form.Web.Events.RelationValuesAcrossValidateTest do
     end
   end
 
+  # A page that empties a picker (another site chosen, say) takes the pick out with the options
+  # its list held, so the next open reads the list again instead of offering the old pick.
+  describe "a picker a page empties" do
+    test "drops the pick and the options its list held", ctx do
+      socket = create_form("picker-covered-entry", PickerCoveredEntry)
+
+      params = %{"filter" => "workspace_id", "id" => ctx.w1.id, "label" => ctx.w1.name}
+      {:noreply, socket} = Events.handle("relation_select", params, socket)
+
+      assert shown_workspace(socket) == ctx.w1.id
+
+      assert [_picked | _] =
+               socket.assigns.form_state.relation_options.workspace_id.selected_options
+
+      {:ok, socket} =
+        MishkaGervaz.Form.Web.Live.update(
+          %{id: "picker-covered-entry", put_values: %{workspace_id: nil}},
+          socket
+        )
+
+      assert shown_workspace(socket) == ""
+      refute Map.has_key?(socket.assigns.form_state.relation_options, :workspace_id)
+      refute render_form(socket) =~ ~s(phx-value-id="#{ctx.w1.id}")
+    end
+  end
+
   describe "a string list" do
     test "a change to the form draws the items typed, not the ones the add button left" do
       socket = create_form("string-list-form", StringListForm)
@@ -291,6 +317,55 @@ defmodule MishkaGervaz.Form.Web.Events.RelationValuesAcrossValidateTest do
       refute Map.has_key?(socket.assigns.form_state.field_values, :tags)
       assert html =~ ~s(value="alpha")
       assert html =~ ~s(value="beta")
+    end
+
+    # The row typed just before Add reaches the server first, so Add appends after it rather than
+    # taking it for the empty row it left.
+    test "Add right after typing in the new row appends another row" do
+      socket = create_form("string-list-form", StringListForm)
+      {:noreply, socket} = Events.handle("add_list_item", %{"field" => "tags"}, socket)
+
+      params = %{
+        "form" => %{"title" => "T", "tags" => ["alpha"]},
+        "_target" => ["form", "tags"]
+      }
+
+      {:noreply, socket} = Events.handle("validate", params, socket)
+      {:noreply, socket} = Events.handle("add_list_item", %{"field" => "tags"}, socket)
+
+      assert socket.assigns.form_state.field_values.tags == ["alpha", ""]
+    end
+
+    test "Add that appends a row puts the cursor in the new row" do
+      socket = create_form("string-list-form", StringListForm)
+      {:noreply, socket} = Events.handle("add_list_item", %{"field" => "tags"}, socket)
+
+      assert socket.assigns.form_state.field_values.tags == [""]
+      assert socket.assigns.form_state.list_focus == %{tags: 1}
+
+      [mounted] =
+        socket
+        |> render_form()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("#string-list-string-list-form-tags-focus-1[hidden]")
+        |> LazyHTML.attribute("phx-mounted")
+
+      assert mounted =~ "#string-list-string-list-form-tags-0 input"
+    end
+
+    test "Add with the last row still empty adds none and puts the cursor in it" do
+      socket = create_form("string-list-form", StringListForm)
+      {:noreply, socket} = Events.handle("add_list_item", %{"field" => "tags"}, socket)
+      {:noreply, socket} = Events.handle("add_list_item", %{"field" => "tags"}, socket)
+
+      assert socket.assigns.form_state.field_values.tags == [""]
+      assert socket.assigns.form_state.list_focus == %{tags: 2}
+      assert render_form(socket) =~ ~s(id="string-list-string-list-form-tags-focus-2")
+
+      {:noreply, socket} = Events.handle("add_list_item", %{"field" => "tags"}, socket)
+
+      assert socket.assigns.form_state.list_focus == %{tags: 3}
+      assert render_form(socket) =~ ~s(id="string-list-string-list-form-tags-focus-3")
     end
   end
 end

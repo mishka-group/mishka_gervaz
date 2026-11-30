@@ -87,4 +87,20 @@ defmodule MishkaGervaz.Form.Web.ClearedDefaultTest do
 
     assert drawn_value(socket, "statement_descriptor") == ""
   end
+
+  describe "while the author types" do
+    test "the check sees the defaults the save fills in, and a field emptied stays empty" do
+      socket = validate(mount(), %{"statement_descriptor" => "TYPED"})
+      params = AshPhoenix.Form.params(socket.assigns.form_state.form.source)
+
+      assert params["owner"] == "shop-1"
+      assert params["statement_descriptor"] == "TYPED"
+
+      emptied = validate(mount(), %{"statement_descriptor" => ""})
+      emptied_params = AshPhoenix.Form.params(emptied.assigns.form_state.form.source)
+
+      assert emptied_params["statement_descriptor"] in [nil, ""]
+      assert emptied_params["owner"] == "shop-1"
+    end
+  end
 end

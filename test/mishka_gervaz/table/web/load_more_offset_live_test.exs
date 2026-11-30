@@ -46,6 +46,15 @@ defmodule MishkaGervaz.Table.Web.LoadMoreOffsetLiveTest do
 
   defp more?(view), do: has_element?(view, "#items button[phx-click=load_more]")
 
+  defp shown(view) do
+    view
+    |> render()
+    |> LazyHTML.from_fragment()
+    |> LazyHTML.query("#items [data-role='gervaz-pagination-trailing']")
+    |> LazyHTML.text()
+    |> String.trim()
+  end
+
   defp counts(view),
     do: view |> element("#counts") |> render() |> LazyHTML.from_fragment() |> LazyHTML.text()
 
@@ -126,6 +135,7 @@ defmodule MishkaGervaz.Table.Web.LoadMoreOffsetLiveTest do
       Ash.destroy!(h)
       notify(view, :destroy, h)
       assert listed(view, items) == ~w(a b c d)
+      assert shown(view) == "Showing 1–4 of 9"
 
       load_more(view)
       assert listed(view, items) == ~w(a b c d e f g)
@@ -183,10 +193,12 @@ defmodule MishkaGervaz.Table.Web.LoadMoreOffsetLiveTest do
       notify(view, :create, aa)
       assert listed(view, items) == ~w(aa a b c d)
       assert counts(view) == "5 of 11"
+      assert shown(view) == "Showing 1–5 of 11"
 
       load_more(view)
       assert listed(view, items) == ~w(aa a b c d e f g)
       assert counts(view) == "8 of 11"
+      assert shown(view) == "Showing 1–8 of 11"
 
       load_more(view)
       assert listed(view, items) == ~w(aa a b c d e f g h i j)
@@ -202,14 +214,17 @@ defmodule MishkaGervaz.Table.Web.LoadMoreOffsetLiveTest do
       notify(view, :create, z)
       assert listed(view, items) == ~w(z a b c d)
       assert counts(view) == "5 of 11"
+      assert shown(view) == "Showing 1–5 of 11"
 
       load_more(view)
       assert listed(view, items) == ~w(z a b c d e f g h)
       assert counts(view) == "9 of 11"
+      assert shown(view) == "Showing 1–9 of 11"
 
       load_more(view)
       assert listed(view, items) == ~w(z a b c d e f g h i j)
       assert counts(view) == "11 of 11"
+      assert shown(view) == "Showing 1–11 of 11"
       refute more?(view)
     end
   end
@@ -226,6 +241,7 @@ defmodule MishkaGervaz.Table.Web.LoadMoreOffsetLiveTest do
     notify(view, :update, bb)
     assert listed(view, items) == ~w(bb a b c d)
     assert counts(view) == "5 of 10"
+    assert shown(view) == "Showing 1–5 of 10"
 
     load_more(view)
     assert listed(view, items) == ~w(bb a b c d e f g)

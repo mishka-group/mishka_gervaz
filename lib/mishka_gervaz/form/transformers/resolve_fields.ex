@@ -635,7 +635,8 @@ defmodule MishkaGervaz.Form.Transformers.ResolveFields do
     end)
   end
 
-  @text_types [:text, :textarea, :email, :password, :url, :tel, nil]
+  # A `:string_list` takes its array attribute's `max_length` too: the most items it holds.
+  @text_types [:text, :textarea, :email, :password, :url, :tel, :string_list, nil]
 
   @spec resolve_max_lengths(Spark.Dsl.t()) :: Spark.Dsl.t()
   defp resolve_max_lengths(dsl_state) do

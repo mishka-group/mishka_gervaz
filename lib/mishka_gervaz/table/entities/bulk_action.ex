@@ -162,6 +162,7 @@ defmodule MishkaGervaz.Table.Entities.BulkAction.Ui do
 
   @type t :: %__MODULE__{
           label: String.t() | (-> String.t()) | nil,
+          loading_label: String.t() | (-> String.t()) | nil,
           icon: String.t() | nil,
           class: String.t() | nil,
           extra: map(),
@@ -169,6 +170,7 @@ defmodule MishkaGervaz.Table.Entities.BulkAction.Ui do
         }
 
   defstruct label: nil,
+            loading_label: nil,
             icon: nil,
             class: nil,
             extra: %{},
@@ -178,6 +180,11 @@ defmodule MishkaGervaz.Table.Entities.BulkAction.Ui do
     label: [
       type: {:or, [:string, {:fun, 0}]},
       doc: "Button label. String or `fn -> \"Label\" end` for gettext."
+    ],
+    loading_label: [
+      type: {:or, [:string, {:fun, 0}]},
+      doc:
+        "What the button reads beside a spinner while its event runs, such as \"Archiving…\". String or `fn -> \"Label\" end` for gettext. Defaults to \"Working…\". A button that hides its label, as a row action's square does, shows the spinner alone."
     ],
     icon: [
       type: :string,

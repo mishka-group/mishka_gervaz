@@ -133,6 +133,7 @@ MishkaGervaz admin UI DSL configuration.
 ### Nested DSLs
  * [table](#mishka_gervaz-table)
    * realtime
+     * also
    * pagination
      * ui
    * empty_state
@@ -143,6 +144,7 @@ MishkaGervaz admin UI DSL configuration.
      * columns
        * column
          * ui
+     * empty_state
    * identity
    * source
      * actions
@@ -309,6 +311,7 @@ Table configuration for admin interfaces.
  * [url_sync](#mishka_gervaz-table-url_sync)
  * [state](#mishka_gervaz-table-state)
  * [realtime](#mishka_gervaz-table-realtime)
+   * also
  * [pagination](#mishka_gervaz-table-pagination)
    * ui
  * [empty_state](#mishka_gervaz-table-empty_state)
@@ -319,6 +322,7 @@ Table configuration for admin interfaces.
    * columns
      * column
        * ui
+   * empty_state
 
 
 
@@ -717,7 +721,7 @@ Define a filter input.
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`name`](#mishka_gervaz-table-filters-filter-name){: #mishka_gervaz-table-filters-filter-name .spark-required} | `atom` |  | Filter identifier. |
-| [`type`](#mishka_gervaz-table-filters-filter-type){: #mishka_gervaz-table-filters-filter-type } | `:text \| :select \| :boolean \| :number \| :date \| :date_range \| :relation \| module` | `:text` | Filter type. Can be a built-in type atom or a custom module implementing FilterType behaviour. Built-in types: :text, :select, :boolean, :number, :date, :date_range, :relation Custom type example:     filter :category, type: MyApp.Table.Filters.TreeSelect |
+| [`type`](#mishka_gervaz-table-filters-filter-type){: #mishka_gervaz-table-filters-filter-type } | `:text \| :select \| :boolean \| :number \| :date \| :date_range \| :relation \| :tabs \| module` | `:text` | Filter type. Can be a built-in type atom or a custom module implementing FilterType behaviour. Built-in types: :text, :select, :boolean, :number, :date, :date_range, :relation, :tabs Custom type example:     filter :category, type: MyApp.Table.Filters.TreeSelect |
 ### Options
 
 | Name | Type | Default | Docs |
@@ -743,6 +747,9 @@ Define a filter input.
 | [`apply`](#mishka_gervaz-table-filters-filter-apply){: #mishka_gervaz-table-filters-filter-apply } | `(any, any, any -> any)` |  | Custom apply function `fn query, value, assigns -> query`. |
 | [`mode`](#mishka_gervaz-table-filters-filter-mode){: #mishka_gervaz-table-filters-filter-mode } | `:static \| :load_more \| :search \| :search_multi` | `:static` | Loading mode for relation filters. - `:static` - Load all options at once (default, for small datasets) - `:load_more` - Initial page with "Load more" button - `:search` - Type to search with pagination (single select) - `:search_multi` - Type to search with pagination (multi select) |
 | [`page_size`](#mishka_gervaz-table-filters-filter-page_size){: #mishka_gervaz-table-filters-filter-page_size } | `pos_integer` | `20` | Number of options per page when using paginated modes. |
+| [`include_all`](#mishka_gervaz-table-filters-filter-include_all){: #mishka_gervaz-table-filters-filter-include_all } | `boolean \| String.t` | `true` | For a `:tabs` filter: draw an All option first, which takes the filter off. `true` names it "All", a string names it with that text, `false` draws none. |
+| [`counts`](#mishka_gervaz-table-filters-filter-counts){: #mishka_gervaz-table-filters-filter-counts } | `boolean \| (any -> any)` | `true` | For a `:tabs` filter: the count of rows drawn beside each option, read after each load under the table's other filters. `true` counts them in one `Ash.aggregate/3` call, one count per option (one query on a data layer such as AshPostgres). A function `fn query -> %{value => count} end` counts them itself, from the table's read query without this filter, for a resource that gives its own aggregate; `""` (or `:all`) keys the All option's count. `false` counts nothing. |
+| [`style`](#mishka_gervaz-table-filters-filter-style){: #mishka_gervaz-table-filters-filter-style } | `:tabs \| :segments` | `:tabs` | For a `:tabs` filter: drawn as underlined `:tabs` on a row of their own, or as compact `:segments`. |
 
 
 ### mishka_gervaz.table.filters.filter.ui
@@ -980,7 +987,7 @@ Define a per-row action.
 | [`event`](#mishka_gervaz-table-row_actions-action-event){: #mishka_gervaz-table-row_actions-action-event } | `atom \| String.t` |  | Event name to send. |
 | [`action`](#mishka_gervaz-table-row_actions-action-action){: #mishka_gervaz-table-row_actions-action-action } | `atom \| {atom, atom}` |  | Ash action to execute for :update type. Can be an atom (single action) or tuple {master_action, tenant_action}. Example:     action :activate, type: :update, action: :activate     action :activate, type: :update, action: {:master_activate, :activate} |
 | [`payload`](#mishka_gervaz-table-row_actions-action-payload){: #mishka_gervaz-table-row_actions-action-payload } | `(any -> any)` |  | Event payload function `fn record -> payload`. |
-| [`confirm`](#mishka_gervaz-table-row_actions-action-confirm){: #mishka_gervaz-table-row_actions-action-confirm } | `String.t \| (any -> any) \| [title: String.t \| (any -> any), body: String.t \| (any -> any), tone: :danger \| :warn \| :info, answer: String.t \| (any -> any), answer_label: String.t \| (any -> any), confirm_label: String.t \| (any -> any), cancel_label: String.t \| (any -> any)]` |  | A question asked before the action runs. A string or `fn record -> string end` is the browser's own question (`data-confirm`). A keyword list is asked in the UI adapter's question window: `title`, `body`, `tone` (`:danger`, `:warn`, `:info`), `answer` (a word to type before the button answers, such as the row's name), `answer_label`, `confirm_label` and `cancel_label`, each a string or `fn record -> string end`. See `MishkaGervaz.Question`. |
+| [`confirm`](#mishka_gervaz-table-row_actions-action-confirm){: #mishka_gervaz-table-row_actions-action-confirm } | `String.t \| (any -> any) \| [title: String.t \| (any -> any), body: String.t \| (any -> any), tone: :danger \| :warn \| :info, answer: String.t \| (any -> any), answer_label: String.t \| (any -> any), confirm_label: String.t \| (any -> any), loading_label: String.t \| (any -> any), cancel_label: String.t \| (any -> any)]` |  | A question asked before the action runs. A string or `fn record -> string end` is the browser's own question (`data-confirm`). A keyword list is asked in the UI adapter's question window: `title`, `body`, `tone` (`:danger`, `:warn`, `:info`), `answer` (a word to type before the button answers, such as the row's name), `answer_label`, `confirm_label` and `cancel_label`, each a string or `fn record -> string end`. See `MishkaGervaz.Question`. |
 | [`restricted`](#mishka_gervaz-table-row_actions-action-restricted){: #mishka_gervaz-table-row_actions-action-restricted } | `boolean` | `false` | Only show if user can modify record. |
 | [`visible`](#mishka_gervaz-table-row_actions-action-visible){: #mishka_gervaz-table-row_actions-action-visible } | `boolean \| :active \| :archived \| (any, any -> any)` | `:active` | When action is visible. `:active` (default) - only for active records, `:archived` - only for archived records, `true` - always visible, `false` - never visible, `fn/2` - custom function. |
 | [`js`](#mishka_gervaz-table-row_actions-action-js){: #mishka_gervaz-table-row_actions-action-js } | `(any -> any)` |  | Optional JS commands to chain onto the button click. `fn record -> JS.exec(...) end`. |
@@ -1004,6 +1011,7 @@ UI configuration for the row action.
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`label`](#mishka_gervaz-table-row_actions-action-ui-label){: #mishka_gervaz-table-row_actions-action-ui-label } | `String.t \| (-> any)` |  | Button label. String or `fn -> "Label" end` for gettext. Defaults to humanized action name. |
+| [`loading_label`](#mishka_gervaz-table-row_actions-action-ui-loading_label){: #mishka_gervaz-table-row_actions-action-ui-loading_label } | `String.t \| (-> any)` |  | What the button reads beside a spinner while its event runs, such as "Archiving…". String or `fn -> "Label" end` for gettext. Defaults to "Working…". A button that hides its label, as a row action's square does, shows the spinner alone. |
 | [`icon`](#mishka_gervaz-table-row_actions-action-ui-icon){: #mishka_gervaz-table-row_actions-action-ui-icon } | `String.t` |  | Icon identifier. |
 | [`class`](#mishka_gervaz-table-row_actions-action-ui-class){: #mishka_gervaz-table-row_actions-action-ui-class } | `String.t` |  | CSS classes. |
 | [`extra`](#mishka_gervaz-table-row_actions-action-ui-extra){: #mishka_gervaz-table-row_actions-action-ui-extra } | `map` | `%{}` | Template-specific options. |
@@ -1076,7 +1084,7 @@ Define a per-row action.
 | [`event`](#mishka_gervaz-table-row_actions-dropdown-action-event){: #mishka_gervaz-table-row_actions-dropdown-action-event } | `atom \| String.t` |  | Event name to send. |
 | [`action`](#mishka_gervaz-table-row_actions-dropdown-action-action){: #mishka_gervaz-table-row_actions-dropdown-action-action } | `atom \| {atom, atom}` |  | Ash action to execute for :update type. Can be an atom (single action) or tuple {master_action, tenant_action}. Example:     action :activate, type: :update, action: :activate     action :activate, type: :update, action: {:master_activate, :activate} |
 | [`payload`](#mishka_gervaz-table-row_actions-dropdown-action-payload){: #mishka_gervaz-table-row_actions-dropdown-action-payload } | `(any -> any)` |  | Event payload function `fn record -> payload`. |
-| [`confirm`](#mishka_gervaz-table-row_actions-dropdown-action-confirm){: #mishka_gervaz-table-row_actions-dropdown-action-confirm } | `String.t \| (any -> any) \| [title: String.t \| (any -> any), body: String.t \| (any -> any), tone: :danger \| :warn \| :info, answer: String.t \| (any -> any), answer_label: String.t \| (any -> any), confirm_label: String.t \| (any -> any), cancel_label: String.t \| (any -> any)]` |  | A question asked before the action runs. A string or `fn record -> string end` is the browser's own question (`data-confirm`). A keyword list is asked in the UI adapter's question window: `title`, `body`, `tone` (`:danger`, `:warn`, `:info`), `answer` (a word to type before the button answers, such as the row's name), `answer_label`, `confirm_label` and `cancel_label`, each a string or `fn record -> string end`. See `MishkaGervaz.Question`. |
+| [`confirm`](#mishka_gervaz-table-row_actions-dropdown-action-confirm){: #mishka_gervaz-table-row_actions-dropdown-action-confirm } | `String.t \| (any -> any) \| [title: String.t \| (any -> any), body: String.t \| (any -> any), tone: :danger \| :warn \| :info, answer: String.t \| (any -> any), answer_label: String.t \| (any -> any), confirm_label: String.t \| (any -> any), loading_label: String.t \| (any -> any), cancel_label: String.t \| (any -> any)]` |  | A question asked before the action runs. A string or `fn record -> string end` is the browser's own question (`data-confirm`). A keyword list is asked in the UI adapter's question window: `title`, `body`, `tone` (`:danger`, `:warn`, `:info`), `answer` (a word to type before the button answers, such as the row's name), `answer_label`, `confirm_label` and `cancel_label`, each a string or `fn record -> string end`. See `MishkaGervaz.Question`. |
 | [`restricted`](#mishka_gervaz-table-row_actions-dropdown-action-restricted){: #mishka_gervaz-table-row_actions-dropdown-action-restricted } | `boolean` | `false` | Only show if user can modify record. |
 | [`visible`](#mishka_gervaz-table-row_actions-dropdown-action-visible){: #mishka_gervaz-table-row_actions-dropdown-action-visible } | `boolean \| :active \| :archived \| (any, any -> any)` | `:active` | When action is visible. `:active` (default) - only for active records, `:archived` - only for archived records, `true` - always visible, `false` - never visible, `fn/2` - custom function. |
 | [`js`](#mishka_gervaz-table-row_actions-dropdown-action-js){: #mishka_gervaz-table-row_actions-dropdown-action-js } | `(any -> any)` |  | Optional JS commands to chain onto the button click. `fn record -> JS.exec(...) end`. |
@@ -1100,6 +1108,7 @@ UI configuration for the row action.
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`label`](#mishka_gervaz-table-row_actions-dropdown-action-ui-label){: #mishka_gervaz-table-row_actions-dropdown-action-ui-label } | `String.t \| (-> any)` |  | Button label. String or `fn -> "Label" end` for gettext. Defaults to humanized action name. |
+| [`loading_label`](#mishka_gervaz-table-row_actions-dropdown-action-ui-loading_label){: #mishka_gervaz-table-row_actions-dropdown-action-ui-loading_label } | `String.t \| (-> any)` |  | What the button reads beside a spinner while its event runs, such as "Archiving…". String or `fn -> "Label" end` for gettext. Defaults to "Working…". A button that hides its label, as a row action's square does, shows the spinner alone. |
 | [`icon`](#mishka_gervaz-table-row_actions-dropdown-action-ui-icon){: #mishka_gervaz-table-row_actions-dropdown-action-ui-icon } | `String.t` |  | Icon identifier. |
 | [`class`](#mishka_gervaz-table-row_actions-dropdown-action-ui-class){: #mishka_gervaz-table-row_actions-dropdown-action-ui-class } | `String.t` |  | CSS classes. |
 | [`extra`](#mishka_gervaz-table-row_actions-dropdown-action-ui-extra){: #mishka_gervaz-table-row_actions-dropdown-action-ui-extra } | `map` | `%{}` | Template-specific options. |
@@ -1158,6 +1167,7 @@ UI configuration for the row action.
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`label`](#mishka_gervaz-table-row_actions-dropdown-ui-label){: #mishka_gervaz-table-row_actions-dropdown-ui-label } | `String.t \| (-> any)` |  | Button label. String or `fn -> "Label" end` for gettext. Defaults to humanized action name. |
+| [`loading_label`](#mishka_gervaz-table-row_actions-dropdown-ui-loading_label){: #mishka_gervaz-table-row_actions-dropdown-ui-loading_label } | `String.t \| (-> any)` |  | What the button reads beside a spinner while its event runs, such as "Archiving…". String or `fn -> "Label" end` for gettext. Defaults to "Working…". A button that hides its label, as a row action's square does, shows the spinner alone. |
 | [`icon`](#mishka_gervaz-table-row_actions-dropdown-ui-icon){: #mishka_gervaz-table-row_actions-dropdown-ui-icon } | `String.t` |  | Icon identifier. |
 | [`class`](#mishka_gervaz-table-row_actions-dropdown-ui-class){: #mishka_gervaz-table-row_actions-dropdown-ui-class } | `String.t` |  | CSS classes. |
 | [`extra`](#mishka_gervaz-table-row_actions-dropdown-ui-extra){: #mishka_gervaz-table-row_actions-dropdown-ui-extra } | `map` | `%{}` | Template-specific options. |
@@ -1289,7 +1299,7 @@ Define a bulk action.
 |------|------|---------|------|
 | [`type`](#mishka_gervaz-table-bulk_actions-action-type){: #mishka_gervaz-table-bulk_actions-action-type } | `:event \| :destroy \| :update \| :unarchive \| :permanent_destroy` |  | Built-in action type. When set, the handler is automatically resolved. Built-in types: - `:event` - Send event to parent LiveView (uses `event` option or action name) - `:destroy` - Soft delete records (uses source.actions.destroy) - `:update` - Run update action (uses `action` option) - `:unarchive` - Restore archived records (uses archive.actions.restore) - `:permanent_destroy` - Permanently delete archived records (uses archive.actions.destroy) When `type` is set, you don't need to specify `handler` - it will be resolved automatically. If both `type` and `handler` are set, `handler` takes precedence. |
 | [`action`](#mishka_gervaz-table-bulk_actions-action-action){: #mishka_gervaz-table-bulk_actions-action-action } | `atom \| {atom, atom}` |  | Ash action to execute for `:update` type. Can be an atom (single action) or tuple {master_action, tenant_action}. |
-| [`confirm`](#mishka_gervaz-table-bulk_actions-action-confirm){: #mishka_gervaz-table-bulk_actions-action-confirm } | `boolean \| String.t \| [title: String.t \| (any -> any), body: String.t \| (any -> any), tone: :danger \| :warn \| :info, answer: String.t \| (any -> any), answer_label: String.t \| (any -> any), confirm_label: String.t \| (any -> any), cancel_label: String.t \| (any -> any)]` |  | Confirmation text shown before the action runs. `{count}` becomes the number of rows the action runs on: the checked rows, or with select all the table's total minus the unchecked rows. With select all, `{count}` stays as written for a `:load_more` or `:infinite` table with `show_total false` while rows are left to load. A keyword list is asked in the UI adapter's question window instead of the browser's: `title`, `body`, `tone`, `answer`, `answer_label`, `confirm_label` and `cancel_label`, `{count}` in each (see `MishkaGervaz.Question`). |
+| [`confirm`](#mishka_gervaz-table-bulk_actions-action-confirm){: #mishka_gervaz-table-bulk_actions-action-confirm } | `boolean \| String.t \| [title: String.t \| (any -> any), body: String.t \| (any -> any), tone: :danger \| :warn \| :info, answer: String.t \| (any -> any), answer_label: String.t \| (any -> any), confirm_label: String.t \| (any -> any), loading_label: String.t \| (any -> any), cancel_label: String.t \| (any -> any)]` |  | Confirmation text shown before the action runs. `{count}` becomes the number of rows the action runs on: the checked rows, or with select all the table's total minus the unchecked rows. With select all, `{count}` stays as written for a `:load_more` or `:infinite` table with `show_total false` while rows are left to load. A keyword list is asked in the UI adapter's question window instead of the browser's: `title`, `body`, `tone`, `answer`, `answer_label`, `confirm_label` and `cancel_label`, `{count}` in each (see `MishkaGervaz.Question`). |
 | [`event`](#mishka_gervaz-table-bulk_actions-action-event){: #mishka_gervaz-table-bulk_actions-action-event } | `atom` |  | Event name for `:event` type. Defaults to action name if not specified. |
 | [`payload`](#mishka_gervaz-table-bulk_actions-action-payload){: #mishka_gervaz-table-bulk_actions-action-payload } | `(any -> any)` |  | Payload function `fn selected_ids -> payload`. |
 | [`restricted`](#mishka_gervaz-table-bulk_actions-action-restricted){: #mishka_gervaz-table-bulk_actions-action-restricted } | `boolean` | `false` | Permission check. |
@@ -1312,6 +1322,7 @@ UI configuration for the bulk action.
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`label`](#mishka_gervaz-table-bulk_actions-action-ui-label){: #mishka_gervaz-table-bulk_actions-action-ui-label } | `String.t \| (-> any)` |  | Button label. String or `fn -> "Label" end` for gettext. |
+| [`loading_label`](#mishka_gervaz-table-bulk_actions-action-ui-loading_label){: #mishka_gervaz-table-bulk_actions-action-ui-loading_label } | `String.t \| (-> any)` |  | What the button reads beside a spinner while its event runs, such as "Archiving…". String or `fn -> "Label" end` for gettext. Defaults to "Working…". A button that hides its label, as a row action's square does, shows the spinner alone. |
 | [`icon`](#mishka_gervaz-table-bulk_actions-action-ui-icon){: #mishka_gervaz-table-bulk_actions-action-ui-icon } | `String.t` |  | Icon identifier. |
 | [`class`](#mishka_gervaz-table-bulk_actions-action-ui-class){: #mishka_gervaz-table-bulk_actions-action-ui-class } | `String.t` |  | CSS classes. |
 | [`extra`](#mishka_gervaz-table-bulk_actions-action-ui-extra){: #mishka_gervaz-table-bulk_actions-action-ui-extra } | `map` | `%{}` | Template-specific options. |
@@ -1933,6 +1944,8 @@ Override state management modules.
 
 PubSub configuration for live updates.
 
+### Nested DSLs
+ * [also](#mishka_gervaz-table-realtime-also)
 
 
 
@@ -1947,6 +1960,39 @@ PubSub configuration for live updates.
 | [`prefix`](#mishka_gervaz-table-realtime-prefix){: #mishka_gervaz-table-realtime-prefix } | `String.t` |  | Topic prefix (e.g., "component" -> "component:created"). |
 | [`visible`](#mishka_gervaz-table-realtime-visible){: #mishka_gervaz-table-realtime-visible } | `(any, any -> any)` |  | Function `fn record, user -> boolean` for filtering updates. |
 
+
+### mishka_gervaz.table.realtime.also
+```elixir
+also resource
+```
+
+
+Another resource whose notifications read some of the table's rows again.
+
+
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`resource`](#mishka_gervaz-table-realtime-also-resource){: #mishka_gervaz-table-realtime-also-resource .spark-required} | `atom` |  | The other resource whose notifications the table follows. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`rows`](#mishka_gervaz-table-realtime-also-rows){: #mishka_gervaz-table-realtime-also-rows .spark-required} | `(any -> any)` |  | Function `fn notification -> ids end` naming the table's rows to read again: an id, a list of ids, or `nil` for none. |
+| [`prefix`](#mishka_gervaz-table-realtime-also-prefix){: #mishka_gervaz-table-realtime-also-prefix } | `String.t` |  | Topic prefix the other resource publishes under (default: its `pub_sub` prefix). |
+| [`slide_in`](#mishka_gervaz-table-realtime-also-slide_in){: #mishka_gervaz-table-realtime-also-slide_in } | `boolean` | `false` | Read the rows `rows` names that the table does not show too: each the table's read returns slides in first, highlighted as a created row is, and one it does not return stays out. |
+
+
+
+
+
+### Introspection
+
+Target: `MishkaGervaz.Table.Entities.Realtime.Also`
 
 
 
@@ -2149,12 +2195,13 @@ view name
 ```
 
 
-A named table over the same resource, with its own columns and base filter.
+A named table over the same resource, with its own columns, base filter and empty state.
 
 ### Nested DSLs
  * [columns](#mishka_gervaz-table-view-columns)
    * column
      * ui
+ * [empty_state](#mishka_gervaz-table-view-empty_state)
 
 
 
@@ -2169,6 +2216,7 @@ A named table over the same resource, with its own columns and base filter.
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`filter`](#mishka_gervaz-table-view-filter){: #mishka_gervaz-table-view-filter } | `any` |  | A base filter every read of the view applies, an Ash expression such as `expr(status == :refunded)` or a keyword list. The reader cannot clear it. |
+| [`show_total`](#mishka_gervaz-table-view-show_total){: #mishka_gervaz-table-view-show_total } | `boolean` |  | Whether the view keeps the table's total. `false` reads no count for a `:load_more` or `:infinite` table and shows no total; unset keeps the table's `pagination ui show_total`. |
 
 
 ### mishka_gervaz.table.view.columns
@@ -2278,6 +2326,34 @@ Target: `MishkaGervaz.Table.Entities.Column`
 ### Introspection
 
 Target: `MishkaGervaz.Table.Entities.View.Columns`
+
+### mishka_gervaz.table.view.empty_state
+
+
+Empty state configuration.
+
+
+
+
+
+
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`message`](#mishka_gervaz-table-view-empty_state-message){: #mishka_gervaz-table-view-empty_state-message } | `String.t` | `"No records found"` | Empty state message. |
+| [`icon`](#mishka_gervaz-table-view-empty_state-icon){: #mishka_gervaz-table-view-empty_state-icon } | `String.t` |  | Icon identifier. |
+| [`action_label`](#mishka_gervaz-table-view-empty_state-action_label){: #mishka_gervaz-table-view-empty_state-action_label } | `String.t` |  | Call-to-action button label. |
+| [`action_path`](#mishka_gervaz-table-view-empty_state-action_path){: #mishka_gervaz-table-view-empty_state-action_path } | `String.t` |  | Call-to-action button path. |
+| [`action_icon`](#mishka_gervaz-table-view-empty_state-action_icon){: #mishka_gervaz-table-view-empty_state-action_icon } | `String.t` |  | Call-to-action button icon. |
+
+
+
+
+
+### Introspection
+
+Target: `MishkaGervaz.Table.Entities.EmptyState`
 
 
 
@@ -2510,7 +2586,7 @@ Define a form field.
 | [`depends_on`](#mishka_gervaz-form-fields-field-depends_on){: #mishka_gervaz-form-fields-field-depends_on } | `atom` |  | Field this depends on (for cascading selects). |
 | [`virtual`](#mishka_gervaz-form-fields-field-virtual){: #mishka_gervaz-form-fields-field-virtual } | `boolean` | `false` | Virtual field (not in resource attributes). |
 | [`resource`](#mishka_gervaz-form-fields-field-resource){: #mishka_gervaz-form-fields-field-resource } | `module` |  | Resource module for virtual or relation fields. |
-| [`derive_value`](#mishka_gervaz-form-fields-field-derive_value){: #mishka_gervaz-form-fields-field-derive_value } | `(any -> any)` |  | Derive value from record on edit. `fn record -> value end` |
+| [`derive_value`](#mishka_gervaz-form-fields-field-derive_value){: #mishka_gervaz-form-fields-field-derive_value } | `(any -> any)` |  | Derives the field's value from the record on edit: `fn record -> value end`. A virtual field's input starts with it, so a number and a unit derived from one stored value draw what the record holds; a `:relation` field takes it as its selection when the record leaves the field `nil`. |
 | [`options`](#mishka_gervaz-form-fields-field-options){: #mishka_gervaz-form-fields-field-options } | `list(any) \| (-> any) \| (any -> any)` |  | Static options or function returning options. A `:relation` field with no `resource` may take `fn state -> options end`: it is read with the form state each time the field's options load — at init, on search, and when a `depends_on` parent changes — so it can offer what the parent's value (`state.field_values`) allows. Such a field loads at init even while its parent is empty or out of reach; the function decides what an empty parent means. A `:key_map` or `:key_list` field may take `fn state -> keys end`: it is read with the form state each time the field is drawn and each time its params are read, so the keys can follow `state.defaults`. See `MishkaGervaz.Form.Types.Field.KeyMap`. A `:select` or `:multi_select` field may take `fn state -> options end`: it is read with the form state each time the field is drawn, so the options can follow what the form holds (`state.form`, `state.defaults`, `state.current_user`). It runs on every draw, so read what it needs from the state or a cache rather than querying. Its options are returned as it gives them, labels untranslated. A `:choice_cards` or `:segmented` field takes the same list or functions, and each option may also be a keyword list or map with `:label`, `:value`, `:description` (a second line under the label), `:icon` and `:disabled` (`true` draws the option where it is seen but cannot be picked). See `MishkaGervaz.Helpers.choice_options/1`. |
 | [`display_field`](#mishka_gervaz-form-fields-field-display_field){: #mishka_gervaz-form-fields-field-display_field } | `atom \| (any -> any) \| (any, any -> any)` |  | What a relation option reads as: an attribute, `fn record -> label end`, or `fn record, state -> label end` given the form state. A record whose attribute is `nil` reads as its id. |
 | [`search_field`](#mishka_gervaz-form-fields-field-search_field){: #mishka_gervaz-form-fields-field-search_field } | `atom` |  | Field to search on for autocomplete. |
@@ -2525,12 +2601,14 @@ Define a form field.
 | [`include_nil`](#mishka_gervaz-form-fields-field-include_nil){: #mishka_gervaz-form-fields-field-include_nil } | `boolean \| String.t \| (-> any)` | `false` | Include nil option in select. String or `fn -> gettext(...) end` sets label. |
 | [`min`](#mishka_gervaz-form-fields-field-min){: #mishka_gervaz-form-fields-field-min } | `integer \| float \| Decimal \| Date \| DateTime \| NaiveDateTime \| (-> any) \| (any -> any)` |  | Minimum value for number/range fields: an integer, a float or a `Decimal`, so `min Decimal.new("0.50")` bounds a price. For `:date` and `:datetime` fields, the earliest day or time the picker offers and the save takes: a `Date`, `DateTime` or `NaiveDateTime`. A function is read each time the form draws or checks it: `fn -> DateTime.utc_now() end`, or `fn state -> value end` given the form state as `visible` is (`mode`, `current_user`, `master_user?`, `form`, `field_values`), so `fn %{mode: :create} -> DateTime.utc_now(); _state -> nil end` bounds only a new record. `nil` is no bound. Left out on a number or range field, it is the `min` constraint of the field's attribute, when it has one. |
 | [`max`](#mishka_gervaz-form-fields-field-max){: #mishka_gervaz-form-fields-field-max } | `integer \| float \| Decimal \| Date \| DateTime \| NaiveDateTime \| (-> any) \| (any -> any)` |  | Maximum value for number/range fields. For `:date` and `:datetime` fields, the latest day or time the picker offers and the save takes. Given as `min` is; a `Date` takes in the whole day. Left out on a number or range field, it is the `max` constraint of the field's attribute, when it has one. |
-| [`max_length`](#mishka_gervaz-form-fields-field-max_length){: #mishka_gervaz-form-fields-field-max_length } | `pos_integer` |  | The most characters a `:text`, `:textarea`, `:email`, `:password`, `:url` or `:tel` field takes, drawn as the input's `maxlength` so the browser stops there. Left out, it is the `max_length` constraint of the field's attribute, when it has one. |
+| [`max_length`](#mishka_gervaz-form-fields-field-max_length){: #mishka_gervaz-form-fields-field-max_length } | `pos_integer` |  | The most characters a `:text`, `:textarea`, `:email`, `:password`, `:url` or `:tel` field takes, drawn as the input's `maxlength` so the browser stops there; for a `:string_list`, the most items it holds, and its Add button is off at that count. Left out, it is the `max_length` constraint of the field's attribute, when it has one. |
+| [`empty`](#mishka_gervaz-form-fields-field-empty){: #mishka_gervaz-form-fields-field-empty } | `any` |  | For a `:json` field, the value it draws as a blank box (`[]` or `%{}`), so a field whose attribute defaults to an empty list or map reads as empty instead of `[]`; a blank box is posted as an empty value, which the attribute must take. Left out, only `nil` is blank. |
 | [`min_chars`](#mishka_gervaz-form-fields-field-min_chars){: #mishka_gervaz-form-fields-field-min_chars } | `integer` |  | Minimum characters before search triggers. |
 | [`auto_fields`](#mishka_gervaz-form-fields-field-auto_fields){: #mishka_gervaz-form-fields-field-auto_fields } | `boolean` | `false` | When true with explicit nested_field entries, auto-detect remaining fields from the resource and merge with overrides. |
 | [`nested_fields`](#mishka_gervaz-form-fields-field-nested_fields){: #mishka_gervaz-form-fields-field-nested_fields } | `list(any)` | `[]` | Fields for nested/embedded forms. |
 | [`add_label`](#mishka_gervaz-form-fields-field-add_label){: #mishka_gervaz-form-fields-field-add_label } | `String.t \| (-> any)` |  | Label for add button in array/nested/string_list fields. String or `fn -> gettext(...) end`. |
 | [`remove_label`](#mishka_gervaz-form-fields-field-remove_label){: #mishka_gervaz-form-fields-field-remove_label } | `String.t \| (-> any)` |  | Label for remove button in array/nested/string_list fields. String or `fn -> gettext(...) end`. |
+| [`row_label`](#mishka_gervaz-form-fields-field-row_label){: #mishka_gervaz-form-fields-field-row_label } | `atom \| (any -> any) \| (any, any -> any)` |  | What the head of each row of a `:key_list` field reads, in place of the row's number. A key's name, `row_label :currency`, reads that key's value, so a list of amounts shows "USD" and "EUR" rather than "1" and "2". Or `fn row -> label end`, or `fn row, index -> label end` with the row's index from 0; the row arrives with string keys, whether it was posted or read off a saved record. A row whose label is `nil` or blank, a row just added, reads "New" until its key is chosen; every row reads its number when `row_label` is not set. The label also names the row's group for a screen reader. See `MishkaGervaz.Form.Types.Field.KeyList.row_label/3`. |
 | [`visible`](#mishka_gervaz-form-fields-field-visible){: #mishka_gervaz-form-fields-field-visible } | `boolean \| (any -> any)` | `true` | Static or dynamic visibility. `fn state -> boolean() end`. |
 | [`restricted`](#mishka_gervaz-form-fields-field-restricted){: #mishka_gervaz-form-fields-field-restricted } | `boolean \| (any -> any)` | `false` | Restrict to master users with `true`, or decide with `fn state -> boolean() end`, whose `true` restricts it for every user, masters included, and whose `false` allows it for every user. |
 
@@ -2567,6 +2645,7 @@ UI/presentation configuration for the field.
 | [`add_label`](#mishka_gervaz-form-fields-field-ui-add_label){: #mishka_gervaz-form-fields-field-ui-add_label } | `String.t \| (-> any)` |  | Label for add button in array/nested/string_list fields. String or `fn -> gettext(...) end`. |
 | [`remove_label`](#mishka_gervaz-form-fields-field-ui-remove_label){: #mishka_gervaz-form-fields-field-ui-remove_label } | `String.t \| (-> any)` |  | Label for remove button in array/nested/string_list fields. String or `fn -> gettext(...) end`. |
 | [`disabled_prompt`](#mishka_gervaz-form-fields-field-ui-disabled_prompt){: #mishka_gervaz-form-fields-field-ui-disabled_prompt } | `String.t \| (-> any)` |  | Prompt text shown when field is disabled. |
+| [`empty_text`](#mishka_gervaz-form-fields-field-ui-empty_text){: #mishka_gervaz-form-fields-field-ui-empty_text } | `String.t \| (-> any)` |  | The line the open list of a `:relation` field in `:search` (a search select), `:search_multi` or `:load_more` mode reads when it holds no option, such as `"No categories yet"`. String or `fn -> gettext(...) end`. "No records found" when not set. |
 | [`extra`](#mishka_gervaz-form-fields-field-ui-extra){: #mishka_gervaz-form-fields-field-ui-extra } | `map` | `%{}` | Additional options for the field type. |
 
 
@@ -2820,6 +2899,7 @@ UI/presentation configuration for the field.
 | [`add_label`](#mishka_gervaz-form-fields-auto_fields-override-ui-add_label){: #mishka_gervaz-form-fields-auto_fields-override-ui-add_label } | `String.t \| (-> any)` |  | Label for add button in array/nested/string_list fields. String or `fn -> gettext(...) end`. |
 | [`remove_label`](#mishka_gervaz-form-fields-auto_fields-override-ui-remove_label){: #mishka_gervaz-form-fields-auto_fields-override-ui-remove_label } | `String.t \| (-> any)` |  | Label for remove button in array/nested/string_list fields. String or `fn -> gettext(...) end`. |
 | [`disabled_prompt`](#mishka_gervaz-form-fields-auto_fields-override-ui-disabled_prompt){: #mishka_gervaz-form-fields-auto_fields-override-ui-disabled_prompt } | `String.t \| (-> any)` |  | Prompt text shown when field is disabled. |
+| [`empty_text`](#mishka_gervaz-form-fields-auto_fields-override-ui-empty_text){: #mishka_gervaz-form-fields-auto_fields-override-ui-empty_text } | `String.t \| (-> any)` |  | The line the open list of a `:relation` field in `:search` (a search select), `:search_multi` or `:load_more` mode reads when it holds no option, such as `"No categories yet"`. String or `fn -> gettext(...) end`. "No records found" when not set. |
 | [`extra`](#mishka_gervaz-form-fields-auto_fields-override-ui-extra){: #mishka_gervaz-form-fields-auto_fields-override-ui-extra } | `map` | `%{}` | Additional options for the field type. |
 
 
@@ -2978,6 +3058,7 @@ Define a wizard/tab step.
 | [`groups`](#mishka_gervaz-form-layout-step-groups){: #mishka_gervaz-form-layout-step-groups .spark-required} | `list(atom)` |  | Group names belonging to this step. |
 | [`action`](#mishka_gervaz-form-layout-step-action){: #mishka_gervaz-form-layout-step-action } | `atom` |  | Validation action to run when leaving this step. |
 | [`summary`](#mishka_gervaz-form-layout-step-summary){: #mishka_gervaz-form-layout-step-summary } | `boolean` | `false` | Whether this step is a summary/review step. |
+| [`save`](#mishka_gervaz-form-layout-step-save){: #mishka_gervaz-form-layout-step-save } | `boolean` | `false` | Whether Next on this step saves what the form holds, a create first and an update after, then opens the saved record on the next step. |
 | [`on_enter`](#mishka_gervaz-form-layout-step-on_enter){: #mishka_gervaz-form-layout-step-on_enter } | `(any -> any)` |  | Callback invoked when entering the step. Receives state, returns state. |
 | [`before_leave`](#mishka_gervaz-form-layout-step-before_leave){: #mishka_gervaz-form-layout-step-before_leave } | `(any -> any)` |  | Callback invoked before leaving the step. Return {:halt, state} to block navigation. |
 | [`after_leave`](#mishka_gervaz-form-layout-step-after_leave){: #mishka_gervaz-form-layout-step-after_leave } | `(any -> any)` |  | Callback invoked after leaving the step. Receives state, returns state. |
@@ -2998,6 +3079,7 @@ UI/presentation configuration for the step.
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`label`](#mishka_gervaz-form-layout-step-ui-label){: #mishka_gervaz-form-layout-step-ui-label } | `String.t \| (-> any)` |  | Step label. |
+| [`loading_label`](#mishka_gervaz-form-layout-step-ui-loading_label){: #mishka_gervaz-form-layout-step-ui-loading_label } | `String.t \| (-> any)` |  | What Next reads on this step beside a spinner while it runs, such as "Checking the address…". String or zero-arity function. Without it Next reads "Saving…" on a step that says `save true` and "Working…" on any other. |
 | [`icon`](#mishka_gervaz-form-layout-step-ui-icon){: #mishka_gervaz-form-layout-step-ui-icon } | `String.t` |  | Step icon. |
 | [`description`](#mishka_gervaz-form-layout-step-ui-description){: #mishka_gervaz-form-layout-step-ui-description } | `String.t` |  | Step description. |
 | [`class`](#mishka_gervaz-form-layout-step-ui-class){: #mishka_gervaz-form-layout-step-ui-class } | `String.t` |  | Step CSS classes. |
@@ -3384,8 +3466,8 @@ create button configuration.
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`label`](#mishka_gervaz-form-submit-create-label){: #mishka_gervaz-form-submit-create-label } | `String.t \| (-> any) \| (any -> any)` |  | Button label. String, zero-arity function, or `fn state -> label end` given the form state each time the buttons are drawn, so one form names its button for what the mount's `defaults` ask it to do (`Pause`, `End now`). |
-| [`loading_label`](#mishka_gervaz-form-submit-create-loading_label){: #mishka_gervaz-form-submit-create-loading_label } | `String.t \| (-> any)` |  | What the submit button reads while its save runs, such as "Checking the connection…". String or zero-arity function. Without it the button reads "Uploading…" on a form with uploads and "Saving…" on any other. |
-| [`confirm`](#mishka_gervaz-form-submit-create-confirm){: #mishka_gervaz-form-submit-create-confirm } | `String.t \| (-> any) \| [title: String.t \| (any -> any), body: String.t \| (any -> any), tone: :danger \| :warn \| :info, answer: String.t \| (any -> any), answer_label: String.t \| (any -> any), confirm_label: String.t \| (any -> any), cancel_label: String.t \| (any -> any)]` |  | A question the browser asks before the button acts, such as "Discard your changes?", through `data-confirm`. A `cancel` or `discard` button asks it only while the form holds changes; `create` and `update` ask it on every save. String or zero-arity function. On `create` and `update`, a keyword list is asked in the UI adapter's question window instead, before the save: `title`, `body`, `tone`, `answer`, `answer_label`, `confirm_label` and `cancel_label` (see `MishkaGervaz.Question`). |
+| [`loading_label`](#mishka_gervaz-form-submit-create-loading_label){: #mishka_gervaz-form-submit-create-loading_label } | `String.t \| (-> any)` |  | What the button reads beside a spinner while its event runs, such as "Checking the connection…", in the button's place so it keeps its width and its icon. String or zero-arity function. Without it `create` and `update` read "Uploading…" while a chosen file has not finished uploading and "Saving…" otherwise, and `cancel` and `discard` read "Working…". |
+| [`confirm`](#mishka_gervaz-form-submit-create-confirm){: #mishka_gervaz-form-submit-create-confirm } | `String.t \| (-> any) \| [title: String.t \| (any -> any), body: String.t \| (any -> any), tone: :danger \| :warn \| :info, answer: String.t \| (any -> any), answer_label: String.t \| (any -> any), confirm_label: String.t \| (any -> any), loading_label: String.t \| (any -> any), cancel_label: String.t \| (any -> any)]` |  | A question the browser asks before the button acts, such as "Discard your changes?", through `data-confirm`. A `cancel` or `discard` button asks it only while the form holds changes; `create` and `update` ask it on every save. String or zero-arity function. On `create` and `update`, a keyword list is asked in the UI adapter's question window instead, before the save: `title`, `body`, `tone`, `answer`, `answer_label`, `confirm_label` and `cancel_label` (see `MishkaGervaz.Question`). |
 | [`active`](#mishka_gervaz-form-submit-create-active){: #mishka_gervaz-form-submit-create-active } | `boolean \| (any -> any)` | `true` | Whether the button is active. Boolean or `fn state -> boolean end`. Set to `false` to suppress a button inherited from the domain. Resource-only. |
 | [`disabled`](#mishka_gervaz-form-submit-create-disabled){: #mishka_gervaz-form-submit-create-disabled } | `boolean \| (any -> any)` | `false` | Disable button. Boolean or `fn state -> boolean end`. |
 | [`visible`](#mishka_gervaz-form-submit-create-visible){: #mishka_gervaz-form-submit-create-visible } | `boolean \| (any -> any)` | `true` | Static or dynamic visibility. `fn state -> boolean() end`. |
@@ -3414,8 +3496,8 @@ update button configuration.
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`label`](#mishka_gervaz-form-submit-update-label){: #mishka_gervaz-form-submit-update-label } | `String.t \| (-> any) \| (any -> any)` |  | Button label. String, zero-arity function, or `fn state -> label end` given the form state each time the buttons are drawn, so one form names its button for what the mount's `defaults` ask it to do (`Pause`, `End now`). |
-| [`loading_label`](#mishka_gervaz-form-submit-update-loading_label){: #mishka_gervaz-form-submit-update-loading_label } | `String.t \| (-> any)` |  | What the submit button reads while its save runs, such as "Checking the connection…". String or zero-arity function. Without it the button reads "Uploading…" on a form with uploads and "Saving…" on any other. |
-| [`confirm`](#mishka_gervaz-form-submit-update-confirm){: #mishka_gervaz-form-submit-update-confirm } | `String.t \| (-> any) \| [title: String.t \| (any -> any), body: String.t \| (any -> any), tone: :danger \| :warn \| :info, answer: String.t \| (any -> any), answer_label: String.t \| (any -> any), confirm_label: String.t \| (any -> any), cancel_label: String.t \| (any -> any)]` |  | A question the browser asks before the button acts, such as "Discard your changes?", through `data-confirm`. A `cancel` or `discard` button asks it only while the form holds changes; `create` and `update` ask it on every save. String or zero-arity function. On `create` and `update`, a keyword list is asked in the UI adapter's question window instead, before the save: `title`, `body`, `tone`, `answer`, `answer_label`, `confirm_label` and `cancel_label` (see `MishkaGervaz.Question`). |
+| [`loading_label`](#mishka_gervaz-form-submit-update-loading_label){: #mishka_gervaz-form-submit-update-loading_label } | `String.t \| (-> any)` |  | What the button reads beside a spinner while its event runs, such as "Checking the connection…", in the button's place so it keeps its width and its icon. String or zero-arity function. Without it `create` and `update` read "Uploading…" while a chosen file has not finished uploading and "Saving…" otherwise, and `cancel` and `discard` read "Working…". |
+| [`confirm`](#mishka_gervaz-form-submit-update-confirm){: #mishka_gervaz-form-submit-update-confirm } | `String.t \| (-> any) \| [title: String.t \| (any -> any), body: String.t \| (any -> any), tone: :danger \| :warn \| :info, answer: String.t \| (any -> any), answer_label: String.t \| (any -> any), confirm_label: String.t \| (any -> any), loading_label: String.t \| (any -> any), cancel_label: String.t \| (any -> any)]` |  | A question the browser asks before the button acts, such as "Discard your changes?", through `data-confirm`. A `cancel` or `discard` button asks it only while the form holds changes; `create` and `update` ask it on every save. String or zero-arity function. On `create` and `update`, a keyword list is asked in the UI adapter's question window instead, before the save: `title`, `body`, `tone`, `answer`, `answer_label`, `confirm_label` and `cancel_label` (see `MishkaGervaz.Question`). |
 | [`active`](#mishka_gervaz-form-submit-update-active){: #mishka_gervaz-form-submit-update-active } | `boolean \| (any -> any)` | `true` | Whether the button is active. Boolean or `fn state -> boolean end`. Set to `false` to suppress a button inherited from the domain. Resource-only. |
 | [`disabled`](#mishka_gervaz-form-submit-update-disabled){: #mishka_gervaz-form-submit-update-disabled } | `boolean \| (any -> any)` | `false` | Disable button. Boolean or `fn state -> boolean end`. |
 | [`visible`](#mishka_gervaz-form-submit-update-visible){: #mishka_gervaz-form-submit-update-visible } | `boolean \| (any -> any)` | `true` | Static or dynamic visibility. `fn state -> boolean() end`. |
@@ -3444,8 +3526,8 @@ cancel button configuration.
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`label`](#mishka_gervaz-form-submit-cancel-label){: #mishka_gervaz-form-submit-cancel-label } | `String.t \| (-> any) \| (any -> any)` |  | Button label. String, zero-arity function, or `fn state -> label end` given the form state each time the buttons are drawn, so one form names its button for what the mount's `defaults` ask it to do (`Pause`, `End now`). |
-| [`loading_label`](#mishka_gervaz-form-submit-cancel-loading_label){: #mishka_gervaz-form-submit-cancel-loading_label } | `String.t \| (-> any)` |  | What the submit button reads while its save runs, such as "Checking the connection…". String or zero-arity function. Without it the button reads "Uploading…" on a form with uploads and "Saving…" on any other. |
-| [`confirm`](#mishka_gervaz-form-submit-cancel-confirm){: #mishka_gervaz-form-submit-cancel-confirm } | `String.t \| (-> any) \| [title: String.t \| (any -> any), body: String.t \| (any -> any), tone: :danger \| :warn \| :info, answer: String.t \| (any -> any), answer_label: String.t \| (any -> any), confirm_label: String.t \| (any -> any), cancel_label: String.t \| (any -> any)]` |  | A question the browser asks before the button acts, such as "Discard your changes?", through `data-confirm`. A `cancel` or `discard` button asks it only while the form holds changes; `create` and `update` ask it on every save. String or zero-arity function. On `create` and `update`, a keyword list is asked in the UI adapter's question window instead, before the save: `title`, `body`, `tone`, `answer`, `answer_label`, `confirm_label` and `cancel_label` (see `MishkaGervaz.Question`). |
+| [`loading_label`](#mishka_gervaz-form-submit-cancel-loading_label){: #mishka_gervaz-form-submit-cancel-loading_label } | `String.t \| (-> any)` |  | What the button reads beside a spinner while its event runs, such as "Checking the connection…", in the button's place so it keeps its width and its icon. String or zero-arity function. Without it `create` and `update` read "Uploading…" while a chosen file has not finished uploading and "Saving…" otherwise, and `cancel` and `discard` read "Working…". |
+| [`confirm`](#mishka_gervaz-form-submit-cancel-confirm){: #mishka_gervaz-form-submit-cancel-confirm } | `String.t \| (-> any) \| [title: String.t \| (any -> any), body: String.t \| (any -> any), tone: :danger \| :warn \| :info, answer: String.t \| (any -> any), answer_label: String.t \| (any -> any), confirm_label: String.t \| (any -> any), loading_label: String.t \| (any -> any), cancel_label: String.t \| (any -> any)]` |  | A question the browser asks before the button acts, such as "Discard your changes?", through `data-confirm`. A `cancel` or `discard` button asks it only while the form holds changes; `create` and `update` ask it on every save. String or zero-arity function. On `create` and `update`, a keyword list is asked in the UI adapter's question window instead, before the save: `title`, `body`, `tone`, `answer`, `answer_label`, `confirm_label` and `cancel_label` (see `MishkaGervaz.Question`). |
 | [`active`](#mishka_gervaz-form-submit-cancel-active){: #mishka_gervaz-form-submit-cancel-active } | `boolean \| (any -> any)` | `true` | Whether the button is active. Boolean or `fn state -> boolean end`. Set to `false` to suppress a button inherited from the domain. Resource-only. |
 | [`disabled`](#mishka_gervaz-form-submit-cancel-disabled){: #mishka_gervaz-form-submit-cancel-disabled } | `boolean \| (any -> any)` | `false` | Disable button. Boolean or `fn state -> boolean end`. |
 | [`visible`](#mishka_gervaz-form-submit-cancel-visible){: #mishka_gervaz-form-submit-cancel-visible } | `boolean \| (any -> any)` | `true` | Static or dynamic visibility. `fn state -> boolean() end`. |
@@ -3474,8 +3556,8 @@ discard button configuration.
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`label`](#mishka_gervaz-form-submit-discard-label){: #mishka_gervaz-form-submit-discard-label } | `String.t \| (-> any) \| (any -> any)` |  | Button label. String, zero-arity function, or `fn state -> label end` given the form state each time the buttons are drawn, so one form names its button for what the mount's `defaults` ask it to do (`Pause`, `End now`). |
-| [`loading_label`](#mishka_gervaz-form-submit-discard-loading_label){: #mishka_gervaz-form-submit-discard-loading_label } | `String.t \| (-> any)` |  | What the submit button reads while its save runs, such as "Checking the connection…". String or zero-arity function. Without it the button reads "Uploading…" on a form with uploads and "Saving…" on any other. |
-| [`confirm`](#mishka_gervaz-form-submit-discard-confirm){: #mishka_gervaz-form-submit-discard-confirm } | `String.t \| (-> any) \| [title: String.t \| (any -> any), body: String.t \| (any -> any), tone: :danger \| :warn \| :info, answer: String.t \| (any -> any), answer_label: String.t \| (any -> any), confirm_label: String.t \| (any -> any), cancel_label: String.t \| (any -> any)]` |  | A question the browser asks before the button acts, such as "Discard your changes?", through `data-confirm`. A `cancel` or `discard` button asks it only while the form holds changes; `create` and `update` ask it on every save. String or zero-arity function. On `create` and `update`, a keyword list is asked in the UI adapter's question window instead, before the save: `title`, `body`, `tone`, `answer`, `answer_label`, `confirm_label` and `cancel_label` (see `MishkaGervaz.Question`). |
+| [`loading_label`](#mishka_gervaz-form-submit-discard-loading_label){: #mishka_gervaz-form-submit-discard-loading_label } | `String.t \| (-> any)` |  | What the button reads beside a spinner while its event runs, such as "Checking the connection…", in the button's place so it keeps its width and its icon. String or zero-arity function. Without it `create` and `update` read "Uploading…" while a chosen file has not finished uploading and "Saving…" otherwise, and `cancel` and `discard` read "Working…". |
+| [`confirm`](#mishka_gervaz-form-submit-discard-confirm){: #mishka_gervaz-form-submit-discard-confirm } | `String.t \| (-> any) \| [title: String.t \| (any -> any), body: String.t \| (any -> any), tone: :danger \| :warn \| :info, answer: String.t \| (any -> any), answer_label: String.t \| (any -> any), confirm_label: String.t \| (any -> any), loading_label: String.t \| (any -> any), cancel_label: String.t \| (any -> any)]` |  | A question the browser asks before the button acts, such as "Discard your changes?", through `data-confirm`. A `cancel` or `discard` button asks it only while the form holds changes; `create` and `update` ask it on every save. String or zero-arity function. On `create` and `update`, a keyword list is asked in the UI adapter's question window instead, before the save: `title`, `body`, `tone`, `answer`, `answer_label`, `confirm_label` and `cancel_label` (see `MishkaGervaz.Question`). |
 | [`active`](#mishka_gervaz-form-submit-discard-active){: #mishka_gervaz-form-submit-discard-active } | `boolean \| (any -> any)` | `true` | Whether the button is active. Boolean or `fn state -> boolean end`. Set to `false` to suppress a button inherited from the domain. Resource-only. |
 | [`disabled`](#mishka_gervaz-form-submit-discard-disabled){: #mishka_gervaz-form-submit-discard-disabled } | `boolean \| (any -> any)` | `false` | Disable button. Boolean or `fn state -> boolean end`. |
 | [`visible`](#mishka_gervaz-form-submit-discard-visible){: #mishka_gervaz-form-submit-discard-visible } | `boolean \| (any -> any)` | `true` | Static or dynamic visibility. `fn state -> boolean() end`. |

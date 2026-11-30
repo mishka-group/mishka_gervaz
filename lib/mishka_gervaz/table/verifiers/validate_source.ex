@@ -378,10 +378,11 @@ defmodule MishkaGervaz.Table.Verifiers.ValidateSource do
           :ok | {:error, Spark.Error.DslError.t()}
   defp check_realtime_prefix(nil, _), do: :ok
   defp check_realtime_prefix(%{enabled: false}, _), do: :ok
+  defp check_realtime_prefix(%{also: [_ | _]}, _), do: :ok
 
   defp check_realtime_prefix(%{prefix: p}, module) when p in [nil, ""] do
     realtime_message = """
-    realtime prefix is required when enabled.
+    realtime prefix is required when enabled, unless the table follows another resource with `also`.
 
     Example:
       realtime do

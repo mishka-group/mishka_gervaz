@@ -1,3 +1,213 @@
+# Changelog for MishkaGervaz 0.0.14
+
+### Features:
+- A page chooses the steps of a wizard or tabs form it mounts: `navigation` (`:sequential` or
+  `:free`) in place of the resource's, so one resource is drawn as steps in order while a record is
+  made and as free tabs once it exists; `step`, the step the form opens on, from a URL say, with the
+  steps before it counted as done; and `notify_step={true}`, which sends the page
+  `{:form_step, id, step}` each time the form moves to another step
+- A wizard step says `save true` to have its Next save what the form holds, a create first and an
+  update after: the page is sent `{:form_saved, mode, record}` and the form opens the saved record
+  for editing on the next step, so a reader who leaves half way keeps a draft. A render of the page
+  made before it heard the save, passing the `record_id` it passed before, leaves the form on the
+  saved record, so no empty first step is drawn in between. An update save of a form mounted with
+  a `record_id` keeps the step or tab it was made on, where before the form went back to its first
+  step
+- A page adds its own markup to one step of a wizard or tabs form with an `:in_step` slot naming the
+  step: it is drawn in the step's panel after its groups, inside the one form, and given the form
+  as the `:body` slot is
+- A `:key_list` field names each row by what it holds with `row_label`: a key, `row_label :currency`,
+  whose value the row's head reads, so a list of amounts reads "USD" and "EUR" rather than "1" and
+  "2", or `fn row -> label end` / `fn row, index -> label end`. A row whose label is empty, a new
+  row, reads "New" until its key is chosen, every row without the option reads its number, and the
+  label names the row's group for a screen reader. A `:select` key's empty choice reads "Choose"
+  when it sets no placeholder or one that names one of its options, so it never looks chosen
+- A table follows the notifications of other resources with `also` in its `realtime` section,
+  `also MyApp.Order, rows: fn notification -> notification.data.customer_id end`, and subscribes to
+  their topics: the rows `rows` names are read again through the table's read and filters, drawn
+  in their place or taken out of the list, and an id of a row not shown is ignored. A page does the
+  same itself with `MishkaGervaz.Table.Web.Live.touch(table_id, ids)`. A table that only follows
+  other resources needs no `prefix` of its own, and the page's process subscribes to each topic
+  once, however many of its tables follow it
+- `also ..., slide_in: true`, and `touch(table_id, ids, slide_in: true)`, read the ids of rows the
+  table does not show too, in the same one read: a row the other resource's change brings into the
+  view, a refund on an order the table did not list yet, slides in first with the highlight of a
+  created row, and one the table's read does not return stays out. Off by default
+- `MishkaGervaz.Table.Realtime.attach(socket)` in a page's `mount/3` hands the realtime broadcasts
+  of its tables to them, a `%Phoenix.Socket.Broadcast{}` or `%{topic: _, payload: _}` by its
+  topic's prefix and a bare `%Ash.Notifier.Notification{}` by its resource, so a page writes no
+  `handle_info/2` for table realtime. It stops each broadcast it hands on; `halt: false` lets the
+  page's own `handle_info/2` see it too, and a message no table follows goes on to the page.
+  `MishkaGervaz.Table.Realtime.forward/1` does the same from a page's own `handle_info/2`
+- A `:tabs` filter draws its options as tabs, or as segments with `style :segments`, each with the
+  count of rows behind it, an All option first (`include_all`), as radio inputs in the table's
+  filter form, so a list's status tabs are one of its filters and follow the URL. The counts are
+  read in a task after the rows, and after each burst of realtime changes, under the table's other
+  filters but not the filter's own value: one `Ash.aggregate/3` call counts every option, or
+  `counts fn query -> %{value => count} end` counts them with an aggregate the resource gives
+- Every gervaz button that sends the server an event shows it is working and cannot be pressed
+  twice: the form's submit, Next and Back, Discard, Cancel, the question window's confirm, row and
+  bulk actions, Load more and Load earlier, the pager's buttons and a toast's Undo take no pointer
+  while LiveView marks them `phx-click-loading` or `phx-submit-loading`, and read a working word
+  beside a spinner, stacked in the button's place so it keeps its width and its icon and shown
+  after 150 ms. The word is the submit button's `loading_label` ("Saving…" by default, and
+  "Uploading…" while a chosen file has not finished uploading), a step's `ui do loading_label ...
+  end` for its Next ("Saving…" on a step that saves, "Working…" on any other), `discard`'s `loading_label`, a row or bulk action's `ui do
+  loading_label ... end` and a question's `loading_label`, each "Working…" by default. A drawer's,
+  a sheet's or a window's `:actions` and `:footer` dim the page's own buttons the same way, and a
+  form's dropzone takes no file while its files upload or the form saves.
+  `MishkaGervaz.UIAdapters.Tailwind.working/1` and `working_class/0` give a custom template's
+  buttons the same look. No `phx-disable-with` is used, so a button's icon is never lost
+- A form `:relation` field in `:search`, `:search_multi` or `:load_more` mode names the line its
+  open list reads with no option: `ui do empty_text "No categories yet" end`, or
+  `fn -> gettext(...) end`, translated as its placeholder is, "No records found" when not set. The
+  adapter's `search_select/1`, `multi_select/1` and `load_more_select/1` take it as `:empty_text`
+
+### Bug fixes:
+
+- Escape pressed while a `:search` or `:search_multi` relation list in a drawer, sheet or window is open closes only that list, wherever the focus is; with no list open it closes the panel as before. While its list is open the `.SearchSelect` hook listens for keydown on the window in the capture phase, ahead of LiveView's window bindings, and stops the Escape there; the panel's own Escape binding is unchanged (`MishkaGervaz.UIAdapters.Tailwind.search_select/1`, `multi_select/1`)
+- An upload drop zone holds its hidden (`sr-only`) file input in a positioned box, so the input no longer stands against the page's body and makes the whole window scroll past its bottom (`MishkaGervaz.UIAdapters.Tailwind.upload_dropzone/1`)
+- A `:string_list` field hands its UI adapter the field's `ui` `extra`, and the form takes `set_list_item` (field, index, value) to fill one row, so an adapter can draw each row as a richer control such as a picture field with a media library
+- A `:json` field takes `empty` (`[]` or `%{}`), the value it draws as a blank box, so a field whose attribute defaults to an empty list or map reads as empty instead of `[]`
+- A `:string_list` field's Add puts the cursor in the last row when that row is still empty, instead of seeming to do nothing, and is off at the field's most items (`max_length`, taken from its array attribute's `max_length` constraint when left out) with "Up to N" beside it (`MishkaGervaz.UIAdapters.Tailwind.string_list_input/1`)
+- A `:string_list` field's Add is decided by the server from the rows it holds, which the row just typed in reaches first: Add pressed right after typing appends a row instead of taking the typed row for an empty one and running the next text into it; with the last row still empty the server adds none and puts the cursor in it (`MishkaGervaz.UIAdapters.Tailwind.string_list_input/1`, the form state's `list_focus`)
+- A `:string_list` field's Add that appends a row puts the cursor in that new row, as it does in an empty last row it keeps, and the button reads its label alone, so the default "+ Add" and a label such as "+ Add an image" show one plus instead of an icon and a second one (`MishkaGervaz.UIAdapters.Tailwind.string_list_input/1`)
+- A drawer's, sheet's or window's body keeps a field the focus moves to clear of a form's sticky tabs and submit row: the field a refused save focuses is scrolled into view with its label above and its error under it, where before the error could sit behind the submit row (`MishkaGervaz.UIAdapters.Tailwind.drawer/1`)
+- A `:search_multi` relation's pick, pressed or with Enter, empties the search box at every width and leaves the list open for the next pick; before, a box that kept the focus through a press on a touch screen kept its text, as LiveView does not change the text of a focused box (the `.SearchSelect` hook, `MishkaGervaz.UIAdapters.Tailwind.multi_select/1`)
+- A refused save pressed with the submit button now moves the reader to the first field with an error: the move comes in an update after the save's reply, where before LiveView gave the focus back to the button as it applied the reply, which in a drawer, sheet or window also scrolled the body so the field sat under the form's sticky tabs (`MishkaGervaz.Form.Web.Live`, the form state's `failed_focus`)
+- A searched relation field (`:search`, `:search_multi`, `:load_more`) a page empties with `MishkaGervaz.Form.Web.Live.put_values/2` drops the options its list held, the picked one among them, so its list is read again on the next open and never offers the pick the page took out, such as a product of a site no longer chosen
+- A `:search` or `:search_multi` relation field with no `placeholder` of its own reads "Search..." in its box, where before it read nothing (`MishkaGervaz.Form.Types.Field.Relation`)
+- A `:search` relation's open list, while text is typed, shows the picked option only when the search found it or its label holds the text, so a search that matches nothing reads the empty text instead of the picked option alone (`MishkaGervaz.UIAdapters.Tailwind.search_select/1`)
+- A `:search_multi` relation's open list does the same while text is typed: a picked option is listed only when the search found it or its label holds the text, so a search that matches nothing reads the empty text, and the chips under the input still show every pick (`MishkaGervaz.UIAdapters.Tailwind.multi_select/1`)
+- Escape pressed while the Save button's menu of other ways to create (`submit_alternatives`) is open closes only that menu: its `.AltMenu` hook takes the key on the window in the capture phase, so a drawer or window around the form does not close or ask to on the same key (`MishkaGervaz.Form.Templates.Standard`)
+- A question window (`MishkaGervaz.UIAdapters.Tailwind.question/1`) takes the keyboard as it opens: the focus moves to its answer field, else its first button, Tab stays inside it (`focus_wrap`), and its `.QuestionFocus` hook gives the focus back to the element that had it when it closes, so a keyboard or screen reader user is in the question and not in the page or window behind it
+- Escape pressed right after typing in a drawer, sheet or window asks "Discard your changes?" as a later Escape does: the panel's `.PanelEscapeFlush` hook sends the focused field's typing still waiting on its debounce before the close, so the server knows the form holds changes (`MishkaGervaz.UIAdapters.Tailwind.drawer/1`)
+- A `:search_multi` relation's search input is a `role="combobox"` with `aria-autocomplete`, `aria-haspopup`, `aria-controls` and `aria-expanded` over a `role="listbox"` with `aria-multiselectable="true"`, each option a `role="option"` saying with `aria-selected` whether it is picked, as a search select's is. ArrowDown and ArrowUp move a highlight through the open list and Enter toggles it (`MishkaGervaz.UIAdapters.Tailwind.multi_select/1`)
+- A window's body takes the window's rounded bottom corners, so the strip under a sticky submit row no longer pokes past them.
+- A create form's validate fills the same `defaults` a save does (a hidden parent id among them), so a check that reads one says its error while the author types; a field the author empties stays empty.
+- The close button of a window that draws no head stands beside its body's scrollbar instead of
+  over it: it sits in a corner that keeps the scrollbar's room
+  (`MishkaGervaz.UIAdapters.Tailwind.window/1`)
+- A `:load_more` or `:infinite` table's "Showing 1–3 of 3" counts the rows the view shows: a row
+  that comes in over realtime, or moves into the list, raises its last row, and a row taken out
+  of the list before it was shown no longer lowers it, where before it read "Showing 1–2 of 3"
+  with three rows drawn (`MishkaGervaz.Table.Templates.Shared.range_label/1`)
+- A form's `cancel` button is drawn as the form opens on a create as on an edit, where before a
+  create form showed no Cancel until something was typed. `discard` still shows only while the
+  form holds changes
+- A form `:combobox` field shows it has a list to pick from: the chevron a select draws sits at
+  its input's end, with room kept so typed text never runs under it, and the input is a
+  `role="combobox"` with `aria-haspopup="listbox"` over a `role="listbox"` of options, as a search
+  select's is. ArrowDown and ArrowUp move a highlight through the open list and Enter picks it;
+  with none highlighted Enter submits the form as before, keeping the typed value
+  (`MishkaGervaz.UIAdapters.Tailwind.combobox/1`)
+- A `:segments` tabs filter in the filter toolbar is never wider than the toolbar: on a phone its
+  options wrap onto more rows inside the table's frame, where before the frame cut them off
+- A toast no longer covers the buttons of an open drawer or bottom sheet: while one is open the
+  toasts rise above its foot and a gervaz form's submit row in it (a window in the middle of the
+  screen lifts them only on a phone, where it is a bottom sheet). The adapter's drawer, sheet and
+  window mark the page's `<body>` with `data-gervaz-panel` while open, and every close takes the
+  mark away (`MishkaGervaz.Toast.toasts/1`, `MishkaGervaz.UIAdapters.Tailwind.drawer/1`)
+- A form field it does not draw reads nothing: a relation field `restricted` for the reader
+  (`restricted true` for a user who is not a master) or shown in another mode (`show_on :create` on
+  an edit) no longer looks up the label of its value or loads its dependent options when the form
+  opens, which cost a query each (`MishkaGervaz.Form.Web.State.Helpers.drawn?/2`)
+- A read asked for again while it runs is no longer cancelled: a table's page read and filter
+  counts and a form's record, relation options and relation search keep the running read, run the
+  newest ask once it has answered, and draw only that one (`MishkaGervaz.Messages.start_read/3`,
+  `read_answered/2`). A read cancelled in the middle of a query dropped its database connection,
+  and in a test it ended the shared Ecto sandbox (`DBConnection.OwnershipError`)
+- A table that keeps a count (`:numbered`, or `show_total true`) reads a first page that holds its
+  whole list with no count query: the total is the number of rows read, so a short list costs one
+  query. A full first page, a later page and Load more are counted as before
+- A toast is read once by a screen reader: the toasts' container is the page's one polite live
+  region, and a toast inside it no longer carries a `role="status"` of its own
+- `MishkaGervaz.Table.Web.Live.reorder/2` draws a row that is still arriving: a page that hands the
+  table a new row as a realtime notification and asks for it in order at once sees it where the
+  order puts it, also just past the rows shown, where before the row was left out
+- A window a page closes when its form is saved fades out over the values that were saved: the
+  save's own render keeps them, with no error left on it, and the form starts over in a later
+  render, which LiveView holds until the fade ends. Before, the form was emptied in the save's
+  render and the window faded out over an empty form
+- A drawer, a sheet or a window focuses the first field of its body as it opens, so what the reader
+  types goes there at once; a body with no field takes the focus at its own top. Before, the close
+  button took the focus, so typing went nowhere. The close button is still reached by Shift+Tab
+  and Escape, and closing scrolls the body back to the top, so it opens at the top again and not
+  where the reader left it
+- A gervaz form with tabs or steps in a drawer, a sheet or a window puts the reader in the first
+  field of its current tab or step as the panel opens, and not on its tab or step buttons: the
+  current step is marked `data-panel-focus`, and the panel focuses the first field of an element so
+  marked in its body
+- The field a drawer, a sheet or a window focuses as it opens keeps the focus once the panel's
+  transition ends. Before, LiveView's focus wrap moved the focus to the panel itself at that moment,
+  since the panel had a `tabindex`, so typing went nowhere
+- A gervaz form in a drawer, a sheet or a window that its opener starts over with `reset` keeps the
+  reader in its first field: the form drawn anew focuses the field the panel focused as it opened,
+  the first field of its current tab or step or its own first one, and an edit takes the focus the
+  same way once its record has loaded. Before, the open focused the old form's field, the start
+  over drew a new `<form>` in its place and the focus fell to the page, so typing went nowhere
+- A form whose page refreshes its `defaults` while it is open keeps what was typed, its errors and
+  the tab or step it is on, and its notices and options read the new values. It starts over only
+  as a create form with no changes, when a field's own default is among what changed. Before, any
+  change to `defaults`, such as a product's name or a count the page passes for a notice, started
+  the form over on its first step and threw away what was set on the others
+- A form that reads the record it is on again, after an update save, a Discard or a start over,
+  keeps drawing its steps, the step it is on and the page's `:in_step` entries until the record
+  arrives, and the fresh form takes their place then. A live component in an entry, a table with a
+  stream say, keeps its rows. Before, the form drew its loading state in between, so every step
+  flickered and a live component in an entry came back empty. A save sent in between does nothing
+- A save, Next or answered question a form drops while it reads its record again is told to a page
+  mounted with `notify_busy={true}`, as `{:form_busy, id, :submit}` or `{:form_busy, id, :next_step}`,
+  so a page that keeps something for that save, the kind of save a button asked for, lets go of it
+  and a later save does not act on it. The press is dropped, never run once the record arrives: it
+  was made on the form as it was before, a second press of a save already made or a save of values
+  a Discard put back
+- Cancel on an edit with no `on_cancel` hook puts back the record's saved values and stays on the
+  record, on the step or tab it is on. Before, it threw the record away and returned the form to an
+  empty create form
+- An uploaded file is copied to a random name in the temp folder, never to one built from the
+  client's file name, and the action gets the client's name only as data, the part after its last
+  `/` or `\` with control characters taken out. Before, a client name such as `../../etc/passwd`,
+  `docs/readme.txt` or `<b>x</b>.txt` went into the temp path, so the copy failed and the save
+  crashed the LiveView
+- A save that fails keeps the files dropped on the form, so the next save hands them over, and a
+  file removed after it is not handed over again. Before, the failed save used the files up: the
+  next save handed the action a file that was gone, and removing or dropping it again left the
+  form unable to save. A save that goes through no longer crashes the LiveView as the form starts
+  over while it lets its files go
+- An upload says how many files it takes ("You can add up to 5 files") when more are dropped, and
+  names each empty file the browser left out ("This file is empty: notes.txt"), dropped or chosen
+  with the file picker; its errors are
+  translated. Each file's remove button carries an `aria-label` that names the file. Before, an
+  empty file vanished with no word and the remove buttons had no name a screen reader could read
+- A wizard or tabs form that moves to another step, by Next, Back, a tab or a `step` the page
+  passes, focuses the first field of the step it moved to. Before, the button pressed went away
+  with its step and the focus fell to the page
+- A `:tabs` form whose steps open in order keeps every tab open on a saved record, however it is
+  opened and wherever it moves, and never draws the tab shown as disabled: Back counts the step it
+  lands on as visited. Before, opening a saved record on its first step, or a step save that read
+  the record again, locked the later tabs, and Back after a jump forward could land on a tab drawn
+  shown and disabled at once
+- The tab strip of a `:tabs` form scrolls the current tab into view as the form moves, so on a
+  phone, where the strip scrolls sideways, the tab shown is never off the edge. It scrolls the
+  strip alone, never the page
+- A form changed back to where it started holds no changes: a typed change compares what the form
+  holds with what it held as the first change arrived, so text typed and put back, or a
+  multi-select ticked and unticked again, no longer asks "Discard your changes?" and tells a page
+  with `notify_dirty` it holds none. A file waiting on an upload still counts as a change. Values
+  compare the way a browser sends them: a required select with no empty choice holds the option it
+  shows first, and a field a page gave in `defaults` holds what is typed over it
+- A text or number input whose value a save refused keeps what was typed while the error stands
+  under it: "1e5" refused stays "1e5" rather than the "100000" it was read as
+- The open list of a `:search_multi` relation closes on Escape wherever the focus is, a clicked
+  option included, and the focus goes back to its search input
+- The open list of a `:search`, `:search_multi` or `:load_more` relation in a drawer, sheet or
+  window takes its place in the panel body's flow (at most 15rem tall) and is scrolled into view
+  as it opens, so on a phone it no longer hangs past the sheet's body over its sticky Cancel and
+  Save; a `:search_multi` field's new chip is scrolled into view too, instead of sitting under those
+  buttons until the body is scrolled (`MishkaGervaz.UIAdapters.Tailwind.search_select/1`,
+  `multi_select/1`, `load_more_select/1`)
+
 # Changelog for MishkaGervaz 0.0.13
 
 ### Features:

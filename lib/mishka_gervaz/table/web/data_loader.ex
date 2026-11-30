@@ -9,6 +9,8 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
   - Stream management
   - Async result handling
   - The total after realtime changes (`refresh_total/1`)
+  - The count of rows behind each option of a `:tabs` filter, read in a task of its own after the
+    rows (`count_filters/1`, `load_filter_counts/1`)
   - The realtime rows that belong in the view, read as the table reads (`rows_in_view/2`), and
     whether one row does (`in_view?/2`)
   - The rows the view shows, read again from its first page in the table's order
@@ -99,6 +101,12 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
 
   @spec refresh_total(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   defdelegate refresh_total(socket), to: __MODULE__.Default
+
+  @spec count_filters(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+  defdelegate count_filters(socket), to: __MODULE__.Default
+
+  @spec load_filter_counts(State.t()) :: %{atom() => %{String.t() => non_neg_integer()}}
+  defdelegate load_filter_counts(state), to: __MODULE__.Default
 
   @spec in_view?(State.t(), term()) :: boolean()
   defdelegate in_view?(state, id), to: __MODULE__.Default
@@ -238,7 +246,7 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
         |> Phoenix.Component.assign(:table_state, state)
         |> Phoenix.Component.assign(:skip_next_url_sync?, !sync_url?)
         |> Phoenix.Component.assign(:url_history, Keyword.get(opts, :history, :replace))
-        |> MishkaGervaz.Messages.start_async(:load_data, fn ->
+        |> MishkaGervaz.Messages.start_read(:load_data, fn ->
           execute_load(state, query, page)
         end)
       end
@@ -557,9 +565,11 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
       On a connected socket the count runs as a task, one at a time: its result is applied unless
       a newer total or a load has landed since, and calls while it runs are counted once more after
       it. A call while a load is in flight is counted once the load lands. A row going into an empty
-      table is counted at once, so it arrives with its total; so is every call on a socket that is
-      not connected. A numbered table left past its last page loads the last page. A table with no
-      total yet, or one that keeps no count, is left as it is.
+      table is counted at once, so it arrives with its total; a table that keeps no count takes the
+      rows going in as its total instead, so they still take the place of its empty state. So is
+      every call on a socket that is not connected. A numbered table left past its last page loads
+      the last page. A table with no total yet, or one that keeps no count and holds rows, is left
+      as it is.
       """
       @spec refresh_total(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
       def refresh_total(%{assigns: %{table_state: %State{loading: :loading}}} = socket),
@@ -567,22 +577,158 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
 
       def refresh_total(%{assigns: %{table_state: %State{total_count: total} = state}} = socket)
           when is_integer(total) do
-        cond do
-          total == 0 and inserting?(socket, state) ->
-            apply_total(socket, state, load_total(state))
+        counted =
+          cond do
+            total == 0 and inserting?(socket, state) ->
+              apply_total(socket, state, total_or_inserted(load_total(state), socket, state))
 
-          socket.assigns[:refresh_total_running] ->
-            Phoenix.Component.assign(socket, :refresh_total_again, true)
+            socket.assigns[:refresh_total_running] ->
+              Phoenix.Component.assign(socket, :refresh_total_again, true)
 
-          not Phoenix.LiveView.connected?(socket) ->
-            apply_total(socket, state, load_total(state))
+            not Phoenix.LiveView.connected?(socket) ->
+              apply_total(socket, state, total_or_inserted(load_total(state), socket, state))
 
-          true ->
-            start_refresh_total(socket, state)
+            true ->
+              start_refresh_total(socket, state)
+          end
+
+        count_filters(counted)
+      end
+
+      def refresh_total(socket), do: count_filters(socket)
+
+      @doc """
+      Counts the rows behind each option of the table's `:tabs` filters again, in a task of its
+      own (`:filter_counts`), so the rows are drawn first and the counts follow; the counts land in
+      the state's `filter_counts`. A count started earlier is stopped, so only the last one lands.
+      The table calls it after each load that starts the list afresh and with every
+      `refresh_total/1`, after a burst of realtime changes; a table with no counted `:tabs` filter
+      reads nothing.
+      """
+      @spec count_filters(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+      def count_filters(%{assigns: %{table_state: %State{} = state}} = socket) do
+        case counted_filters(state) do
+          [] ->
+            socket
+
+          [_ | _] ->
+            socket
+            |> MishkaGervaz.Messages.start_read(:filter_counts, fn ->
+              load_filter_counts(state)
+            end)
         end
       end
 
-      def refresh_total(socket), do: socket
+      def count_filters(socket), do: socket
+
+      @doc """
+      The count of rows behind each option of the table's `:tabs` filters, by filter name, each a
+      map by the option's value as text with `""` for the All option. Each filter is counted under
+      the table's read — its other filters, search, view, `path_params`, `on_load` hook, archive
+      view and tenant — without its own value.
+
+      A filter counts its options in one `Ash.aggregate/3` call, one count per option filtered as
+      the filter filters, which a data layer such as AshPostgres reads in one query; when the
+      data layer cannot, each option is counted with `Ash.count/2`. A filter with
+      `counts fn query -> %{value => count} end` is given the read query instead. A filter whose
+      read cannot be counted gets an empty map, and draws no counts.
+      """
+      @spec load_filter_counts(State.t()) :: %{atom() => %{String.t() => non_neg_integer()}}
+      def load_filter_counts(state),
+        do: Map.new(counted_filters(state), &{&1.name, count_options(state, &1)})
+
+      @spec counted_filters(State.t()) :: [map()]
+      defp counted_filters(%State{static: %{filters: filters}} = state) do
+        Enum.filter(filters || [], fn filter ->
+          filter.type == :tabs and Map.get(filter, :counts, true) != false and
+            MishkaGervaz.Helpers.accessible?(filter, state)
+        end)
+      end
+
+      @spec count_options(State.t(), map()) :: %{String.t() => non_neg_integer()}
+      defp count_options(state, filter) do
+        others = State.update(state, filter_values: Map.delete(state.filter_values, filter.name))
+        tenant_mod = resolve_tenant_resolver(state.static.resource)
+        action = tenant_mod.get_read_action(others)
+        opts = [actor: state.current_user, tenant: tenant_mod.get_tenant(others)]
+        base = others |> read_query() |> Ash.Query.unset([:sort, :load])
+
+        filter
+        |> option_counts(base, action, opts, others)
+        |> Enum.reduce(%{}, fn
+          {key, count}, acc when is_integer(count) -> Map.put(acc, count_key(key), count)
+          _not_a_count, acc -> acc
+        end)
+      end
+
+      @spec option_counts(map(), Ash.Query.t(), atom(), keyword(), State.t()) :: map()
+      defp option_counts(%{counts: counts}, base, action, opts, _state)
+           when is_function(counts, 1) do
+        case counts.(Ash.Query.for_read(base, action, %{}, opts)) do
+          {:ok, %{} = counted} -> counted
+          %{} = counted -> counted
+          _no_counts -> %{}
+        end
+      end
+
+      defp option_counts(filter, base, action, opts, state) do
+        query_mod = resolve_query_builder(state.static.resource)
+
+        named =
+          filter
+          |> MishkaGervaz.Table.Types.Filter.Tabs.options()
+          |> Enum.with_index(fn {_label, value}, index ->
+            {value, :"gervaz_option_#{index}", option_query(query_mod, filter, value, state)}
+          end)
+
+        aggregates =
+          Enum.map(named, fn
+            {_value, name, nil} -> {name, :count}
+            {_value, name, query} -> {name, :count, query: query}
+          end)
+
+        case base |> Ash.Query.for_read(action, %{}, opts) |> Ash.aggregate(aggregates, opts) do
+          {:ok, counted} -> Map.new(named, fn {value, name, _query} -> {value, counted[name]} end)
+          {:error, _cannot_aggregate} -> count_each(named, base, action, opts)
+        end
+      end
+
+      @spec option_query(module(), map(), String.t(), State.t()) :: Ash.Query.t() | nil
+      defp option_query(_query_mod, _filter, "", _state), do: nil
+
+      defp option_query(query_mod, filter, value, state) do
+        state.static.resource
+        |> Ash.Query.new()
+        |> query_mod.apply_filters_to_query(%{filter.name => value}, state.static.filters, state)
+      end
+
+      @spec count_each(list(), Ash.Query.t(), atom(), keyword()) :: map()
+      defp count_each(named, base, action, opts) do
+        Map.new(named, fn {value, _name, query} ->
+          counted =
+            base
+            |> then(&if(query, do: Ash.Query.do_filter(&1, query.filter), else: &1))
+            |> Ash.Query.for_read(action, %{}, opts)
+            |> Ash.count(opts)
+
+          case counted do
+            {:ok, count} -> {value, count}
+            {:error, _cannot_count} -> {value, nil}
+          end
+        end)
+      end
+
+      @spec count_key(term()) :: String.t()
+      defp count_key(:all), do: ""
+      defp count_key(key), do: to_string(key)
+
+      @spec count_after_load(Phoenix.LiveView.Socket.t(), boolean()) ::
+              Phoenix.LiveView.Socket.t()
+      defp count_after_load(%{assigns: %{refresh_total_after_load: true}} = socket, _reset),
+        do: socket
+
+      defp count_after_load(socket, true), do: count_filters(socket)
+      defp count_after_load(socket, _more), do: socket
 
       @spec inserting?(Phoenix.LiveView.Socket.t(), State.t()) :: boolean()
       defp inserting?(socket, state) do
@@ -594,6 +740,13 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
             false
         end
       end
+
+      defp total_or_inserted(:skip, socket, state) do
+        inserts = socket.assigns.streams[state.static.stream_name].inserts
+        {:ok, %{total_count: length(inserts), total_pages: state.total_pages}}
+      end
+
+      defp total_or_inserted(totals, _socket, _state), do: totals
 
       @spec start_refresh_total(Phoenix.LiveView.Socket.t(), State.t()) ::
               Phoenix.LiveView.Socket.t()
@@ -716,6 +869,7 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
         |> then(fn s -> if skip_url_sync?, do: s, else: maybe_sync_url(s, loaded) end)
         |> bump_total_seq()
         |> MishkaGervaz.Table.Web.AutoState.after_load(loaded)
+        |> count_after_load(reset)
         |> refresh_total_after_load()
       end
 
@@ -733,6 +887,21 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
 
       def handle_async(:refresh_total, {:exit, _reason}, socket),
         do: refresh_total_done(socket, nil, :skip)
+
+      def handle_async(
+            :filter_counts,
+            {:ok, counts},
+            %{assigns: %{table_state: %State{}}} = socket
+          ) do
+        state = socket.assigns.table_state
+
+        counted =
+          State.update(state, filter_counts: Map.merge(state.filter_counts || %{}, counts))
+
+        Phoenix.Component.assign(socket, :table_state, counted)
+      end
+
+      def handle_async(:filter_counts, _failed, socket), do: socket
 
       @spec load_failed(State.t(), term()) :: Exception.t()
       defp load_failed(state, reason) do
@@ -1095,6 +1264,8 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
                      rows_in_window: 2,
                      read_query: 1,
                      refresh_total: 1,
+                     count_filters: 1,
+                     load_filter_counts: 1,
                      handle_async: 3,
                      reload: 2,
                      load_more: 2,

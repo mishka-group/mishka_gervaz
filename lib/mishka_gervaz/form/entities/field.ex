@@ -91,10 +91,16 @@ defmodule MishkaGervaz.Form.Entities.Field do
           max: bound() | nil,
           min_chars: integer() | nil,
           max_length: pos_integer() | nil,
+          empty: term(),
           auto_fields: boolean(),
           nested_fields: list(),
           add_label: String.t() | nil,
           remove_label: String.t() | nil,
+          row_label:
+            atom()
+            | (map() -> String.t() | nil)
+            | (map(), non_neg_integer() -> String.t() | nil)
+            | nil,
           ui: __MODULE__.Ui.t() | nil,
           preload: __MODULE__.Preload.t() | nil,
           type_module: module() | nil,
@@ -131,11 +137,13 @@ defmodule MishkaGervaz.Form.Entities.Field do
     max: nil,
     min_chars: nil,
     max_length: nil,
+    empty: nil,
     auto_fields: false,
     nested_fields: [],
     _nested_field_entities: [],
     add_label: nil,
     remove_label: nil,
+    row_label: nil,
     ui: nil,
     preload: nil,
     type_module: nil,
@@ -219,7 +227,8 @@ defmodule MishkaGervaz.Form.Entities.Field do
                 ],
                 derive_value: [
                   type: {:fun, 1},
-                  doc: "Derive value from record on edit. `fn record -> value end`"
+                  doc:
+                    "Derives the field's value from the record on edit: `fn record -> value end`. A virtual field's input starts with it, so a number and a unit derived from one stored value draw what the record holds; a `:relation` field takes it as its selection when the record leaves the field `nil`."
                 ],
                 options: [
                   type: {:or, [{:list, :any}, {:fun, 0}, {:fun, 1}]},
@@ -340,7 +349,12 @@ defmodule MishkaGervaz.Form.Entities.Field do
                 max_length: [
                   type: :pos_integer,
                   doc:
-                    "The most characters a `:text`, `:textarea`, `:email`, `:password`, `:url` or `:tel` field takes, drawn as the input's `maxlength` so the browser stops there. Left out, it is the `max_length` constraint of the field's attribute, when it has one."
+                    "The most characters a `:text`, `:textarea`, `:email`, `:password`, `:url` or `:tel` field takes, drawn as the input's `maxlength` so the browser stops there; for a `:string_list`, the most items it holds, and its Add button is off at that count. Left out, it is the `max_length` constraint of the field's attribute, when it has one."
+                ],
+                empty: [
+                  type: :any,
+                  doc:
+                    "For a `:json` field, the value it draws as a blank box (`[]` or `%{}`), so a field whose attribute defaults to an empty list or map reads as empty instead of `[]`; a blank box is posted as an empty value, which the attribute must take. Left out, only `nil` is blank."
                 ],
                 min_chars: [
                   type: :integer,
@@ -366,6 +380,20 @@ defmodule MishkaGervaz.Form.Entities.Field do
                   type: {:or, [:string, {:fun, 0}]},
                   doc:
                     "Label for remove button in array/nested/string_list fields. String or `fn -> gettext(...) end`."
+                ],
+                row_label: [
+                  type: {:or, [:atom, {:fun, 1}, {:fun, 2}]},
+                  doc: """
+                  What the head of each row of a `:key_list` field reads, in place of the row's
+                  number. A key's name, `row_label :currency`, reads that key's value, so a list of
+                  amounts shows "USD" and "EUR" rather than "1" and "2". Or `fn row -> label end`, or
+                  `fn row, index -> label end` with the row's index from 0; the row arrives with
+                  string keys, whether it was posted or read off a saved record. A row whose label
+                  is `nil` or blank, a row just added, reads "New" until its key is chosen; every
+                  row reads its number when `row_label` is not set.
+                  The label also names the row's group for a screen reader. See
+                  `MishkaGervaz.Form.Types.Field.KeyList.row_label/3`.
+                  """
                 ]
               ] ++ Schema.access_predicates()
 
@@ -432,6 +460,18 @@ defmodule MishkaGervaz.Form.Entities.Field.Ui do
   — label, placeholder, description, icon, CSS classes, debounce
   override, grid span, plus add/remove labels for repeater controls.
 
+  `empty_text` is the line a searchable list reads when it holds no
+  option, for a `:relation` field in `:search` (a search select),
+  `:search_multi` or `:load_more` mode:
+
+      field :category_id, :relation do
+        mode :search_multi
+
+        ui do
+          empty_text fn -> gettext("No categories yet") end
+        end
+      end
+
   The `extra` map is the escape hatch for template-specific options
   that don't deserve a first-class schema key.
   """
@@ -456,6 +496,7 @@ defmodule MishkaGervaz.Form.Entities.Field.Ui do
           add_label: String.t() | (-> String.t()) | nil,
           remove_label: String.t() | (-> String.t()) | nil,
           disabled_prompt: String.t() | (-> String.t()) | nil,
+          empty_text: String.t() | (-> String.t()) | nil,
           extra: map(),
           __spark_metadata__: map() | nil
         }
@@ -478,6 +519,7 @@ defmodule MishkaGervaz.Form.Entities.Field.Ui do
             add_label: nil,
             remove_label: nil,
             disabled_prompt: nil,
+            empty_text: nil,
             extra: %{},
             __spark_metadata__: nil
 
@@ -561,6 +603,11 @@ defmodule MishkaGervaz.Form.Entities.Field.Ui do
     disabled_prompt: [
       type: {:or, [:string, {:fun, 0}]},
       doc: "Prompt text shown when field is disabled."
+    ],
+    empty_text: [
+      type: {:or, [:string, {:fun, 0}]},
+      doc:
+        "The line the open list of a `:relation` field in `:search` (a search select), `:search_multi` or `:load_more` mode reads when it holds no option, such as `\"No categories yet\"`. String or `fn -> gettext(...) end`. \"No records found\" when not set."
     ],
     extra: [
       type: :map,

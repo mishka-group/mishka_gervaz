@@ -179,7 +179,7 @@ defmodule MishkaGervaz.Form.Web.DataLoader.Helpers do
         ) :: Phoenix.LiveView.Socket.t()
   def load_dependent_relations(socket, state, load_fn) when is_function(load_fn, 3) do
     state.static.fields
-    |> Enum.filter(&loadable_dependent?(&1, state))
+    |> Enum.filter(&(State.Helpers.drawn?(&1, state) and loadable_dependent?(&1, state)))
     |> Enum.reduce(socket, fn field, acc -> load_fn.(acc, state, field.name) end)
   end
 
@@ -203,7 +203,7 @@ defmodule MishkaGervaz.Form.Web.DataLoader.Helpers do
   def load_readonly_relation_options(socket, original_state, relation_mod) do
     original_state.static.fields
     |> Enum.filter(fn field ->
-      field.type == :relation and
+      field.type == :relation and State.Helpers.drawn?(field, original_state) and
         (field_readonly?(field, original_state) or
            Map.get(field, :mode) in [:search, :load_more, :search_multi]) and
         Map.has_key?(original_state.field_values, field.name)

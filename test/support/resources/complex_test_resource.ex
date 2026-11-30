@@ -421,6 +421,7 @@ defmodule MishkaGervaz.Test.Resources.ComplexTestResource do
 
           ui do
             label "Delete Selected"
+            loading_label "Deleting…"
             icon "hero-trash"
             class "text-red-600"
             extra %{destructive: true}

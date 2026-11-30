@@ -33,6 +33,31 @@ defmodule MishkaGervaz.QuestionTest do
            } = question
   end
 
+  test "its window's button reads the question's loading_label while the answer is sent" do
+    question =
+      Question.build(
+        [title: "Delete?", loading_label: fn record -> "Deleting #{record.name}…" end],
+        %{
+          name: "Lamp"
+        }
+      )
+
+    assert question.loading_label == "Deleting Lamp…"
+
+    busy =
+      %{__changed__: nil, question: question, id: "ask", ui: MishkaGervaz.UIAdapters.Tailwind}
+      |> Question.window()
+      |> Phoenix.LiveViewTest.rendered_to_string()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query(
+        ~s|[data-role="gervaz-question-confirm"] [data-role="gervaz-working-busy"]|
+      )
+      |> LazyHTML.text()
+      |> String.trim()
+
+    assert busy == "Deleting Lamp…"
+  end
+
   test "puts the count in its strings, and keeps {count} when there is none" do
     confirm = [title: "Delete {count} posts?", body: fn count -> "#{count} at once" end]
 

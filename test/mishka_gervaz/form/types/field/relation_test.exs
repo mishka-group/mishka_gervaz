@@ -145,6 +145,46 @@ defmodule MishkaGervaz.Form.Types.Field.RelationTest do
       assert assigns.selected_options == [{"Existing", "1"}]
     end
 
+    test "the searchable modes hand the adapter the field's empty_text, resolved" do
+      ui = stub_ui_module()
+      state_assigns = %{form_field: nil, field_values: %{}, myself: nil}
+
+      for {mode, adapter} <- [
+            search: :search_select,
+            load_more: :load_more_select,
+            search_multi: :multi_select
+          ],
+          {text, shown} <- [
+            {"No sites yet", "No sites yet"},
+            {fn -> "Nothing here" end, "Nothing here"}
+          ] do
+        field = %{name: :site_id, mode: mode, ui: %{empty_text: text}}
+
+        Relation.render_input(field, %{}, state_assigns, ui)
+        assert_received {:dispatched, ^adapter, %{empty_text: ^shown}}
+      end
+
+      Relation.render_input(%{name: :site_id, mode: :search}, %{}, state_assigns, ui)
+      assert_received {:dispatched, :search_select, %{empty_text: nil}}
+    end
+
+    # A ui block that names no placeholder still holds the key, as nil: the box reads the mode's
+    # default rather than nothing.
+    test "a search box with no placeholder of its own reads Search..." do
+      ui = stub_ui_module()
+      state_assigns = %{form_field: nil, field_values: %{}, myself: nil}
+
+      for mode <- [:search, :search_multi] do
+        field = %{name: :site_id, mode: mode, ui: %{placeholder: nil}}
+        Relation.render_input(field, %{}, state_assigns, ui)
+        assert_received {:dispatched, _adapter, %{placeholder: "Search..."}}
+      end
+
+      field = %{name: :site_id, mode: :search, ui: %{placeholder: "Search sites"}}
+      Relation.render_input(field, %{}, state_assigns, ui)
+      assert_received {:dispatched, :search_select, %{placeholder: "Search sites"}}
+    end
+
     test ":static is named after the form field and shows field_values over the form's value" do
       ui = stub_ui_module()
       field = %{name: :site_id, mode: :static}

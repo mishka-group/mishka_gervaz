@@ -56,6 +56,9 @@ A custom template draws the same with `Shared.reading_with_no_rows?/1` and
 
 The three `action_*` options draw one call-to-action link. Give all three or none.
 
+A `view` can set its own `empty_state` with the same options; it takes the place of the table's
+when that view is mounted ([views.md](views.md)).
+
 A page past the table's last one, as `?<prefix>_page=999` or a stale link opens it on a numbered or
 a Load more table, draws the empty state too, saying "No rows on this page" with a "Go to page 1"
 button in place of the message and action above

@@ -34,6 +34,34 @@ defmodule MishkaGervaz.ToastLiveTest do
     assert has_element?(view, ~s|#gervaz-toasts[aria-live="polite"]|)
   end
 
+  test "the toasts' container is the page's one live region, so a toast is read once" do
+    view = open()
+
+    press(view, "saved")
+    doc = view |> render() |> LazyHTML.from_fragment()
+
+    regions = LazyHTML.query(doc, "[aria-live], [role=status], [role=alert], [role=log]")
+    assert regions |> LazyHTML.attribute("id") == ["gervaz-toasts"]
+  end
+
+  test "the toasts rise above an open drawer's or sheet's buttons, and a window's only on a phone" do
+    view = open()
+
+    [class] =
+      view
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("#gervaz-toasts")
+      |> LazyHTML.attribute("class")
+
+    lifts = String.split(class)
+
+    assert "[body[data-gervaz-panel=drawer]_&]:bottom-[108px]" in lifts
+    assert "[body[data-gervaz-panel=sheet]_&]:bottom-[108px]" in lifts
+    assert "max-[640px]:[body[data-gervaz-panel=window]_&]:bottom-[108px]" in lifts
+    refute "[body[data-gervaz-panel=window]_&]:bottom-[108px]" in lifts
+  end
+
   test "leaves by itself when its time is up" do
     view = open()
     :erlang.trace(view.pid, true, [:receive])

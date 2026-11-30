@@ -118,6 +118,7 @@ defmodule MishkaGervaz.DSL.RowActionsTest do
       action = ResourceInfo.table_row_action(Post, :publish)
       ui = get_ui(action)
       assert ui.label == "Publish"
+      assert ui.loading_label == "Publishing…"
       assert ui.icon == "hero-rocket-launch"
     end
 

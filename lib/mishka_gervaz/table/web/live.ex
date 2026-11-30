@@ -82,7 +82,13 @@ defmodule MishkaGervaz.Table.Web.Live do
   on the resource or domain. It uses `prefix` from the resource's realtime config and
   `pubsub` module from domain defaults.
 
-  The parent LiveView only needs to forward broadcast notifications to the component:
+  The broadcasts arrive at the page's process. `MishkaGervaz.Table.Realtime.attach/2` in the
+  page's `mount/3` hands each to the tables that follow it, so the page writes no `handle_info/2`
+  for them:
+
+      def mount(_params, _session, socket), do: {:ok, MishkaGervaz.Table.Realtime.attach(socket)}
+
+  A page may forward them itself instead (and then does not attach the forwarder):
 
       def handle_info(
             %Phoenix.Socket.Broadcast{topic: "site" <> _, payload: %Ash.Notifier.Notification{} = notification},
@@ -102,6 +108,13 @@ defmodule MishkaGervaz.Table.Web.Live do
   `realtime_flush` update, which arrives after the rest of the burst, and one
   `MishkaGervaz.Table.Web.DataLoader.rows_in_view/2` read places every row of it. A burst that
   arrives while the table loads its rows afresh is left to that load.
+
+  A notification of another resource the table follows with `also`
+  (`MishkaGervaz.Table.Dsl.Realtime`) reads the rows its `rows` function names again, as
+  `touch/2` does; the table subscribes to that resource's topics too. The page's process
+  subscribes to each topic once, however many of its tables follow it. With `slide_in true` the
+  rows it names that the table does not show are read too, and each the read returns slides in
+  first, as a created row does.
 
   ## Expanded Row Content
 
@@ -150,6 +163,7 @@ defmodule MishkaGervaz.Table.Web.Live do
 
   use Phoenix.LiveComponent
 
+  alias MishkaGervaz.Table.Realtime
   alias MishkaGervaz.Table.Web.{State, DataLoader, Events, Renderer, Refresh, UrlSync}
   alias MishkaGervaz.Resource.Info.Table, as: Info
   alias MishkaGervaz.Helpers
@@ -187,9 +201,12 @@ defmodule MishkaGervaz.Table.Web.Live do
   (`MishkaGervaz.Table.Web.DataLoader.rows_in_window/2`), with one row more after them for each
   moved one, and draws them in that order. A moved row that came among them from a later page is
   drawn in its place, and a row shown that now stands just past them stays below them, so the row
-  a person moved down past the last one stays in sight. A moved row past them that the view did not
-  show is not drawn, and a row shown further on, such as one drawn at the top as it arrived, leaves
-  until Load more reads its page. The footer counts the rows drawn.
+  a person moved down past the last one stays in sight. A row still arriving, handed to the table
+  as a realtime notification in the same burst, counts as shown: one whose place is just past them
+  is drawn there too, so a page that hands the table a new row and asks for it in order at once
+  sees it where the order puts it. A moved row past them that the view did not show is not drawn,
+  and a row shown further on, such as one drawn at the top as it arrived, leaves until Load more
+  reads its page. The footer counts the rows drawn.
 
   The calls of a burst, with the realtime notifications around them, are read together after it, in
   one read; the two rows of a swap heard in two bursts end in the same rows. A table whose read
@@ -203,6 +220,37 @@ defmodule MishkaGervaz.Table.Web.Live do
   @spec reorder(String.t(), Ash.Resource.Record.t() | [Ash.Resource.Record.t()]) :: :ok
   def reorder(id, moved) when is_binary(id),
     do: send_update(__MODULE__, id: id, reorder: List.wrap(moved))
+
+  @doc """
+  Reads the rows `ids` (ids or records) of the table with this component `id` again and draws them
+  in their place, for a change the table hears nothing of itself, such as an order that changes
+  the total on a customer row.
+
+  Only rows the table shows are read; an id of a row not shown is left alone. They are read as a
+  realtime update reads its row, through the table's read with its filters, view, `on_load` hook
+  and tenant: a row the read still returns is drawn again where it stands, one it no longer returns
+  leaves the list, and the footer counts again. The calls of a burst, with the realtime
+  notifications around them, are read together after it, in one read.
+
+      MishkaGervaz.Table.Web.Live.touch("customers-table", [order.customer_id])
+
+  With `slide_in: true` an id of a row not shown is read too, in the same read: a row the read
+  returns slides in first with the highlight of a created row, and one it does not return stays
+  out.
+
+      MishkaGervaz.Table.Web.Live.touch("refunds-table", [refund.order_id], slide_in: true)
+
+  A table can do this for itself from the notifications of another resource with `also` in its
+  `realtime` section (`MishkaGervaz.Table.Dsl.Realtime`).
+  """
+  @spec touch(String.t(), term() | [term()], keyword()) :: :ok
+  def touch(id, ids, opts \\ []) when is_binary(id) and is_list(opts),
+    do:
+      send_update(__MODULE__,
+        id: id,
+        touch: List.wrap(ids),
+        slide_in: Keyword.get(opts, :slide_in, false)
+      )
 
   @impl true
   def mount(socket) do
@@ -251,6 +299,11 @@ defmodule MishkaGervaz.Table.Web.Live do
     do: {:ok, place_in_order(socket, moved)}
 
   def update(%{reorder: _moved}, socket), do: {:ok, socket}
+
+  def update(%{touch: ids} = assigns, %{assigns: %{table_state: %State{} = state}} = socket),
+    do: {:ok, touch_rows(socket, rows_to_read(ids, state, assigns[:slide_in] == true))}
+
+  def update(%{touch: _ids}, socket), do: {:ok, socket}
 
   def update(%{close_drawer: true} = assigns, socket) do
     socket = assign(socket, :row_drawer, nil)
@@ -420,8 +473,10 @@ defmodule MishkaGervaz.Table.Web.Live do
 
   @impl true
   def handle_async(name, result, socket) do
-    socket = DataLoader.handle_async(name, result, socket)
-    {:noreply, socket}
+    case MishkaGervaz.Messages.read_answered(socket, name) do
+      {:fresh, fresh_socket} -> {:noreply, DataLoader.handle_async(name, result, fresh_socket)}
+      {:stale, newer_socket} -> {:noreply, newer_socket}
+    end
   end
 
   @impl true
@@ -449,9 +504,70 @@ defmodule MishkaGervaz.Table.Web.Live do
           handle_notification_action(notification, state, socket)
       end
     else
-      socket
+      touch_followed(notification, state, socket)
     end
   end
+
+  @spec touch_followed(
+          Ash.Notifier.Notification.t(),
+          State.t() | nil,
+          Phoenix.LiveView.Socket.t()
+        ) ::
+          Phoenix.LiveView.Socket.t()
+  defp touch_followed(%{resource: resource} = notification, %State{} = state, socket) do
+    ids =
+      state
+      |> followed()
+      |> Enum.filter(&(&1.resource == resource))
+      |> Enum.flat_map(&rows_to_read(&1.rows.(notification), state, &1.slide_in))
+
+    touch_rows(socket, ids)
+  end
+
+  defp touch_followed(_notification, _state, socket), do: socket
+
+  @spec followed(State.t()) :: [map()]
+  defp followed(%State{static: %{config: config}}),
+    do: (Map.get(config, :realtime) || %{}) |> Map.get(:also) |> List.wrap()
+
+  @spec rows_to_read(term() | [term()], State.t(), boolean()) :: [term()]
+  defp rows_to_read(ids, _state, true), do: ids |> List.wrap() |> Enum.map(&row_id/1)
+
+  defp rows_to_read(ids, state, false) do
+    shown = state.shown_ids || MapSet.new()
+
+    ids
+    |> List.wrap()
+    |> Enum.map(&row_id/1)
+    |> Enum.filter(&MapSet.member?(shown, &1))
+  end
+
+  @spec touch_rows(Phoenix.LiveView.Socket.t(), [term()]) :: Phoenix.LiveView.Socket.t()
+  defp touch_rows(socket, ids) do
+    state = socket.assigns.table_state
+
+    ids
+    |> Enum.uniq()
+    |> Enum.map(&struct(state.static.resource, id: &1))
+    |> read_again(socket, state)
+  end
+
+  @spec read_again([map()], Phoenix.LiveView.Socket.t(), State.t()) ::
+          Phoenix.LiveView.Socket.t()
+  defp read_again([], socket, _state), do: socket
+
+  defp read_again(records, socket, state) do
+    placed =
+      if connected?(socket),
+        do: Enum.reduce(records, socket, &queue_row(&2, &1)),
+        else: place_rows(socket, state, records)
+
+    refresh_total_unless_waiting(placed)
+  end
+
+  @spec row_id(term()) :: term()
+  defp row_id(%{id: id}), do: id
+  defp row_id(id), do: id
 
   @spec run_hook(map() | nil, atom(), list()) :: any()
   defp run_hook(hooks, hook_name, args) when is_map(hooks) do
@@ -585,15 +701,15 @@ defmodule MishkaGervaz.Table.Web.Live do
       moved = socket.assigns[:realtime_moved] || []
       moved_ids = MapSet.new(moved, & &1.id)
 
-      pending =
+      {arriving, pending} =
         (socket.assigns[:realtime_pending] || [])
-        |> Enum.reject(&MapSet.member?(moved_ids, &1.id))
         |> Enum.reverse()
+        |> Enum.split_with(&MapSet.member?(moved_ids, &1.id))
 
       socket
       |> assign(:realtime_pending, [])
       |> assign(:realtime_moved, [])
-      |> reorder_rows(moved)
+      |> reorder_rows(moved, MapSet.new(arriving, & &1.id))
       |> place_pending(pending)
       |> DataLoader.refresh_total()
     else
@@ -605,28 +721,35 @@ defmodule MishkaGervaz.Table.Web.Live do
   defp place_pending(socket, []), do: socket
   defp place_pending(socket, records), do: place_rows(socket, socket.assigns.table_state, records)
 
-  @spec reorder_rows(Phoenix.LiveView.Socket.t(), [map()]) :: Phoenix.LiveView.Socket.t()
-  defp reorder_rows(socket, []), do: socket
+  @spec reorder_rows(Phoenix.LiveView.Socket.t(), [map()], MapSet.t()) ::
+          Phoenix.LiveView.Socket.t()
+  defp reorder_rows(socket, moved, arriving \\ MapSet.new())
+
+  defp reorder_rows(socket, [], _arriving), do: socket
 
   defp reorder_rows(
          %{assigns: %{table_state: %State{loading: :loading, loading_type: :reset}}} = socket,
-         _moved
+         _moved,
+         _arriving
        ),
        do: socket
 
-  defp reorder_rows(socket, moved) do
+  defp reorder_rows(socket, moved, arriving) do
     state = socket.assigns.table_state
 
     case DataLoader.rows_in_window(state, length(moved)) do
-      {:ok, covered, next} -> draw_in_order(socket, state, covered ++ moved_out(state, next))
-      :error -> place_rows(socket, state, moved)
+      {:ok, covered, next} ->
+        draw_in_order(socket, state, covered ++ moved_out(state, next, arriving))
+
+      :error ->
+        place_rows(socket, state, moved)
     end
   end
 
-  @spec moved_out(State.t(), list()) :: list()
-  defp moved_out(state, next) do
-    shown = state.shown_ids || MapSet.new()
-    Enum.take_while(next, &MapSet.member?(shown, &1.id))
+  @spec moved_out(State.t(), list(), MapSet.t()) :: list()
+  defp moved_out(state, next, arriving) do
+    kept = MapSet.union(state.shown_ids || MapSet.new(), arriving)
+    Enum.take_while(next, &MapSet.member?(kept, &1.id))
   end
 
   @spec draw_in_order(Phoenix.LiveView.Socket.t(), State.t(), list()) ::
@@ -828,48 +951,37 @@ defmodule MishkaGervaz.Table.Web.Live do
 
   @spec subscribe_to_pubsub(State.t(), String.t()) :: :ok | nil
   defp subscribe_to_pubsub(
-         %State{static: %{config: config}, current_user: current_user},
+         %State{static: %{config: config, resource: resource}, current_user: current_user} =
+           state,
          component_id
        ) do
-    realtime = Map.get(config, :realtime, %{})
-    enabled = Map.get(realtime, :enabled, false)
+    realtime = Map.get(config, :realtime) || %{}
     pubsub = Map.get(realtime, :pubsub)
     prefix = Map.get(realtime, :prefix)
 
-    if enabled and not is_nil(pubsub) and not is_nil(prefix) do
-      topics = pubsub_topics_for_resource(prefix, current_user)
+    if Map.get(realtime, :enabled, false) and not is_nil(pubsub) do
+      also = followed(state)
 
-      for topic <- topics do
-        Phoenix.PubSub.subscribe(pubsub, topic)
-      end
+      prefixes =
+        [prefix | Enum.map(also, &followed_prefix/1)]
+        |> Enum.reject(&is_nil/1)
+        |> Enum.uniq()
 
-      Process.put({:mishka_gervaz_component, prefix}, component_id)
+      Realtime.follow(
+        component_id,
+        pubsub,
+        prefixes,
+        [resource | Enum.map(also, & &1.resource)],
+        current_user
+      )
+
+      if prefix, do: Process.put({:mishka_gervaz_component, prefix}, component_id)
     end
   end
 
-  @spec pubsub_topics_for_resource(String.t(), map() | nil) :: list(String.t())
-  defp pubsub_topics_for_resource(prefix, current_user) do
-    site_id = MishkaGervaz.Helpers.user_tenant(current_user)
-
-    case site_id do
-      nil ->
-        [
-          "#{prefix}:created",
-          "#{prefix}:updated",
-          "#{prefix}:destroyed"
-        ]
-
-      site_id when is_binary(site_id) ->
-        [
-          "#{prefix}:created",
-          "#{prefix}:updated",
-          "#{prefix}:destroyed",
-          "#{prefix}:#{site_id}:created",
-          "#{prefix}:#{site_id}:updated",
-          "#{prefix}:#{site_id}:destroyed"
-        ]
-    end
-  end
+  @spec followed_prefix(map()) :: String.t() | nil
+  defp followed_prefix(%{prefix: prefix}) when is_binary(prefix), do: prefix
+  defp followed_prefix(%{resource: resource}), do: Ash.Notifier.PubSub.Info.prefix(resource)
 
   @spec get_refresh_config(State.t()) :: map()
   defp get_refresh_config(%State{static: %{config: %{refresh: refresh}}}) when is_map(refresh) do

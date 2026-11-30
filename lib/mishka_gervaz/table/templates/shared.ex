@@ -21,6 +21,7 @@ defmodule MishkaGervaz.Table.Templates.Shared do
   use MishkaGervaz.Messages
 
   alias Phoenix.LiveView.JS
+  alias MishkaGervaz.UIAdapters.Tailwind
 
   import MishkaGervaz.Helpers,
     only: [
@@ -250,6 +251,14 @@ defmodule MishkaGervaz.Table.Templates.Shared do
         phx-debounce="300"
         class={[@field_class, "[unicode-bidi:plaintext]"]}
       />
+    </div>
+    """
+  end
+
+  defp render_toolbar_filter(%{filter: %{type: :tabs}} = assigns) do
+    ~H"""
+    <div class={["min-w-0", toolbar_tabs_class(@filter)]}>
+      {render_tabs(@filter, @state, @static)}
     </div>
     """
   end
@@ -766,6 +775,14 @@ defmodule MishkaGervaz.Table.Templates.Shared do
     """
   end
 
+  defp render_enabled_filter(%{filter: %{type: :tabs}} = assigns) do
+    ~H"""
+    <div class="min-w-0 basis-full">
+      {render_tabs(@filter, @state, @static)}
+    </div>
+    """
+  end
+
   defp render_enabled_filter(assigns) do
     filter = assigns.filter
 
@@ -915,6 +932,23 @@ defmodule MishkaGervaz.Table.Templates.Shared do
 
   defp filter_label(filter),
     do: resolve_ui_label(filter) || translate_text(Phoenix.Naming.humanize(filter.name))
+
+  # A `:tabs` filter's group, given its id, its label and the counts read so far.
+  defp render_tabs(filter, state, static) do
+    base = if is_struct(filter), do: Map.from_struct(filter), else: filter
+
+    base
+    |> Map.put(:input_id, filter_input_id(static, filter))
+    |> Map.put(:label, filter_label(filter))
+    |> Map.put(:option_counts, Map.get(state.filter_counts || %{}, filter.name))
+    |> MishkaGervaz.Table.Types.Filter.Tabs.render_input(
+      Map.get(state.filter_values, filter.name),
+      static.ui_adapter
+    )
+  end
+
+  defp toolbar_tabs_class(%{style: :segments}), do: "order-2 flex-none max-w-full"
+  defp toolbar_tabs_class(_tabs), do: "order-0 basis-full"
 
   defp filter_input_id(static, filter), do: "#{static.id}-filter-#{filter.name}"
 
@@ -1264,7 +1298,8 @@ defmodule MishkaGervaz.Table.Templates.Shared do
 
   The default table template draws it at the end of its footer row with
   `pagination do ui do load_more_at :footer end end`; a custom template draws it wherever its
-  design puts it. `label` replaces the table's `load_more_label`.
+  design puts it. `label` replaces the table's `load_more_label`. While its read runs it takes no
+  pointer and reads "Loading…" beside a spinner (`MishkaGervaz.UIAdapters.Tailwind.working/1`).
 
       <Shared.render_load_more static={@static} state={@state} myself={@myself} />
   """
@@ -1291,12 +1326,13 @@ defmodule MishkaGervaz.Table.Templates.Shared do
       data-role="gervaz-load-more"
       phx-click="load_more"
       phx-target={@myself}
-      class={
+      class={[
         @class ||
-          "h-[38px] rounded-[11px] border border-[#dcdbf5] bg-[#f2f1fc] px-[18px] text-[12.5px] font-bold text-[#4f4bcc] transition-colors hover:bg-[#e9e7fb]"
-      }
+          "h-[38px] rounded-[11px] border border-[#dcdbf5] bg-[#f2f1fc] px-[18px] text-[12.5px] font-bold text-[#4f4bcc] transition-colors hover:bg-[#e9e7fb]",
+        Tailwind.working_class()
+      ]}
     >
-      {@label}
+      <Tailwind.working label={dgettext("mishka_gervaz", "Loading…")}>{@label}</Tailwind.working>
     </button>
     """
   end
@@ -1665,9 +1701,14 @@ defmodule MishkaGervaz.Table.Templates.Shared do
           type="button"
           phx-click="load_more"
           phx-target={@myself}
-          class="h-[42px] rounded-[12px] border border-[#dcdbf5] bg-[#f2f1fc] px-[22px] text-[12.5px] font-bold text-[#4f4bcc] transition-colors hover:bg-[#e9e7fb]"
+          class={[
+            "h-[42px] rounded-[12px] border border-[#dcdbf5] bg-[#f2f1fc] px-[22px] text-[12.5px] font-bold text-[#4f4bcc] transition-colors hover:bg-[#e9e7fb]",
+            Tailwind.working_class()
+          ]}
         >
-          {@load_more_label}
+          <Tailwind.working label={dgettext("mishka_gervaz", "Loading…")}>
+            {@load_more_label}
+          </Tailwind.working>
         </button>
       </:center>
       <:trailing :if={@range_label}>{@range_label}</:trailing>
@@ -1746,9 +1787,14 @@ defmodule MishkaGervaz.Table.Templates.Shared do
         type="button"
         phx-click="load_earlier"
         phx-target={@myself}
-        class="h-[42px] rounded-[12px] border border-[#dcdbf5] bg-[#f2f1fc] px-[22px] text-[12.5px] font-bold text-[#4f4bcc] transition-colors hover:bg-[#e9e7fb]"
+        class={[
+          "h-[42px] rounded-[12px] border border-[#dcdbf5] bg-[#f2f1fc] px-[22px] text-[12.5px] font-bold text-[#4f4bcc] transition-colors hover:bg-[#e9e7fb]",
+          Tailwind.working_class()
+        ]}
       >
-        {dgettext("mishka_gervaz", "Load earlier")}
+        <Tailwind.working label={dgettext("mishka_gervaz", "Loading…")}>
+          {dgettext("mishka_gervaz", "Load earlier")}
+        </Tailwind.working>
       </button>
     </div>
     """
@@ -1864,9 +1910,11 @@ defmodule MishkaGervaz.Table.Templates.Shared do
   @doc """
   Where the reader is in a `:load_more` or `:infinite` list: `Showing 1–40 of 136`, from the first
   row shown to the last, of the table's total. A list opened at page 3 of 20-row pages starts at 41
-  until Load earlier brings the pages before it. The last row is `state.next_offset`, the end of the
-  rows the view shows, so a row the view took out is not counted. A page past the last reads
-  `Showing 0 of 136`.
+  until Load earlier brings the pages before it. The last row counts the rows the view shows from
+  the first one on, as `table_counts/1` counts them, so a row that came in over realtime or moved
+  into the list counts and a row the view took out does not. Before a load has counted any row it
+  is `state.next_offset`, the end of the rows read, or the end of the page. A page past the last
+  reads `Showing 0 of 136`.
 
   `nil` when the table keeps no count (`show_total false`) or holds no rows.
   """
@@ -1882,7 +1930,7 @@ defmodule MishkaGervaz.Table.Templates.Shared do
       when is_integer(total) and total > 0 and is_integer(page) and is_integer(first_page) do
     page_size = state.current_page_size || state.static.page_size
     first = (first_page - 1) * page_size + 1
-    last = min(shown_end(state, page_size), total)
+    last = min(shown_end(state, first, page_size), total)
 
     case first <= last and not MishkaGervaz.Table.Web.Renderer.past_last_page?(state) do
       true ->
@@ -1899,11 +1947,19 @@ defmodule MishkaGervaz.Table.Templates.Shared do
 
   def range_label(_state), do: nil
 
-  @spec shown_end(map(), pos_integer()) :: non_neg_integer()
-  defp shown_end(%{next_offset: offset}, _page_size) when is_integer(offset) and offset > 0,
+  @spec shown_end(map(), pos_integer(), pos_integer()) :: non_neg_integer()
+  defp shown_end(state, first, page_size) do
+    case shown_count(state) do
+      0 -> read_end(state, page_size)
+      shown -> first - 1 + shown
+    end
+  end
+
+  @spec read_end(map(), pos_integer()) :: non_neg_integer()
+  defp read_end(%{next_offset: offset}, _page_size) when is_integer(offset) and offset > 0,
     do: offset
 
-  defp shown_end(%{page: page}, page_size), do: page * page_size
+  defp read_end(%{page: page}, page_size), do: page * page_size
 
   defp render_page_size_selector(assigns) do
     ~H"""
@@ -2279,6 +2335,10 @@ defmodule MishkaGervaz.Table.Templates.Shared do
   @doc """
   Renders the empty state with configurable message, icon, and action.
 
+  It draws the `empty_state` assign, which the template reads from `static.config.empty_state`:
+  the table's, or the mounted view's own when that view sets one
+  (`MishkaGervaz.Table.Web.State.apply_view/2`).
+
   On a page past the table's last one (`MishkaGervaz.Table.Web.Renderer.past_last_page?/1`) it
   says the page has no rows and its action is a button that opens page 1, in place of the
   configured message and action.
@@ -2478,6 +2538,7 @@ defmodule MishkaGervaz.Table.Templates.Shared do
 
   Returns `{visible_chips, has_any_active_filters}` where:
   - `visible_chips` excludes `visible: false` filters (hidden from UI but still active in state)
+    and `:tabs` filters, whose chosen tab already shows the value
   - `has_any_active_filters` is true if any filter has a value (including hidden ones)
 
   Use `has_any_active_filters` for the "Clear all" button visibility so users can always
@@ -2493,7 +2554,8 @@ defmodule MishkaGervaz.Table.Templates.Shared do
     chips =
       all_active
       |> Enum.reject(fn {name, _v} ->
-        match?(%{visible: false}, Enum.find(static.filters, &(&1.name == name)))
+        match?(%{visible: false}, Enum.find(static.filters, &(&1.name == name))) or
+          match?(%{type: :tabs}, Enum.find(static.filters, &(&1.name == name)))
       end)
       |> Enum.map(fn {name, value} ->
         filter = Enum.find(static.filters, &(&1.name == name))

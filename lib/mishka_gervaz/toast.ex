@@ -109,7 +109,14 @@ defmodule MishkaGervaz.Toast do
 
   @doc """
   Draws the page's toasts in a polite live region at the bottom of the screen, at its end side
-  (above the bottom edge on a phone), each with the UI adapter's `toast/1`.
+  (above the bottom edge on a phone), each with the UI adapter's `toast/1`. The container is the
+  one live region: a toast inside it is not a region of its own, so a screen reader reads it once.
+
+  While a drawer or a bottom sheet of `MishkaGervaz.UIAdapters.Tailwind` is open (its `<body>`
+  carries `data-gervaz-panel`), the toasts rise to 108px from the bottom, above the panel's foot
+  and the submit row of a gervaz form in it (71px and 95px tall from the bottom edge), so a toast
+  never covers the panel's buttons. A window in the middle of the screen lifts them only below
+  640px, where it is a bottom sheet.
 
   ## Attributes
     * `:toasts` - the toasts, the page's `@gervaz_toasts`
@@ -126,7 +133,10 @@ defmodule MishkaGervaz.Toast do
     <div
       id={@id}
       aria-live="polite"
-      class="pointer-events-none fixed bottom-6 end-6 z-[70] flex flex-col items-end gap-2 max-[640px]:bottom-4 max-[640px]:start-3 max-[640px]:end-3"
+      class={[
+        "pointer-events-none fixed bottom-6 end-6 z-[70] flex flex-col items-end gap-2 max-[640px]:bottom-4 max-[640px]:start-3 max-[640px]:end-3",
+        "[body[data-gervaz-panel=drawer]_&]:bottom-[108px] [body[data-gervaz-panel=sheet]_&]:bottom-[108px] max-[640px]:[body[data-gervaz-panel=window]_&]:bottom-[108px]"
+      ]}
     >
       <.dynamic_component
         :for={toast <- @toasts || []}

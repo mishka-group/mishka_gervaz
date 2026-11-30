@@ -299,6 +299,12 @@ defmodule MishkaGervaz.DSL.BulkActionsTest do
       assert ui.label == "Delete Selected"
     end
 
+    test "ui loading_label key is configured" do
+      actions = ResourceInfo.table_bulk_actions(ComplexTestResource)
+      action = Enum.find(actions, &(&1.name == :bulk_delete))
+      assert get_ui(action).loading_label == "Deleting…"
+    end
+
     test "ui icon key is configured" do
       actions = ResourceInfo.table_bulk_actions(ComplexTestResource)
       action = Enum.find(actions, &(&1.name == :bulk_delete))

@@ -10,6 +10,7 @@ defmodule MishkaGervaz.Table.Web.ViewsTest do
   import Phoenix.LiveViewTest
 
   alias MishkaGervaz.Resource.Info.Table, as: Info
+  alias MishkaGervaz.Table.Web.DataLoader.PaginationHandler.Default, as: PaginationHandler
   alias MishkaGervaz.Table.Web.State
   alias MishkaGervaz.Test.Resources.ViewedOrder
 
@@ -73,6 +74,14 @@ defmodule MishkaGervaz.Table.Web.ViewsTest do
     |> Enum.map(&LazyHTML.text/1)
   end
 
+  defp empty_text(view, table) do
+    view
+    |> render()
+    |> LazyHTML.from_fragment()
+    |> LazyHTML.query("##{table}")
+    |> LazyHTML.text()
+  end
+
   describe "the config" do
     test "the view has its own columns and the table keeps its own" do
       assert Enum.map(Info.columns(ViewedOrder), & &1.name) == [:number, :customer, :total]
@@ -100,6 +109,36 @@ defmodule MishkaGervaz.Table.Web.ViewsTest do
       assert refunds.static.view == :refunds
       assert refunds.sort_fields == [amount_refunded: :desc]
       assert refunds.static.sortable_columns == [:amount_refunded]
+    end
+
+    test "a view with its own empty state puts it in the config, a view without one keeps the table's" do
+      table = State.init("orders", ViewedOrder, @master)
+
+      assert %{message: "No orders found", icon: "hero-shopping-bag"} =
+               table.static.config.empty_state
+
+      assert %{message: "No order yet.", icon: nil, action: nil} =
+               State.apply_view(table, :latest).static.config.empty_state
+
+      assert State.apply_view(table, :refunds).static.config.empty_state ==
+               table.static.config.empty_state
+
+      assert Info.view(ViewedOrder, :refunds).empty_state == nil
+    end
+
+    test "a view with show_total false keeps no total and asks for no count, a view without it keeps the table's" do
+      table = State.init("orders", ViewedOrder, @master)
+      latest = State.apply_view(table, :latest)
+      refunds = State.apply_view(table, :refunds)
+
+      assert table.static.pagination_ui.show_total
+      refute latest.static.pagination_ui.show_total
+      assert refunds.static.pagination_ui == table.static.pagination_ui
+      assert Info.view(ViewedOrder, :refunds).show_total == nil
+
+      refute PaginationHandler.count_requested?(latest, :load_more)
+      assert PaginationHandler.count_requested?(table, :load_more)
+      assert PaginationHandler.count_requested?(latest, :numbered)
     end
 
     test "a view the resource does not declare is refused" do
@@ -139,6 +178,18 @@ defmodule MishkaGervaz.Table.Web.ViewsTest do
 
       assert [third] = rows(view, "refunds")
       assert third =~ "Broken"
+    end
+
+    test "with no rows, a view with its own empty text shows it and a view without one shows the table's",
+         %{orders: orders} do
+      Enum.each(orders, &Ash.destroy!/1)
+      view = open()
+
+      assert empty_text(view, "latest") =~ "No order yet."
+      refute empty_text(view, "latest") =~ "No orders found"
+
+      assert empty_text(view, "refunds") =~ "No orders found"
+      assert empty_text(view, "orders") =~ "No orders found"
     end
 
     test "the table itself still reads every row" do

@@ -158,6 +158,102 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
     end
   end
 
+  # A SEARCH THAT MATCHES NOTHING reads the empty text: the picked option, which comes from
+  # `selected_options` and not from the search, is listed only while nothing is typed or when its
+  # label holds the text.
+  describe "a search select searched while an option is picked" do
+    defp searched_select(search_term, options) do
+      %{
+        __changed__: nil,
+        name: :product,
+        field: nil,
+        options: options,
+        selected_options: [{"Starter kit", "p1"}],
+        value: "p1",
+        search_term: search_term,
+        disabled: false,
+        dropdown_open?: true,
+        empty_text: "Nothing matches"
+      }
+      |> Tailwind.search_select()
+      |> rendered_to_string()
+    end
+
+    test "a search that finds nothing reads the empty text, not the picked option" do
+      html = searched_select("zzz", [])
+
+      assert html =~ "Nothing matches"
+      refute html =~ ~s(phx-value-id="p1")
+    end
+
+    test "with no search the picked option leads the list" do
+      html = searched_select(nil, [{"Pro kit", "p2"}])
+
+      assert html =~ ~s(phx-value-id="p1")
+      refute html =~ "Nothing matches"
+    end
+
+    test "a search the picked label matches, or one that found it, keeps it listed" do
+      assert searched_select("starter", []) =~ ~s(phx-value-id="p1")
+      assert searched_select("kit", [{"Starter kit", "p1"}]) =~ ~s(phx-value-id="p1")
+    end
+  end
+
+  describe "a multi select searched while options are picked" do
+    defp searched_multi(search_term, options) do
+      html =
+        %{
+          __changed__: nil,
+          name: "products",
+          filter_name: :products,
+          table_id: "coupon",
+          options: options,
+          selected: ["p1"],
+          selected_options: [{"Starter kit", "p1"}],
+          search_term: search_term,
+          show_selected: true,
+          dropdown_open?: true,
+          empty_text: "Nothing matches"
+        }
+        |> Tailwind.multi_select()
+        |> rendered_to_string()
+
+      {html, LazyHTML.from_fragment(html)}
+    end
+
+    defp listed_ids(doc),
+      do: doc |> LazyHTML.query("[role=listbox] [role=option]") |> LazyHTML.attribute("id")
+
+    test "a search that finds nothing reads the empty text, and the chip still shows the pick" do
+      {html, doc} = searched_multi("zzz", [])
+
+      assert listed_ids(doc) == []
+      assert html =~ "Nothing matches"
+
+      assert doc |> LazyHTML.query("[data-role=gervaz-multi-selected]") |> LazyHTML.text() =~
+               "Starter kit"
+    end
+
+    test "with no search the pick leads the list" do
+      {html, doc} = searched_multi(nil, [{"Pro kit", "p2"}])
+
+      assert listed_ids(doc) == [
+               "multi-select-coupon-products-list-p1",
+               "multi-select-coupon-products-list-p2"
+             ]
+
+      refute html =~ "Nothing matches"
+    end
+
+    test "a search the pick's label holds, or one that found it, keeps it listed" do
+      {_html, doc} = searched_multi("starter", [])
+      assert listed_ids(doc) == ["multi-select-coupon-products-list-p1"]
+
+      {_html, doc} = searched_multi("kit", [{"Starter kit", "p1"}])
+      assert listed_ids(doc) == ["multi-select-coupon-products-list-p1"]
+    end
+  end
+
   describe "a search select read by its roles" do
     defp open_select(value) do
       %{
@@ -266,20 +362,39 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
     end
 
     test "the hook is shipped as colocated JavaScript the host bundles" do
-      [hook] =
-        Path.wildcard(
-          Path.join([
-            Mix.Project.build_path(),
-            "phoenix-colocated/mishka_gervaz/MishkaGervaz.UIAdapters.Tailwind/*.js"
-          ])
-        )
-
-      js = File.read!(hook)
+      [js] =
+        [
+          Mix.Project.build_path(),
+          "phoenix-colocated/mishka_gervaz/MishkaGervaz.UIAdapters.Tailwind/*.js"
+        ]
+        |> Path.join()
+        |> Path.wildcard()
+        |> Enum.map(&File.read!/1)
+        |> Enum.filter(&(&1 =~ "gervaz-relation-list"))
 
       for key <-
-            ~w(ArrowDown ArrowUp Enter Escape stopPropagation aria-activedescendant preventDefault scrollIntoView) do
+            ~w(ArrowDown ArrowUp Enter Escape stopPropagation aria-activedescendant aria-multiselectable preventDefault scrollIntoView) do
         assert js =~ key, "the hook does not handle #{key}"
       end
+    end
+
+    # A window listener in the capture phase runs before LiveView's window bindings, so a drawer
+    # around the form never hears the Escape that closed the list, wherever the focus is.
+    test "the hook stops Escape on the window ahead of LiveView only while its list is open" do
+      [js] =
+        [
+          Mix.Project.build_path(),
+          "phoenix-colocated/mishka_gervaz/MishkaGervaz.UIAdapters.Tailwind/*.js"
+        ]
+        |> Path.join()
+        |> Path.wildcard()
+        |> Enum.map(&File.read!/1)
+        |> Enum.filter(&(&1 =~ "gervaz-relation-list"))
+
+      assert js =~ ~s|window.addEventListener("keydown", this.escape, true)|
+      assert js =~ ~s|window.removeEventListener("keydown", this.escape, true)|
+      assert js =~ "stopImmediatePropagation"
+      assert js =~ "destroyed()"
     end
 
     test "Escape closes the open list" do
@@ -449,6 +564,43 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
 
     test "and a table filter, which does not ask, shows none" do
       refute multi(%{}) =~ "gervaz-multi-selected"
+    end
+
+    test "its input is a combobox over the listbox it opens, as a search select's is" do
+      list = "multi-select-entry-region_ids-list"
+      input = "input[name=_search_region_ids]"
+
+      for open? <- [true, false] do
+        html =
+          %{id: "entry-form_region_ids", dropdown_open?: open?, selected: ["1"]}
+          |> Map.put(:options, [{"North", "1"}, {"South", "3"}])
+          |> multi()
+          |> LazyHTML.from_fragment()
+
+        assert attrs(html, input, "role") == ["combobox"]
+        assert attrs(html, input, "aria-autocomplete") == ["list"]
+        assert attrs(html, input, "aria-haspopup") == ["listbox"]
+        assert attrs(html, input, "aria-controls") == [list]
+        assert attrs(html, input, "aria-expanded") == [to_string(open?)]
+        assert attrs(html, "##{list}", "role") == if(open?, do: ["listbox"], else: [])
+      end
+    end
+
+    test "its open list says it takes many, and each option whether it is picked" do
+      list = "multi-select-entry-region_ids-list"
+
+      html =
+        %{id: "entry-form_region_ids", dropdown_open?: true, selected: ["1"]}
+        |> Map.put(:options, [{"North", "1"}, {"South", "3"}])
+        |> multi()
+        |> LazyHTML.from_fragment()
+
+      assert attrs(html, "##{list}", "aria-multiselectable") == ["true"]
+      assert attrs(html, "##{list}", "aria-labelledby") == ["entry-form_region_ids-label"]
+      assert attrs(html, "##{list} button", "role") == ["option", "option"]
+      assert attrs(html, "[role=option][aria-selected=true]", "phx-value-id") == ["1"]
+      assert attrs(html, "[role=option][aria-selected=false]", "phx-value-id") == ["3"]
+      assert attrs(html, "[role=option]", "id") == ["#{list}-1", "#{list}-3"]
     end
   end
 
@@ -660,6 +812,43 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
       end
     end
 
+    # A sheet's body scrolls under its sticky Cancel and Save, so an open list floating over the body
+    # hung past it and covered them on a phone; inside a panel's body it takes its place in the flow.
+    test "inside a panel's body takes its place in the flow, so it never covers the panel's buttons" do
+      for fun <- [:search_select, :multi_select, :load_more_select] do
+        [list] =
+          relation(fun, %{dropdown_open?: true})
+          |> LazyHTML.from_fragment()
+          |> LazyHTML.query("[data-role=gervaz-relation-list]")
+          |> Enum.to_list()
+
+        classes = list |> LazyHTML.attribute("class") |> hd() |> String.split()
+
+        assert "absolute" in classes, "#{fun} floats elsewhere"
+        assert "in-data-[role=gervaz-panel-body]:static" in classes, "#{fun}"
+        assert "in-data-[role=gervaz-panel-body]:max-h-60" in classes, "#{fun}"
+      end
+    end
+
+    # The body scrolls the list into view as it opens and a new chip as it is added, above the
+    # panel's sticky buttons, so neither sits under them until the body is scrolled by hand.
+    test "the hook scrolls an opened list and a new chip into view inside a panel's body" do
+      [js] =
+        [
+          Mix.Project.build_path(),
+          "phoenix-colocated/mishka_gervaz/MishkaGervaz.UIAdapters.Tailwind/*.js"
+        ]
+        |> Path.join()
+        |> Path.wildcard()
+        |> Enum.map(&File.read!/1)
+        |> Enum.filter(&(&1 =~ "gervaz-relation-list"))
+
+      assert js =~ ~s|closest("[data-role=gervaz-panel-body]")|
+      assert js =~ ~s|querySelector("[data-role=gervaz-multi-selected]")|
+      assert js =~ ~s|list.scrollIntoView({ block: "nearest" })|
+      assert js =~ ~s|chips.scrollIntoView({ block: "nearest" })|
+    end
+
     test "wraps a long name in its open list instead of scrolling it sideways" do
       long = String.duplicate("Averyveryverylongregionname", 4)
 
@@ -669,6 +858,19 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
         assert html =~ "overflow-x-hidden overflow-y-auto", "#{fun}"
         refute html =~ ~r/\boverflow-auto\b/, "#{fun}"
         assert html =~ ~r/class="[^"]*break-words[^"]*"[^>]*>\s*(<[^>]*>\s*)*#{long}/, "#{fun}"
+      end
+    end
+
+    test "an empty open list reads the caller's empty_text, or No records found" do
+      for fun <- [:search_select, :multi_select, :load_more_select] do
+        empty = %{dropdown_open?: true, options: []}
+
+        assert relation(fun, empty) =~ "No records found", "#{fun}"
+        assert relation(fun, Map.put(empty, :empty_text, nil)) =~ "No records found", "#{fun}"
+
+        html = relation(fun, Map.put(empty, :empty_text, "No sites yet"))
+        assert html =~ "No sites yet", "#{fun}"
+        refute html =~ "No records found", "#{fun}"
       end
     end
 
@@ -690,6 +892,55 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
       assert html =~ "[&quot;aria-expanded&quot;,&quot;true&quot;]"
       assert html =~ "[&quot;aria-expanded&quot;,&quot;false&quot;]"
     end
+
+    # A combobox looked like a plain text field: nothing said a list of picks sat under it.
+    test "a combobox draws the select's chevron after its input, with room kept for it" do
+      html =
+        relation(:combobox, %{
+          id: "f-lang",
+          field_name: :lang,
+          target: nil,
+          phx_debounce: 300,
+          value: "en",
+          options: [{"English", "en"}, {"French", "fr"}]
+        })
+
+      doc = LazyHTML.from_fragment(html)
+      box = LazyHTML.query(doc, "#combobox-dropdown-entry-lang-box")
+
+      assert box |> LazyHTML.query("input + svg[aria-hidden=true]") |> Enum.count() == 1
+      assert box |> LazyHTML.query("svg path[d='m6 9 6 6 6-6']") |> Enum.count() == 1
+      assert [class] = attrs(doc, "input[type=text]", "class")
+      assert class =~ "pe-[32px]!"
+    end
+
+    test "a combobox is a combobox over a listbox, as a search select is" do
+      html =
+        relation(:combobox, %{
+          id: "f-lang",
+          field_name: :lang,
+          target: nil,
+          phx_debounce: 300,
+          value: "fr",
+          options: [{"English", "en"}, {"French", "fr"}]
+        })
+        |> LazyHTML.from_fragment()
+
+      input = "input[type=text]"
+      assert attrs(html, input, "role") == ["combobox"]
+      assert attrs(html, input, "aria-haspopup") == ["listbox"]
+      assert attrs(html, input, "aria-expanded") == ["false"]
+      assert attrs(html, input, "aria-controls") == ["combobox-dropdown-entry-lang"]
+      assert attrs(html, input, "data-free-text") == [""]
+
+      assert attrs(html, "#combobox-dropdown-entry-lang", "role") == ["listbox"]
+      assert attrs(html, "#combobox-dropdown-entry-lang", "aria-labelledby") == ["f-lang-label"]
+
+      assert attrs(html, "[role=option]", "id") ==
+               ["combobox-dropdown-entry-lang-0", "combobox-dropdown-entry-lang-1"]
+
+      assert attrs(html, "[role=option]", "aria-selected") == ["false", "true"]
+    end
   end
 
   describe "a string list in a form" do
@@ -701,9 +952,104 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
                ~r/<div data-role="gervaz-list-add" class="flex h-11 items-center">\s*<button[^>]*phx-click="add_list_item"/
     end
 
+    test "its add button reads its label once, with no icon adding a second plus" do
+      html =
+        render(:string_list_input, %{
+          items: [],
+          field_name: "images",
+          add_label: "+ Add an image"
+        })
+
+      [button] =
+        html
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("[data-role=gervaz-list-add] button")
+        |> Enum.to_list()
+
+      assert button |> LazyHTML.text() |> String.trim() == "+ Add an image"
+      assert button |> LazyHTML.query(".hero-plus") |> Enum.empty?()
+    end
+
     test "under the items it holds, and nowhere when the list is switched off" do
       assert list(["https://a.test"]) =~ ~s(data-role="gervaz-list-add")
       refute list(["https://a.test"], true) =~ ~s(data-role="gervaz-list-add")
+    end
+
+    # Add leaves the choice to the server, which holds the typed row's change by then: the press
+    # always asks for a row, and a raised focus mark puts the cursor in the empty last row.
+    test "Add always asks the server, even with the last row empty" do
+      html =
+        render(:string_list_input, %{items: ["/a.png", ""], field_name: "images", table_id: "p"})
+
+      assert html
+             |> LazyHTML.from_fragment()
+             |> LazyHTML.query("[data-role=gervaz-list-add] button")
+             |> LazyHTML.attribute("phx-click") == ["add_list_item"]
+
+      refute html =~ "-focus-"
+    end
+
+    test "a focus mark puts the cursor in the last row, under a new id for each count" do
+      html =
+        render(:string_list_input, %{
+          items: ["/a.png", ""],
+          field_name: "images",
+          table_id: "p",
+          focus_mark: 2
+        })
+
+      [mounted] =
+        html
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("#string-list-p-images-focus-2[hidden]")
+        |> LazyHTML.attribute("phx-mounted")
+
+      assert [["focus", %{"to" => "#string-list-p-images-1 input"}]] = Jason.decode!(mounted)
+    end
+
+    test "is off at the field's most items, and says how many it takes" do
+      full =
+        render(:string_list_input, %{
+          items: ["/a.png", "/b.png"],
+          field_name: "images",
+          max_items: 2
+        })
+
+      room = render(:string_list_input, %{items: ["/a.png"], field_name: "images", max_items: 2})
+
+      off? = fn html ->
+        html
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("[data-role=gervaz-list-add] button[disabled]")
+        |> Enum.count() == 1
+      end
+
+      assert off?.(full)
+      assert full =~ "Up to 2"
+      refute off?.(room)
+      refute room =~ "Up to 2"
+    end
+  end
+
+  # A key list row keeps what the record holds, so a price row opened for edit hands its amount to
+  # the input as a `Decimal`, which HTML cannot draw.
+  describe "a value that is a number" do
+    test "a Decimal is drawn as its plain digits in every input that takes a value" do
+      for fun <- [:text_input, :password_input, :number_input, :range_input, :textarea] do
+        html = render(fun, %{value: Decimal.new("12.50")})
+
+        assert html =~ "12.50", "#{fun} does not draw the Decimal"
+      end
+    end
+
+    test "a Decimal is never drawn in exponent form" do
+      assert render(:number_input, %{value: Decimal.new("1E+3")}) =~ ~s(value="1000")
+      assert render(:number_input, %{value: Decimal.new("0.0000001")}) =~ ~s(value="0.0000001")
+    end
+
+    test "an integer and a float are drawn as their text" do
+      assert render(:number_input, %{value: 7}) =~ ~s(value="7")
+      assert render(:number_input, %{value: 2.5}) =~ ~s(value="2.5")
     end
   end
 end

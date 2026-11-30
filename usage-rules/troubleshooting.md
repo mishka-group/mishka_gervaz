@@ -25,7 +25,7 @@ that failed. Spark prints it as a **compile warning**: plain `mix compile` goes 
 | `Dropdown :x requires a ui block with label` / `requires a label in ui block` | | add `ui do label fn -> … end end` |
 | `archive section requires AshArchival.Resource extension` | an `archive` block on a non-archival resource | add the extension, or delete the block |
 | `AshArchival.Resource is in the resource extensions, but no archive configuration is defined.` | the reverse | add `archive do … end` on the resource or the domain |
-| `realtime prefix is required when enabled.` | `realtime` without `prefix` | add `prefix "posts"`, or `enabled false` |
+| `realtime prefix is required when enabled, unless …` | `realtime` without `prefix` | add `prefix "posts"`, an `also`, or `enabled false` |
 | `UI adapter module … is not loaded` / `PubSub module … is not loaded` | typo or missing dependency | check the module name |
 | pagination errors (`page_size`, `page_size_options`, `type`, `max_page_size`) | see [table/pagination.md](table/pagination.md) | `page_size ∈ options`, `max_page_size ≥ max(options)` |
 | `Duplicate notice names: …` / `Notice \`x\`: invalid notice position …` | | copy the position from [table/layout.md](table/layout.md) |
@@ -68,7 +68,7 @@ that failed. Spark prints it as a **compile warning**: plain `mix compile` goes 
 | no rows after adding a route param | a path param whose name matches an attribute became a filter. See [table/identity.md](table/identity.md) |
 | a bulk-action flash never appears | `Phoenix.LiveView.put_flash/3` from inside the component — use `BulkActionHooks.put_flash/3` **and** add the `{:put_flash, kind, msg}` bridge |
 | the table never auto-refreshes | the parent does not forward `:gervaz_refresh` |
-| realtime updates never arrive | the parent does not forward `%Phoenix.Socket.Broadcast{}`, or `realtime.prefix` does not match the resource's `pub_sub` topic |
+| realtime updates never arrive | the page neither attaches `MishkaGervaz.Table.Realtime.attach/2` nor forwards `%Phoenix.Socket.Broadcast{}`, or `realtime.prefix` does not match the resource's `pub_sub` topic |
 | URL filters are ignored | `handle_params` does not call `UrlSync.decode/3`, or `url_state` is not passed to the component |
 | load-more loses earlier pages in a custom template | the template groups rows and needs `keep_loaded_records true` |
 | the form renders no fields | the mode is denied by `source.access`, leaving `loading: :denied` |

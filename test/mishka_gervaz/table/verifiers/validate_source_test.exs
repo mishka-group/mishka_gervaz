@@ -231,6 +231,56 @@ defmodule MishkaGervaz.Verifiers.ValidateSourceTest do
       refute output =~ "[MishkaGervaz.Test.#{module_name}]"
     end
 
+    test "realtime that only follows another resource compiles without a prefix" do
+      unique_id = System.unique_integer([:positive])
+      module_name = "RealtimeAlsoOnly#{unique_id}"
+
+      code = """
+      defmodule MishkaGervaz.Test.#{module_name} do
+        use Ash.Resource,
+          domain: MishkaGervaz.Test.Domain,
+          extensions: [MishkaGervaz.Resource],
+          data_layer: Ash.DataLayer.Ets
+
+        attributes do
+          uuid_primary_key :id
+          attribute :name, :string, allow_nil?: false, public?: true
+        end
+
+        actions do
+          defaults [:read, :destroy, create: :*, update: :*]
+          read :master_read
+          read :master_get
+          read :tenant_read
+        end
+
+        mishka_gervaz do
+          table do
+            identity do
+              name :realtime_also_only
+              route "/admin/realtime-also-only"
+            end
+
+            columns do
+              column :name
+            end
+
+            realtime do
+              also MishkaGervaz.Test.Web.TallyMark, rows: fn n -> n.data.item_id end
+            end
+          end
+        end
+      end
+      """
+
+      output =
+        ExUnit.CaptureIO.capture_io(:stderr, fn ->
+          Code.compile_string(code)
+        end)
+
+      refute output =~ "[MishkaGervaz.Test.#{module_name}]"
+    end
+
     test "no realtime section compiles successfully" do
       config = ResourceInfo.table_config(Post)
       # Post has realtime enabled: false in source

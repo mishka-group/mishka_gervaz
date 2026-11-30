@@ -57,7 +57,11 @@ defmodule MishkaGervaz.Table.Templates.PaginationRowTest do
 
       assert has?(leading, "select[name='size']")
       assert has?(center, "button[phx-click='load_more']")
-      assert text(center) == "Load More Posts"
+
+      assert text(LazyHTML.query(center, ~s|[data-role="gervaz-working-idle"]|)) ==
+               "Load More Posts"
+
+      assert text(LazyHTML.query(center, ~s|[data-role="gervaz-working-busy"]|)) == "Loading…"
       assert text(trailing) == "Showing 1–20 of 50"
     end
 
@@ -141,6 +145,18 @@ defmodule MishkaGervaz.Table.Templates.PaginationRowTest do
     test "leaves out the rows the view took out of the list" do
       assert Shared.range_label(state(page: 2, total_count: 73, next_offset: 38)) ==
                "Showing 1–38 of 73"
+    end
+
+    test "counts the rows the view shows, a row that came in over realtime too" do
+      read = state(page: 1, total_count: 3, next_offset: 2, shown_ids: MapSet.new(~w(a b)))
+      assert Shared.range_label(read) == "Showing 1–2 of 3"
+
+      arrived = %{read | shown_ids: MapSet.put(read.shown_ids, "c")}
+      assert Shared.range_label(arrived) == "Showing 1–3 of 3"
+
+      opened = state(page: 3, first_page: 3, total_count: 136, next_offset: 60)
+      shown = MapSet.new(1..21)
+      assert Shared.range_label(%{opened | shown_ids: shown}) == "Showing 41–61 of 136"
     end
 
     test "counts the page slots before a load sets where the rows end" do

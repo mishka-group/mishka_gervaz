@@ -24,4 +24,26 @@ defmodule MishkaGervaz.DSL.RealtimeTest do
       assert is_map(config.realtime)
     end
   end
+
+  describe "also" do
+    test "keeps each followed resource with its rows function, prefix and slide_in" do
+      config = ResourceInfo.table_config(MishkaGervaz.Test.Web.TallyItem)
+
+      assert [
+               %{
+                 resource: MishkaGervaz.Test.Web.TallyMark,
+                 rows: rows,
+                 prefix: nil,
+                 slide_in: false
+               },
+               %{resource: MishkaGervaz.Test.Web.TallyBadge, prefix: nil, slide_in: true}
+             ] = config.realtime.also
+
+      assert rows.(%{data: %{item_id: "item-1"}}) == "item-1"
+    end
+
+    test "is empty for a table that follows no other resource" do
+      assert ResourceInfo.table_config(Post).realtime.also == []
+    end
+  end
 end

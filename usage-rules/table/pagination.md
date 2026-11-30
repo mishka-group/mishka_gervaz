@@ -116,8 +116,9 @@ A custom template draws the same button where its design puts it with
 
 ## `show_total` costs a COUNT
 
-`show_total` defaults to **true** and issues a count query. Turn it off for a data layer that
-cannot count (`Ash.DataLayer.Simple` raises "Aggregate queries not supported"), or where the
+`show_total` defaults to **true** and issues a count query. A first page that holds every row
+of the list skips it: the total is the number of rows read, so a short list costs one query.
+Turn it off for a data layer that cannot count (`Ash.DataLayer.Simple` raises "Aggregate queries not supported"), or where the
 design shows no total:
 
 ```elixir

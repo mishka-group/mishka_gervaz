@@ -127,6 +127,34 @@ defmodule MishkaGervaz.Table.Types.Action.ActionMarkupTest do
     end
   end
 
+  describe "a button action reads its ui loading_label while its event runs" do
+    test "in every type that sends the server an event, Working… without one" do
+      for {type, extra} <- [
+            {Destroy, %{}},
+            {PermanentDestroy, %{}},
+            {Unarchive, %{}},
+            {Update, %{event: "approve"}},
+            {Event, %{event: "ping", payload: nil}},
+            {Edit, %{js: nil}}
+          ] do
+        action = Map.merge(%{ui: %{label: "Go"}, confirm: nil, name: :go}, extra)
+        own = put_in(action, [:ui, :loading_label], "Going…")
+
+        assert busy(type.render(%{}, own, @record, @ui, @target)) == "Going…", inspect(type)
+        assert busy(type.render(%{}, action, @record, @ui, @target)) == "Working…", inspect(type)
+      end
+    end
+
+    defp busy(rendered) do
+      rendered
+      |> html()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query(~s|[data-role="gervaz-working-busy"]|)
+      |> LazyHTML.text()
+      |> String.trim()
+    end
+  end
+
   describe "a link action" do
     test "writes an anchor and nothing else" do
       action = %{ui: %{label: "Open"}, name: :show_link, path: fn record -> "/x/#{record.id}" end}

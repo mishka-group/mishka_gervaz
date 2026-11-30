@@ -20,17 +20,26 @@ defmodule MishkaGervaz.Test.Web.Router do
       the table's drawer.
     * `/ledger` — the same page with a multi-tenant table of `MishkaGervaz.Test.Web.LedgerItem`,
       read by a master, or with `?site=<id>` by that site's admin.
+    * `/tally` — the same page with a table of `MishkaGervaz.Test.Web.TallyItem`, which follows
+      `MishkaGervaz.Test.Web.TallyMark` and `MishkaGervaz.Test.Web.TallyBadge` over realtime.
+    * `/queue` — the same page with a table of `MishkaGervaz.Test.Web.QueueItem`, with `:tabs`
+      filters that count their options.
     * `/orders` — `MishkaGervaz.Test.Web.ViewsPageLive`, a table and a named view of it on one page.
     * `/wizard` — `MishkaGervaz.Test.Web.FormPageLive`, a page with the wizard form of
       `MishkaGervaz.Test.Web.WizardItem`.
     * `/plans` — `MishkaGervaz.Test.Web.PlanPageLive`, a page with the form of
       `MishkaGervaz.Test.Web.PlanItem`.
     * `/plans/drawer` — the same page with the form in a drawer.
+    * `/steps` — `MishkaGervaz.Test.Web.StepPageLive`, a page with the wizard of
+      `MishkaGervaz.Test.Web.StepItem`, whose steps save.
     * `/toasts` — `MishkaGervaz.Test.Web.ToastPageLive`, a page that pushes toasts.
     * `/placed` — `MishkaGervaz.Test.Web.PlacedPageLive`, a page that places the groups of
       `MishkaGervaz.Test.Web.PlacedItem`'s form in its own cards.
     * `/rules` — `MishkaGervaz.Test.Web.RulePageLive`, a page with the form of
       `MishkaGervaz.Test.Web.RuleItem`, whose fields each carry a rule.
+    * `/crates` — `MishkaGervaz.Test.Web.CratePageLive`, a page with the form of
+      `MishkaGervaz.Test.Web.CrateItem`, whose upload takes a file of any type.
+    * `/crates/drawer` — the same page with the form in a drawer whose close the page decides.
   """
 
   use Phoenix.Router
@@ -54,12 +63,17 @@ defmodule MishkaGervaz.Test.Web.Router do
     live "/shelf", MishkaGervaz.Test.Web.TablePageLive, :shelf
     live "/desk", MishkaGervaz.Test.Web.TablePageLive, :desk
     live "/ledger", MishkaGervaz.Test.Web.TablePageLive, :ledger
+    live "/tally", MishkaGervaz.Test.Web.TablePageLive, :tally
+    live "/queue", MishkaGervaz.Test.Web.TablePageLive, :queue
     live "/orders", MishkaGervaz.Test.Web.ViewsPageLive
     live "/wizard", MishkaGervaz.Test.Web.FormPageLive
     live "/plans", MishkaGervaz.Test.Web.PlanPageLive, :page
     live "/plans/drawer", MishkaGervaz.Test.Web.PlanPageLive, :drawer
+    live "/steps", MishkaGervaz.Test.Web.StepPageLive
     live "/toasts", MishkaGervaz.Test.Web.ToastPageLive
     live "/placed", MishkaGervaz.Test.Web.PlacedPageLive
     live "/rules", MishkaGervaz.Test.Web.RulePageLive
+    live "/crates", MishkaGervaz.Test.Web.CratePageLive, :page
+    live "/crates/drawer", MishkaGervaz.Test.Web.CratePageLive, :drawer
   end
 end

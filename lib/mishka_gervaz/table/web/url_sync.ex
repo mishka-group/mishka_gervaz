@@ -73,7 +73,14 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
   }
 
   @default_max_filter_length 500
-  @text_filters [Filter.Text, Filter.Select, Filter.Boolean, Filter.Number, Filter.Date]
+  @text_filters [
+    Filter.Text,
+    Filter.Select,
+    Filter.Boolean,
+    Filter.Number,
+    Filter.Date,
+    Filter.Tabs
+  ]
 
   @type url_state :: %{
           filters: map(),
@@ -143,7 +150,7 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
 
   | filter | value |
   | --- | --- |
-  | `:text`, `:select`, `:boolean`, `:number`, `:date`, `:relation` | the text |
+  | `:text`, `:select`, `:tabs`, `:boolean`, `:number`, `:date`, `:relation` | the text |
   | `:date_range` | a text `from~to`, `from~` or `~to`, as `%{from: _, to: _}` with the sides it has |
   | `:relation` with `mode :search_multi` | a text, a list for `a,b`, or a list of texts |
   | a type of your own | a text, a list for `a,b`, `%{from: _, to: _}` for `a~b`, or a list or map of texts |

@@ -10,7 +10,7 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
   use ExUnit.Case, async: true
 
   import Phoenix.Component, only: [sigil_H: 2]
-  import Phoenix.LiveViewTest, only: [rendered_to_string: 1]
+  import Phoenix.LiveViewTest, only: [rendered_to_string: 1, render_component: 2]
 
   alias MishkaGervaz.UIAdapters.Tailwind
   alias Phoenix.LiveView.JS
@@ -40,6 +40,49 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
     [%{__slot__: :inner_block, inner_block: inner_block}]
   end
 
+  defp fields_body do
+    assigns = %{}
+
+    inner_block = fn _changed, _arg ->
+      ~H"""
+      <label for="name">Name</label>
+      <input id="name" name="name" />
+      <button id="save" type="submit">Save</button>
+      """
+    end
+
+    [%{__slot__: :inner_block, inner_block: inner_block}]
+  end
+
+  defp stepped_body do
+    assigns = %{}
+
+    inner_block = fn _changed, _arg ->
+      ~H"""
+      <div role="tablist"><button id="tab-one" type="button">One</button></div>
+      <div id="step-one" data-step="one" hidden><input id="one" name="one" /></div>
+      <div id="step-two" data-step="two" data-panel-focus><input id="two" name="two" /></div>
+      """
+    end
+
+    [%{__slot__: :inner_block, inner_block: inner_block}]
+  end
+
+  # The elements the open's `focus_first` runs on, found in the drawn panel as the browser finds them.
+  defp focused_on_open(doc) do
+    [mounted] = attr(doc, "#edit", "phx-mounted")
+    [["focus_first", %{"to" => selector}]] = focus_ops(mounted)
+    doc |> one(selector) |> LazyHTML.attribute("id")
+  end
+
+  defp focus_ops(encoded) do
+    encoded
+    |> Jason.decode!()
+    |> Enum.filter(fn [op, _args] -> op in ["focus", "focus_first"] end)
+  end
+
+  defp ops([encoded]), do: Jason.decode!(encoded)
+
   defp one(doc, selector), do: LazyHTML.query(doc, selector)
   defp attr(doc, selector, name), do: doc |> one(selector) |> LazyHTML.attribute(name)
 
@@ -66,6 +109,47 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
         assert attr(doc, "#edit-panel", "phx-hook") == ["Phoenix.FocusWrap"]
         assert one(doc, "#edit-panel > #edit-panel-start[tabindex]") |> Enum.count() == 1
         assert one(doc, "#edit-panel > #edit-panel-end[tabindex]") |> Enum.count() == 1
+      end
+
+      test "takes no focus of its own, so the field its open focused keeps it after the transition" do
+        doc = render(unquote(fun), %{show: true, inner_block: fields_body()})
+
+        assert attr(doc, "#edit-panel", "phx-hook") == ["Phoenix.FocusWrap"]
+        assert attr(doc, "#edit-panel", "tabindex") == []
+      end
+
+      test "focuses the first field of its body as it opens, the close button staying before it" do
+        doc = render(unquote(fun), %{show: true, inner_block: fields_body()})
+
+        assert focused_on_open(doc) == ["edit-body"]
+
+        ids =
+          doc
+          |> one("#edit-panel button, #edit-panel input, #edit-panel [tabindex]")
+          |> LazyHTML.attribute("id")
+
+        assert Enum.take(ids, 4) == ["edit-panel-start", "edit-close", "edit-body-start", "name"]
+        assert attr(doc, "#edit-body > :first-child", "id") == ["edit-body-start"]
+        assert attr(doc, "#edit-body-start", "tabindex") == ["-1"]
+        assert attr(doc, "#edit-panel", "phx-key") == ["escape"]
+      end
+
+      test "focuses the first field of the step marked data-panel-focus, not the tabs before it" do
+        doc = render(unquote(fun), %{show: true, inner_block: stepped_body()})
+
+        assert focused_on_open(doc) == ["step-two"]
+        assert one(doc, "#step-two input") |> LazyHTML.attribute("id") == ["two"]
+      end
+
+      test "scrolls its body back to the top as it closes, before it hands the focus back" do
+        doc = render(unquote(fun), %{on_close: JS.push("close_drawer")})
+
+        [click] = attr(doc, "#edit-close", "phx-click")
+        ops = click |> Jason.decode!() |> Enum.map(&hd/1)
+
+        assert [["focus", %{"to" => "#edit-body-start"}]] = focus_ops(click)
+        assert Enum.find_index(ops, &(&1 == "focus")) < Enum.find_index(ops, &(&1 == "hide"))
+        assert List.last(ops) == "pop_focus"
       end
 
       test "runs its request_close in place of the close, from its button, its backdrop and Escape" do
@@ -103,6 +187,36 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
 
         assert attr(doc, "#edit-panel", "phx-window-keydown") |> hd() =~ "close_drawer"
         assert attr(doc, "#edit-panel", "phx-key") == ["escape"]
+      end
+
+      test "marks the page's body with its kind while open, and every close takes the mark away" do
+        kind = Atom.to_string(unquote(fun))
+        doc = render(unquote(fun), %{show: true, on_close: JS.push("close_drawer")})
+
+        assert ["set_attr", %{"attr" => ["data-gervaz-panel", kind], "to" => "body"}] in ops(
+                 attr(doc, "#edit", "phx-mounted")
+               )
+
+        closes = [
+          attr(doc, "#edit-close", "phx-click"),
+          attr(doc, "#edit-backdrop", "phx-click"),
+          attr(doc, "#edit-panel", "phx-window-keydown"),
+          attr(doc, "#edit", "phx-remove")
+        ]
+
+        for close <- closes do
+          assert ["remove_attr", %{"attr" => "data-gervaz-panel", "to" => "body"}] in ops(close)
+        end
+      end
+
+      test "a request_close that takes the panel away still takes the body's mark away" do
+        doc = render(unquote(fun), %{show: true, request_close: JS.push("ask_close")})
+
+        refute attr(doc, "#edit-close", "phx-click") |> hd() =~ "data-gervaz-panel"
+
+        assert ["remove_attr", %{"attr" => "data-gervaz-panel", "to" => "body"}] in ops(
+                 attr(doc, "#edit", "phx-remove")
+               )
       end
 
       test "asks its confirm_close first, and then Escape does not close it" do
@@ -180,6 +294,19 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
 
         assert one(top, ~s|[data-role="gervaz-panel-footer"]|) |> Enum.count() == 0
       end
+
+      test "dims its actions' buttons and takes their pointer while their event runs" do
+        working = String.split(Tailwind.working_inside_class())
+
+        for {doc, area} <- [
+              {render(unquote(fun), %{actions: actions_slot()}), "gervaz-panel-footer"},
+              {render(unquote(fun), %{actions: actions_slot(), actions_at: :head}),
+               "gervaz-panel-actions"}
+            ] do
+          [class] = attr(doc, ~s|[data-role="#{area}"]|, "class")
+          assert working -- String.split(class) == [], area
+        end
+      end
     end
   end
 
@@ -227,6 +354,26 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
     assert attr(doc, "#edit-close", "aria-label") == ["Close"]
   end
 
+  test "a window without a head keeps its close button beside the body's scrollbar" do
+    doc = render(:window, %{title: nil})
+    [corner] = attr(doc, ~s|#edit-panel > [data-role="gervaz-panel-corner"]|, "class")
+    [close] = attr(doc, ~s|[data-role="gervaz-panel-corner"] > #edit-close|, "class")
+
+    assert corner =~ "absolute inset-x-0"
+    assert corner =~ "overflow-hidden"
+    assert corner =~ "[scrollbar-gutter:stable]"
+    assert corner =~ "pointer-events-none"
+    assert close =~ "pointer-events-auto"
+    refute close =~ "absolute"
+
+    ids = doc |> LazyHTML.query("#edit-panel [id]") |> LazyHTML.attribute("id")
+
+    assert Enum.find_index(ids, &(&1 == "edit-close")) <
+             Enum.find_index(ids, &(&1 == "edit-body"))
+
+    assert attr(doc, "#edit-body", "class") |> hd() =~ "overflow-y-auto"
+  end
+
   test "a drawer without a title keeps its head with the close button" do
     doc = render(:drawer, %{title: nil})
 
@@ -238,14 +385,58 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
     assert %JS{ops: [_ | _]} = Tailwind.hide_sheet(JS.push("closed"), "edit")
   end
 
+  test "hide_drawer/2, hide_sheet/2 and hide_window/2 take the body's mark away" do
+    for hide <- [&Tailwind.hide_drawer/2, &Tailwind.hide_sheet/2, &Tailwind.hide_window/2] do
+      assert ["remove_attr", %{attr: "data-gervaz-panel", to: "body"}] in hide.(%JS{}, "edit").ops
+    end
+  end
+
   test "show_window/2 opens the window's panel and focuses in it, hide_window/2 hands the focus back" do
     shown = Jason.encode!(Tailwind.show_window("edit").ops)
     hidden = Jason.encode!(Tailwind.hide_window(JS.push("closed"), "edit").ops)
 
     assert shown =~ "#edit-panel"
-    assert shown =~ "focus_first"
+
+    assert ["focus_first", %{to: "#edit-body:not(:has([data-panel-focus]))" <> _}] =
+             List.last(Tailwind.show_window("edit").ops)
+
     assert shown =~ "sm:scale-95"
     assert hidden =~ "closed"
     assert hidden =~ "pop_focus"
+  end
+
+  describe "an Escape right after typing" do
+    # A field's typing waits out its debounce; the panel's hook flushes it (a blur) and gives the
+    # focus back before LiveView's window binding sends the close, so the server knows the form
+    # holds changes and asks first.
+    test "the panel carries the hook that sends the focused field before the close" do
+      html =
+        render_component(&Tailwind.drawer/1, %{
+          id: "ed",
+          show: true,
+          title: "Edit",
+          request_close: JS.push("ask_close"),
+          inner_block: []
+        })
+
+      assert html =~ ~s(id="ed-flush")
+      assert html =~ ~s(phx-hook="MishkaGervaz.UIAdapters.Tailwind.PanelEscapeFlush")
+    end
+
+    test "its JavaScript blurs and refocuses the focused field of an open panel on Escape" do
+      [js] =
+        [
+          Mix.Project.build_path(),
+          "phoenix-colocated/mishka_gervaz/MishkaGervaz.UIAdapters.Tailwind/*.js"
+        ]
+        |> Path.join()
+        |> Path.wildcard()
+        |> Enum.map(&File.read!/1)
+        |> Enum.filter(&(&1 =~ "field.blur()"))
+
+      assert js =~ ~s|window.addEventListener("keydown", this.escape, true)|
+      assert js =~ "field.focus()"
+      refute js =~ "stopImmediatePropagation", "the panel's own Escape still runs"
+    end
   end
 end
