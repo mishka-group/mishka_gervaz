@@ -741,7 +741,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
   def render_step_moved(assigns), do: ~H""
 
   @doc """
-  After a refused save, a hidden mark named after `state.failed_saves` whose `phx-mounted` moves the
+  After a refused save, a hidden mark named after `state.failed_focus` whose `phx-mounted` moves the
   reader to what stopped the save: it focuses the first field with an error, in the order the form
   draws them (the groups of the current step in their order, then the fields no group holds), which
   scrolls it into view; with no field showing one, it focuses the messages above the submit row.
@@ -749,7 +749,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
   Each refusal draws a mark with a new id, so LiveView mounts it again and the reader is moved
   again, even to the same field. Each field's cell is `"<id>-field-<name>"`.
   """
-  def render_failed_save(%{state: %{failed_saves: count}} = assigns)
+  def render_failed_save(%{state: %{failed_focus: count}} = assigns)
       when is_integer(count) and count > 0 do
     assigns =
       assigns

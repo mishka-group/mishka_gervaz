@@ -15,9 +15,14 @@ defmodule MishkaGervaz.Form.Web.State do
   ## Refused saves
 
   `failed_saves` counts the saves the form refused: the action's errors, a field type's, or a
-  `before_save` that halted. The template draws a mark named after the count, so each refusal moves
-  the reader to the first field with an error, and a form mounted with `notify_failed` tells its
-  page (`MishkaGervaz.Form.Web.Live`, "After a refused save").
+  `before_save` that halted. A form mounted with `notify_failed` tells its page
+  (`MishkaGervaz.Form.Web.Live`, "After a refused save").
+
+  `failed_focus` is the refusal whose mark the template draws, a mark that moves the reader to the
+  first field with an error. The form sets it to `failed_saves` in an update it sends itself after
+  the refusal's reply: LiveView puts the focus back on the submit button when it applies a submit's
+  reply, so a mark drawn in that reply would lose its focus to the button (and the scroll the
+  button's focus makes in a drawer, whose submit row sticks to the body's bottom).
 
   ## Step moves
 
@@ -220,6 +225,7 @@ defmodule MishkaGervaz.Form.Web.State do
     empty_files: %{},
     list_focus: %{},
     failed_saves: 0,
+    failed_focus: 0,
     step_moves: 0,
     start_values: nil
   ]
@@ -253,6 +259,7 @@ defmodule MishkaGervaz.Form.Web.State do
           empty_files: %{atom() => list(String.t())},
           list_focus: %{atom() => pos_integer()},
           failed_saves: non_neg_integer(),
+          failed_focus: non_neg_integer(),
           step_moves: non_neg_integer(),
           start_values: map() | nil
         }
@@ -816,6 +823,7 @@ defmodule MishkaGervaz.Form.Web.State do
           empty_files: %{},
           list_focus: %{},
           failed_saves: 0,
+          failed_focus: 0,
           step_moves: 0,
           start_values: nil
         }

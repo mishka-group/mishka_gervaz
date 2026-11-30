@@ -73,6 +73,8 @@ defmodule MishkaGervaz.Form.Web.SaveHooksTest do
 
       assert socket.assigns.form_state.failed_saves == 1
 
+      {:ok, socket} = Live.update(%{focus_failed_save: 1}, socket)
+
       [js] =
         socket
         |> render_form()

@@ -276,7 +276,8 @@ defmodule MishkaGervaz.Form.Web.Live do
   with an error, in the order the form draws them: the field is focused, which scrolls it into
   view, and a collapsed group or another step holding it is opened first. A refusal no field shows
   moves the reader to the message above the submit row. It is done with `Phoenix.LiveView.JS` in the
-  template, so the page needs no hook.
+  template, so the page needs no hook. The move comes in an update the form sends itself after the
+  refusal's reply, because LiveView puts the focus back on the submit button as it applies the reply.
 
   A page that wants to say it too, in a toast, mounts the form with `notify_failed={true}`:
 
@@ -443,6 +444,12 @@ defmodule MishkaGervaz.Form.Web.Live do
       {:ok, socket}
     end
   end
+
+  defp do_update(
+         %{focus_failed_save: count},
+         %{assigns: %{form_state: %State{} = state}} = socket
+       ),
+       do: {:ok, assign(socket, :form_state, State.update(state, failed_focus: count))}
 
   defp do_update(%{id: _id, put_values: values}, socket) when is_map(values),
     do: {:ok, put_form_values(socket, values)}
@@ -709,6 +716,7 @@ defmodule MishkaGervaz.Form.Web.Live do
       handled_socket
       |> announce_dirty(dirty?(socket))
       |> announce_failed(failed_saves(socket))
+      |> focus_failed(failed_saves(socket))
       |> announce_step(current_step(socket))
       |> count_step_move(current_step(socket))
 
@@ -895,6 +903,19 @@ defmodule MishkaGervaz.Form.Web.Live do
   end
 
   defp announce_failed(socket, _before), do: socket
+
+  # The mark of a refused save is drawn in an update sent after this event's reply, so its focus runs
+  # after LiveView puts the focus back on the submit button the reader pressed.
+  defp focus_failed(
+         %{assigns: %{myself: myself, form_state: %State{failed_saves: count}}} = socket,
+         before
+       )
+       when count != before and count > 0 do
+    send_update(myself, %{focus_failed_save: count})
+    socket
+  end
+
+  defp focus_failed(socket, _before), do: socket
 
   defp failed?(errors, name), do: Map.get(errors, name) not in [nil, [], ""]
 
