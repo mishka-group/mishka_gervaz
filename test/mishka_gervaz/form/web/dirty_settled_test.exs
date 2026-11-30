@@ -67,6 +67,22 @@ defmodule MishkaGervaz.Form.Web.DirtySettledTest do
       refute_received {:form_dirty, "list-form", true}
     end
 
+    test "a key list row added and left empty" do
+      socket =
+        SearchSelectEntry
+        |> mount("entry-form", %{countries: SearchSelectEntry.countries()})
+        |> event("add_nested", %{"field" => "amounts"})
+
+      refute dirty?(socket)
+      refute_received {:form_dirty, "entry-form", true}
+
+      socket =
+        event(socket, "relation_select", %{"filter" => "amounts.0.currency", "id" => "EUR"})
+
+      assert dirty?(socket)
+      assert_received {:form_dirty, "entry-form", true}
+    end
+
     test "a search picker opened and closed, and a pick cleared that held nothing" do
       socket =
         SearchSelectEntry

@@ -573,8 +573,9 @@ defmodule MishkaGervaz.Form.Web.State do
     counts.
 
     A value is read the way a browser sends it, so the start and a change that puts it back compare
-    equal: `nil`, `""` and an empty list are all empty, a list drops its empty entries, atoms,
-    numbers and decimals read as their text, and a select that draws no empty choice holds the
+    equal: `nil`, `""` and an empty list are all empty, a list drops its empty entries, a map (a
+    key map, a row of a key list) is read by its keys as text and drops its empty values, so a
+    row added and left empty is empty, atoms, numbers and decimals read as their text, and a select that draws no empty choice holds the
     option it shows first while the form holds nothing for it
     (`MishkaGervaz.Form.Types.Field.Select.first_value/2`).
     """
@@ -636,6 +637,16 @@ defmodule MishkaGervaz.Form.Web.State do
     defp held(value) when is_atom(value), do: Atom.to_string(value)
     defp held(value) when is_number(value), do: to_string(value)
     defp held(%Decimal{} = value), do: Decimal.to_string(value, :normal)
+
+    defp held(%{} = map) when not is_struct(map) do
+      kept =
+        map
+        |> Enum.map(fn {key, value} -> {to_string(key), held(value)} end)
+        |> Enum.reject(fn {_key, value} -> is_nil(value) end)
+
+      if kept == [], do: nil, else: Map.new(kept)
+    end
+
     defp held(value), do: value
 
     @doc false
