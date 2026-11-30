@@ -11,6 +11,10 @@ defmodule MishkaGervaz.Form.Web.DataLoader.RelationLoader do
   - `:search` - Search with pagination (single select)
   - `:search_multi` - Search with pagination (multi select)
 
+  A field with no `resource` reads its own `options` (`field_options/2`): a `:relation` given
+  `options`, or a `:select` in `:search` mode. In a paged mode they are searched in memory and
+  shown a page at a time (`page_of/3`, 15 options when `page_size` is not set).
+
   ## Action Resolution
 
   For master users, tries `:master_read` → `:read_any` → `:read`.
@@ -129,15 +133,88 @@ defmodule MishkaGervaz.Form.Web.DataLoader.RelationLoader do
 
   @doc """
   A resource-less field's own options: its list, its zero-arity function's list, or — for
-  `fn state -> options end` — what the form state makes of them now.
+  `fn state -> options end` — what the form state makes of them now. A bare value a function gives
+  is its own label, `{"USD", "USD"}`, as a list's is.
   """
   @spec field_options(map(), map()) :: list()
-  def field_options(%{options: options}, state) when is_function(options, 1), do: options.(state)
+  def field_options(%{options: options}, state) when is_function(options, 1),
+    do: labelled(options.(state))
 
   def field_options(%{options: options}, _state),
-    do: MishkaGervaz.Helpers.resolve_translated_options(options)
+    do: options |> MishkaGervaz.Helpers.resolve_translated_options() |> labelled()
 
   def field_options(_field, _state), do: []
+
+  defp labelled(options) when is_list(options) do
+    Enum.map(options, fn
+      option when is_binary(option) or (is_atom(option) and not is_nil(option)) ->
+        {to_string(option), option}
+
+      option ->
+        option
+    end)
+  end
+
+  defp labelled(_options), do: []
+
+  @doc """
+  Whether a resource-less field's options are shown a page at a time: a field in `:search`,
+  `:search_multi` or `:load_more` mode, a `:select` in `:search` mode among them. A `:static` one
+  is drawn as a select that holds them all.
+  """
+  @spec paged?(map()) :: boolean()
+  def paged?(field), do: Map.get(field, :mode) in [:search, :search_multi, :load_more]
+
+  @doc """
+  Page `page` (from 1) of a resource-less field's `options`: `{options, more?}`, `page_size`
+  options (15 when not set) counted one by one, a group's options inside it, the group drawn again
+  around those of it a page holds. A field that is not `paged?/1` gives them all.
+  """
+  @spec page_of(list(), map(), pos_integer()) :: {list(), boolean()}
+  def page_of(options, field, page) do
+    case paged?(field) do
+      true ->
+        size = Map.get(field, :page_size) || 15
+        flat = Enum.flat_map(options, &leaves/1)
+        shown = flat |> Enum.drop((page - 1) * size) |> Enum.take(size)
+        {regroup(shown), length(flat) > page * size}
+
+      false ->
+        {options, false}
+    end
+  end
+
+  defp leaves({group_label, opts}) when is_list(opts), do: Enum.map(opts, &{group_label, &1})
+  defp leaves(option), do: [{nil, option}]
+
+  defp regroup(leaves) do
+    leaves
+    |> Enum.chunk_by(&elem(&1, 0))
+    |> Enum.flat_map(fn
+      [{nil, _option} | _rest] = chunk -> Enum.map(chunk, &elem(&1, 1))
+      [{group_label, _option} | _rest] = chunk -> [{group_label, Enum.map(chunk, &elem(&1, 1))}]
+    end)
+  end
+
+  @doc """
+  The options of the pages shown so far with the `more` of the next page after them: a group the
+  page before ended in goes on with its options under the one heading.
+  """
+  @spec append_page(list(), list()) :: list()
+  def append_page(shown, []), do: shown
+  def append_page([], more), do: more
+
+  def append_page(shown, [{group_label, opts} | rest] = more) when is_list(opts) do
+    case List.last(shown) do
+      {^group_label, held} when is_list(held) ->
+        List.replace_at(shown, -1, {group_label, held ++ opts}) ++ rest
+
+      _other ->
+        shown ++ more
+    end
+  end
+
+  def append_page(shown, more), do: shown ++ more
 
   @doc """
   The options whose label holds `search_term`. A group `{group_label, [options]}` is kept whole when
@@ -441,7 +518,8 @@ defmodule MishkaGervaz.Form.Web.DataLoader.RelationLoader do
           field_options: 2,
           prepend_nil_option: 2,
           matching_options: 2,
-          flat_options: 1
+          flat_options: 1,
+          page_of: 3
         ]
 
       @spec load_options(map(), State.t(), keyword()) ::
@@ -451,7 +529,10 @@ defmodule MishkaGervaz.Form.Web.DataLoader.RelationLoader do
 
         case resource do
           nil ->
-            {:ok, prepend_nil_option(field_options(field, state), field[:include_nil]), false}
+            page = Keyword.get(opts, :page, 1)
+            {shown, more?} = field |> field_options(state) |> page_of(field, page)
+            include_nil = if page == 1, do: field[:include_nil], else: false
+            {:ok, prepend_nil_option(shown, include_nil), more?}
 
           resource when is_atom(resource) ->
             page = Keyword.get(opts, :page, 1)
@@ -471,9 +552,16 @@ defmodule MishkaGervaz.Form.Web.DataLoader.RelationLoader do
 
         case resource do
           nil ->
-            filtered = field |> field_options(state) |> matching_options(search_term)
+            page = Keyword.get(opts, :page, 1)
 
-            {:ok, prepend_nil_option(filtered, field[:include_nil]), false}
+            {shown, more?} =
+              field
+              |> field_options(state)
+              |> matching_options(search_term)
+              |> page_of(field, page)
+
+            include_nil = if page == 1, do: field[:include_nil], else: false
+            {:ok, prepend_nil_option(shown, include_nil), more?}
 
           resource when is_atom(resource) ->
             page = Keyword.get(opts, :page, 1)

@@ -2868,3 +2868,99 @@ defmodule MishkaGervaz.Test.Resources.ChangedBackEntry do
     defaults [:read, :destroy, create: [:title, :plan, :tags], update: [:title, :plan, :tags]]
   end
 end
+
+defmodule MishkaGervaz.Test.Resources.SearchSelectEntry do
+  @moduledoc """
+  A form of two `:select` fields in `:search` mode over their own options: `:country`, 43
+  `{name, code}` options from a function of the mount's `defaults`, not required, and the required
+  `:currency`, bare codes in a list with `page_size 5`, and `:amounts`, a key list whose
+  `:currency` key is a search picker of the same codes, 4 a page, and `:settings`, a key map whose
+  `:region` key is a search picker.
+  """
+  use Ash.Resource,
+    domain: MishkaGervaz.Test.Domain,
+    extensions: [MishkaGervaz.Resource],
+    data_layer: Ash.DataLayer.Ets
+
+  ets do
+    private? false
+  end
+
+  @countries for n <- 1..40,
+                 do: {"Country #{String.pad_leading(to_string(n), 2, "0")}", "C#{n}"}
+
+  @doc "The 43 `{name, code}` options a mount hands the Country field in its `defaults`."
+  def countries, do: [{"Germany", "DE"}, {"Sweden", "SE"}, {"Iceland", "IS"} | @countries]
+
+  mishka_gervaz do
+    form do
+      identity do
+        name :search_select_entry
+        route "/admin/search-select-entries"
+      end
+
+      source do
+        actions do
+          create :create
+          update :update
+          read :read
+        end
+      end
+
+      fields do
+        field :name, :text
+
+        field :country, :select do
+          mode :search
+          options fn state -> Map.get(state.defaults || %{}, :countries, []) end
+
+          ui do
+            empty_text "No country matches that"
+          end
+        end
+
+        field :currency, :select do
+          mode :search
+          required true
+          page_size 5
+          options ~w(USD EUR GBP JPY CHF SEK NOK DKK)
+        end
+
+        field :amounts, :key_list do
+          options [
+            [
+              name: :currency,
+              type: :select,
+              mode: :search,
+              page_size: 4,
+              options: ~w(USD EUR GBP JPY CHF SEK NOK DKK)
+            ],
+            [name: :amount, type: :number]
+          ]
+        end
+
+        field :settings, :key_map do
+          options [[name: :region, type: :select, mode: :search, options: ~w(North South East)]]
+        end
+      end
+    end
+  end
+
+  attributes do
+    uuid_primary_key :id
+    attribute :name, :string, public?: true
+    attribute :country, :string, public?: true
+    attribute :currency, :string, public?: true
+    attribute :amounts, {:array, :map}, public?: true, default: []
+    attribute :settings, :map, public?: true
+  end
+
+  actions do
+    defaults [
+      :read,
+      :destroy,
+      create: [:name, :country, :currency, :amounts, :settings],
+      update: [:name, :country, :currency, :amounts, :settings]
+    ]
+  end
+end

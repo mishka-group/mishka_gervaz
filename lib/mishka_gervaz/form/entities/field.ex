@@ -82,7 +82,7 @@ defmodule MishkaGervaz.Form.Entities.Field do
           readonly: boolean() | (map() -> boolean()),
           live_errors: boolean(),
           mode: :static | :load_more | :search | :search_multi,
-          page_size: pos_integer(),
+          page_size: pos_integer() | nil,
           load_action: atom() | {atom(), atom()} | nil,
           load: (Ash.Query.t(), map() -> Ash.Query.t()) | nil,
           position: position() | nil,
@@ -128,7 +128,7 @@ defmodule MishkaGervaz.Form.Entities.Field do
     readonly: false,
     live_errors: false,
     mode: :static,
-    page_size: 20,
+    page_size: nil,
     load_action: nil,
     load: nil,
     position: nil,
@@ -286,12 +286,26 @@ defmodule MishkaGervaz.Form.Entities.Field do
                 mode: [
                   type: {:in, [:static, :load_more, :search, :search_multi]},
                   default: :static,
-                  doc: "Data loading mode for select/relation fields."
+                  doc: """
+                  How a `:relation` or `:select` field offers its options.
+
+                  A `:relation` reads them all at once (`:static`, drawn as a select), a page at a
+                  time (`:load_more`), or a page at a time with a search box (`:search` for one
+                  pick, `:search_multi` for many).
+
+                  A `:select` is a native select with `:static`. With `:search` it is drawn and
+                  works as a `:relation` in `:search` mode, over its own `options` (a list or a
+                  function, as a native select takes): the options whose label holds what is
+                  typed, without regard to case, a page of `page_size` at a time with Load more,
+                  the picked option kept with its label, and the value posted with the form. Use it
+                  for a list too long for a native select, such as countries or currencies. See
+                  `MishkaGervaz.Form.Types.Field.Select`.
+                  """
                 ],
                 page_size: [
                   type: :pos_integer,
-                  default: 20,
-                  doc: "Page size for load_more/search modes."
+                  doc:
+                    "How many options a page of a paged field shows before its Load more: the records of a `:relation` in `:load_more`, `:search` or `:search_multi` mode, 20 when not set, and the options of a picker over its own `options` (a `:select` in `:search` mode, or a `:relation` with `options` and no `resource` in one of those modes), 15 when not set."
                 ],
                 load_action: [
                   type: {:or, [:atom, {:tuple, [:atom, :atom]}]},
@@ -462,7 +476,7 @@ defmodule MishkaGervaz.Form.Entities.Field.Ui do
 
   `empty_text` is the line a searchable list reads when it holds no
   option, for a `:relation` field in `:search` (a search select),
-  `:search_multi` or `:load_more` mode:
+  `:search_multi` or `:load_more` mode, and for a `:select` in `:search` mode:
 
       field :category_id, :relation do
         mode :search_multi
@@ -607,7 +621,7 @@ defmodule MishkaGervaz.Form.Entities.Field.Ui do
     empty_text: [
       type: {:or, [:string, {:fun, 0}]},
       doc:
-        "The line the open list of a `:relation` field in `:search` (a search select), `:search_multi` or `:load_more` mode reads when it holds no option, such as `\"No categories yet\"`. String or `fn -> gettext(...) end`. \"No records found\" when not set."
+        "The line the open list of a `:relation` field in `:search` (a search select), `:search_multi` or `:load_more` mode, or of a `:select` in `:search` mode, reads when it holds no option, such as `\"No categories yet\"`. String or `fn -> gettext(...) end`. \"No records found\" when not set."
     ],
     extra: [
       type: :map,

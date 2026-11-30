@@ -778,7 +778,8 @@ defmodule MishkaGervaz.Form.Web.Live do
   # is read again on the next open and never offers what the page took out.
   defp emptied_relations(%State{static: %{fields: fields}, relation_options: options}, values) do
     emptied =
-      for %{type: :relation, name: name, mode: mode} <- fields,
+      for %{type: type, name: name, mode: mode} <- fields,
+          type == :relation or type == :select,
           mode in [:search, :search_multi, :load_more],
           Map.has_key?(values, name) and Map.get(values, name) in [nil, "", []],
           do: name

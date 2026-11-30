@@ -62,6 +62,20 @@
   open list reads with no option: `ui do empty_text "No categories yet" end`, or
   `fn -> gettext(...) end`, translated as its placeholder is, "No records found" when not set. The
   adapter's `search_select/1`, `multi_select/1` and `load_more_select/1` take it as `:empty_text`
+- A `:select` field with `mode :search` is drawn and works as a relation's search picker over its
+  own `options`, a list or a function as a native select takes, for a list too long for a native
+  select such as countries or currencies: the same `search_select/1` and `.SearchSelect` hook, a
+  search of the option labels without regard to case, a page of `page_size` options at a time
+  with Load more (15 when not set), the picked option kept with its label (a record's value and a
+  mount's `defaults` included), its value posted with the form as `form[<field>]`, and the
+  click-away rule of a relation (a shut list changes nothing). A `:relation` with `options` and no
+  `resource` in a paged mode is paged the same way, where it showed every option before, and a
+  bare value a function gives is its own label. `page_size` has no default of its own: a
+  relation's records are still read 20 at a time
+- A `:select` key of a top-level `:key_map` field, or of each row of a top-level `:key_list` field,
+  takes `mode: :search` (and `page_size:`) and is drawn as the same search picker, its value
+  posted under the row's own name (`MishkaGervaz.Form.Web.Events.KeyPickerHandler`); typing in
+  its search box searches without validating the form, so a new row that holds nothing yet stays
 
 ### Bug fixes:
 

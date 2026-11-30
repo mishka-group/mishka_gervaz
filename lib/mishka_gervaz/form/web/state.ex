@@ -567,9 +567,9 @@ defmodule MishkaGervaz.Form.Web.State do
     and the existing files of each upload.
 
     A field's value is the form's own, but for the fields whose value gervaz keeps in
-    `state.field_values` (a relation's picks and a date or datetime calendar's pick, the ones
-    `MishkaGervaz.Helpers.merge_picked_values/2` puts into every change), which are read from
-    there. A value a page gave in `defaults` is read from the form, so a change typed over it
+    `state.field_values` (a relation's picks, a search select's pick and a date or datetime
+    calendar's pick, the ones `MishkaGervaz.Helpers.merge_picked_values/2` puts into every
+    change), which are read from there. A value a page gave in `defaults` is read from the form, so a change typed over it
     counts.
 
     A value is read the way a browser sends it, so the start and a change that puts it back compare
@@ -588,6 +588,9 @@ defmodule MishkaGervaz.Form.Web.State do
           value =
             case {field, picks} do
               {%{type: type}, %{^name => picked}} when type in [:relation, :date, :datetime] ->
+                picked
+
+              {%{type: :select, mode: :search}, %{^name => picked}} ->
                 picked
 
               _form_own ->

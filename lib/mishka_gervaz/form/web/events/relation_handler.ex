@@ -15,7 +15,11 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandler do
   - `select` - Single select (for :search mode)
   - `toggle` - Toggle selection (for :search_multi mode)
   - `clear` - Clear all selections
-  - `load_more` - Load next page of options
+  - `load_more` - Load next page of options; a group the page before ended in goes on under the
+    one heading
+
+  A `:select` in `:search` mode (`MishkaGervaz.Form.Types.Field.Select.search?/1`) is handled here
+  as a relation in `:search` mode with no resource.
 
   ## Customization
 
@@ -296,7 +300,12 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandler do
         {:ok, options, has_more?} ->
           selected_options = Map.get(current_opts, :selected_options, [])
           filtered_new = reject_selected(selected_options, options)
-          merged = Map.get(current_opts, :options, []) ++ filtered_new
+
+          merged =
+            DataLoader.RelationLoader.append_page(
+              Map.get(current_opts, :options, []),
+              filtered_new
+            )
 
           socket =
             update_relation_state(

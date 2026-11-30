@@ -42,7 +42,26 @@ defmodule MishkaGervaz.Form.Types.Field.KeyMap do
   | `:label`       | no            | shown above the control; humanized from `:name` otherwise    |
   | `:placeholder` | no            | placeholder text, or the empty option's label on a `:select`, "Choose" when unset or one of its options |
   | `:options`     | for `:select` | the choices, as `{label, value}` pairs or bare values        |
+  | `:mode`        | no (`:static`) | `:search` draws a `:select` key as a search picker, for a long list such as currencies (see below) |
+  | `:page_size`   | no (15)       | the options a page of a `:search` key's list shows            |
   | `:required`    | no (`false`)  | marks the key's label as a required field's label is marked  |
+
+  ## A long list in a key: `mode: :search`
+
+  A `:select` key with `mode: :search` is drawn as the search picker of a `:select` field in
+  `:search` mode (`MishkaGervaz.Form.Types.Field.Select`), in a top-level `:key_map` field and in
+  each row of a top-level `:key_list` field: the options whose label holds what is typed, without
+  regard to case, `page_size` at a time with Load more, the picked option shown by its label, and
+  its value posted with the row as the native select's is. Its events are
+  `MishkaGervaz.Form.Web.Events.KeyPickerHandler`'s. A key list inside a `:nested` row draws a
+  native select.
+
+      field :currency_options, :key_list do
+        options [
+          [name: :currency, type: :select, mode: :search, options: ~w(USD EUR GBP JPY)],
+          [name: :amount, type: :number]
+        ]
+      end
 
   ## Keys from the form state
 
@@ -117,13 +136,24 @@ defmodule MishkaGervaz.Form.Types.Field.KeyMap do
 
   @doc """
   The declared keys, normalised to maps with `:name`, `:type`, `:label`, `:placeholder`,
-  `:options` and `:required`.
+  `:options`, `:mode`, `:page_size` and `:required`.
 
   Reads `:keys` if the config carries one, `:options` otherwise. Keys with no `:name` are dropped,
   and so is `fn state -> keys end`, which only `keys/2` can read.
 
       iex> MishkaGervaz.Form.Types.Field.KeyMap.keys(%{options: [[name: :doc]]})
-      [%{name: :doc, type: :text, label: nil, placeholder: nil, options: [], required: false}]
+      [
+        %{
+          name: :doc,
+          type: :text,
+          label: nil,
+          placeholder: nil,
+          options: [],
+          mode: :static,
+          page_size: nil,
+          required: false
+        }
+      ]
   """
   @spec keys(map() | keyword() | nil) :: [map()]
   def keys(config) do
@@ -158,6 +188,8 @@ defmodule MishkaGervaz.Form.Types.Field.KeyMap do
       label: key[:label] || key["label"],
       placeholder: key[:placeholder] || key["placeholder"],
       options: key[:options] || key["options"] || [],
+      mode: key[:mode] || key["mode"] || :static,
+      page_size: key[:page_size] || key["page_size"],
       required: (key[:required] || key["required"]) == true
     }
   end
