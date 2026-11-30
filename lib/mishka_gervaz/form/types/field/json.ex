@@ -73,6 +73,8 @@ defmodule MishkaGervaz.Form.Types.Field.Json do
     end
   end
 
+  # A blank box of a field with an `empty` value posts that value, as it was drawn from it.
+  def parse_params("", %{empty: empty}) when not is_nil(empty), do: empty
   def parse_params(value, _config), do: value
 
   @impl true

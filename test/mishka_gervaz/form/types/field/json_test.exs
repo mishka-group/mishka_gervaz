@@ -63,6 +63,13 @@ defmodule MishkaGervaz.Form.Types.Field.JsonTest do
   end
 
   describe "parse_params/2" do
+    test "a blank box of a field with an empty value posts that value" do
+      assert Json.parse_params("", %{empty: []}) == []
+      assert Json.parse_params("", %{empty: %{}}) == %{}
+      assert Json.parse_params("", %{empty: nil}) == ""
+      assert Json.parse_params("", %{}) == ""
+    end
+
     test "decodes valid JSON binary into map" do
       assert Json.parse_params(~s({"a": 1}), %{}) == %{"a" => 1}
     end
