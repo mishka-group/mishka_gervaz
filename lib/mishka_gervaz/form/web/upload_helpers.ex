@@ -90,6 +90,20 @@ defmodule MishkaGervaz.Form.Web.UploadHelpers do
   end
 
   @doc """
+  Whether a file the reader chose waits in one of the form's uploads: `assigns` (a socket's)
+  holds an entry of it, sent or on its way. Such a form holds a change no value shows yet.
+  """
+  @spec pending?(map(), map()) :: boolean()
+  def pending?(%{static: %{uploads: [_ | _] = uploads, id: id}}, assigns) do
+    Enum.any?(uploads, fn upload_config ->
+      ns_name = namespaced_upload_name(upload_config.name, id)
+      match?(%{entries: [_ | _]}, (assigns[:uploads] || %{})[ns_name])
+    end)
+  end
+
+  def pending?(_state, _assigns), do: false
+
+  @doc """
   Check if a Static config struct has any uploads configured.
   """
   @spec has_uploads?(map()) :: boolean()

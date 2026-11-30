@@ -84,6 +84,11 @@
 
 ### Bug fixes:
 
+- A form holds changes only while a value differs from what it held before its first change,
+  whatever event got it there: a combobox's pick of the value it already holds, a list row added
+  and left empty, or a calendar's pick of the day the date already holds no longer tells a page
+  with `notify_dirty` that the form holds changes, so its "Leave site?" guard stays unarmed. A file an upload took in
+  and not saved still counts, and so does one on its way
 - Escape pressed while a `:search` or `:search_multi` relation list in a drawer, sheet or window is open closes only that list, wherever the focus is; with no list open it closes the panel as before. While its list is open the `.SearchSelect` hook listens for keydown on the window in the capture phase, ahead of LiveView's window bindings, and stops the Escape there; the panel's own Escape binding is unchanged (`MishkaGervaz.UIAdapters.Tailwind.search_select/1`, `multi_select/1`)
 - An upload drop zone holds its hidden (`sr-only`) file input in a positioned box, so the input no longer stands against the page's body and makes the whole window scroll past its bottom (`MishkaGervaz.UIAdapters.Tailwind.upload_dropzone/1`)
 - A `:string_list` field hands its UI adapter the field's `ui` `extra`, and the form takes `set_list_item` (field, index, value) to fill one row, so an adapter can draw each row as a richer control such as a picture field with a media library

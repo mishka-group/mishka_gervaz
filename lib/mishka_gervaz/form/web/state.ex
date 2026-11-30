@@ -564,7 +564,7 @@ defmodule MishkaGervaz.Form.Web.State do
 
     @doc """
     What the form holds, in a shape two moments of the same form compare by: each field's value,
-    and the existing files of each upload.
+    the existing files of each upload, and the files an upload took in that are not saved yet.
 
     A field's value is the form's own, but for the fields whose value gervaz keeps in
     `state.field_values` (a relation's picks, a search select's pick and a date or datetime
@@ -600,10 +600,23 @@ defmodule MishkaGervaz.Form.Web.State do
           {name, shown(field, held(value), state)}
         end)
 
-      %{values: values, existing_files: state.existing_files || %{}}
+      %{
+        values: values,
+        existing_files: state.existing_files || %{},
+        uploaded: uploaded(state.upload_state)
+      }
     end
 
     def held_values(_state), do: nil
+
+    # The files an upload took in and the form has not saved yet, by their names.
+    defp uploaded(upload_state) when is_map(upload_state) do
+      for {key, [_ | _] = files} <- upload_state,
+          into: %{},
+          do: {key, Enum.map(files, &(Map.get(&1, :client_name) || &1))}
+    end
+
+    defp uploaded(_none), do: %{}
 
     defp shown(%{type: :select} = field, nil, state),
       do: held(MishkaGervaz.Form.Types.Field.Select.first_value(field, state))

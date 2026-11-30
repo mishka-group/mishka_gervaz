@@ -109,24 +109,13 @@ defmodule MishkaGervaz.Form.Web.Events.ValidationHandler do
             validated_state = State.update(state, form: validated, errors: errors)
 
             dirty? =
-              uploads_pending?(state, socket) or
+              MishkaGervaz.Form.Web.UploadHelpers.pending?(state, socket.assigns) or
                 State.Helpers.held_values(validated_state) != start
 
             new_state = State.update(validated_state, dirty?: dirty?, start_values: start)
             Phoenix.Component.assign(socket, :form_state, new_state)
         end
       end
-
-      defp uploads_pending?(%{static: %{uploads: [_ | _] = uploads, id: id}}, socket) do
-        Enum.any?(uploads, fn upload_config ->
-          ns_name =
-            MishkaGervaz.Form.Web.UploadHelpers.namespaced_upload_name(upload_config.name, id)
-
-          match?(%{entries: [_ | _]}, (socket.assigns[:uploads] || %{})[ns_name])
-        end)
-      end
-
-      defp uploads_pending?(_state, _socket), do: false
 
       @doc """
       Extract errors from a validated form.
