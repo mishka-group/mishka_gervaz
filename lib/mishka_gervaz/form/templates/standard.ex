@@ -2211,6 +2211,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
     )
     |> assign(:placeholder, resolve_label(get_in_map(field, [:ui, :placeholder])))
     |> assign(:max_items, Map.get(field, :max_length))
+    |> assign(:focus_mark, Map.get(assigns.state.list_focus, field.name))
     |> assign(:target, assigns[:myself])
     |> dynamic_component()
   end

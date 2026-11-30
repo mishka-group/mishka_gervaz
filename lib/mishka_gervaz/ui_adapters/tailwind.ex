@@ -510,6 +510,15 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     end)
   end
 
+  # The picked option leads the list while nothing is searched, and during a search only when the
+  # search found it or its label holds the text, so a search that matches nothing reads as empty.
+  defp picked_shown?(_label, _value, _options, term) when term in [nil, ""], do: true
+
+  defp picked_shown?(label, value, options, term) do
+    Enum.any?(option_choices(options), fn {_, v} -> v == value end) or
+      String.contains?(String.downcase(to_string(label)), String.downcase(term))
+  end
+
   defp picked_option(_choices, ""), do: nil
   defp picked_option(choices, value), do: Enum.find(choices, fn {_, v} -> v == value end)
 
@@ -600,7 +609,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   input, and its answer redraws the list between the press and the release.
 
   `:empty_text` is the line the open list reads when it holds no option, "No records found" when
-  not given; a form passes the field's `ui` `empty_text`.
+  not given; a form passes the field's `ui` `empty_text`. While `:search_term` holds text, the
+  picked option is listed only when the search found it or its label holds that text, so a search
+  that matches nothing reads `:empty_text` rather than the picked option alone.
 
   `:search_event` is the event a keyup sends, `"relation_search"` by default. A form passes `nil`:
   its search box sits inside the form, whose change searches for whatever enters the box, typed,
@@ -616,8 +627,13 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
     display_options =
       case picked do
-        {label, value} -> [{:option, label, value} | without_option(options, value)]
-        nil -> options
+        {label, value} ->
+          if picked_shown?(label, value, options, assigns[:search_term]),
+            do: [{:option, label, value} | without_option(options, value)],
+            else: options
+
+        nil ->
+          options
       end
 
     display_label =
@@ -3764,6 +3780,14 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     """
   end
 
+  @doc """
+  A list of text inputs with a remove button on each row and an Add button under them.
+
+  Add always sends `add_list_item`, so the server decides from the rows it holds: pressing it blurs
+  a row being typed in, which sends that row's change first. The server adds a row, or with the last
+  row still empty raises `:focus_mark`, a count, and the hidden mark named after it puts the cursor
+  in that row. At `:max_items` rows Add is switched off and says how many the field takes.
+  """
   @impl true
   def string_list_input(assigns) do
     assigns =
@@ -3780,12 +3804,13 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:input_class, fn -> "flex-1 " <> input_class(false) end)
       |> assign_new(:label_id, fn -> nil end)
       |> assign_new(:max_items, fn -> nil end)
+      |> assign_new(:focus_mark, fn -> nil end)
       |> assign(:items_with_index, Enum.with_index(assigns[:items] || []))
 
     assigns =
       assign(assigns,
         full?: is_integer(assigns.max_items) and length(assigns.items) >= assigns.max_items,
-        add: list_add(assigns)
+        focus_last: list_focus_last(assigns)
       )
 
     ~H"""
@@ -3827,7 +3852,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       <div :if={!@disabled} data-role="gervaz-list-add" class="flex h-11 items-center">
         <button
           type="button"
-          phx-click={@add}
+          phx-click="add_list_item"
           phx-value-field={@field_name}
           phx-target={@target}
           disabled={@full?}
@@ -3844,21 +3869,27 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           {dgettext("mishka_gervaz", "Up to %{count}", count: @max_items)}
         </span>
       </div>
+
+      <span
+        :if={@focus_last}
+        id={"string-list-#{@table_id}-#{@field_name}-focus-#{@focus_mark}"}
+        hidden
+        phx-mounted={@focus_last}
+      />
     </div>
     """
   end
 
-  # Add makes a new row, or with the last row still empty puts the cursor in it instead: the server
-  # keeps one empty row at most, so a second one would not show.
-  defp list_add(%{items: items, table_id: table_id, field_name: field_name}) do
-    case List.last(items) do
-      "" ->
-        JS.focus(to: "#string-list-#{table_id}-#{field_name}-#{length(items) - 1} input")
-
-      _filled_or_none ->
-        "add_list_item"
-    end
+  # The server answers an Add pressed on an empty last row by raising `:focus_mark`; the mark named
+  # after it is new each time, so LiveView mounts it again and the cursor goes to that row.
+  defp list_focus_last(%{focus_mark: mark, items: [_ | _] = items} = assigns)
+       when is_integer(mark) do
+    JS.focus(
+      to: "#string-list-#{assigns.table_id}-#{assigns.field_name}-#{length(items) - 1} input"
+    )
   end
+
+  defp list_focus_last(_assigns), do: nil
 
   @doc """
   One choice drawn as a card per option: a radio input in each card, the option's icon and label,

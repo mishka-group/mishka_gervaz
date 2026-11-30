@@ -25,6 +25,12 @@ defmodule MishkaGervaz.Form.Web.State do
   Next, Back, a tab, or a `step` the page passed. The template draws a mark named after the count,
   so each move focuses the first field of the step moved to.
 
+  ## List rows
+
+  `list_focus` counts, per `:string_list` field, the times Add found the field's last row empty: it
+  adds no second empty row then, and the template draws a mark named after the count that puts the
+  cursor in that row.
+
   ## Changes
 
   `dirty?` says whether the form holds changes. A typed change compares what the form holds
@@ -212,6 +218,7 @@ defmodule MishkaGervaz.Form.Web.State do
     :pickers,
     :opened,
     empty_files: %{},
+    list_focus: %{},
     failed_saves: 0,
     step_moves: 0,
     start_values: nil
@@ -244,6 +251,7 @@ defmodule MishkaGervaz.Form.Web.State do
           pickers: %{atom() => Date.t()},
           opened: non_neg_integer(),
           empty_files: %{atom() => list(String.t())},
+          list_focus: %{atom() => pos_integer()},
           failed_saves: non_neg_integer(),
           step_moves: non_neg_integer(),
           start_values: map() | nil
@@ -806,6 +814,7 @@ defmodule MishkaGervaz.Form.Web.State do
           pickers: %{},
           opened: 0,
           empty_files: %{},
+          list_focus: %{},
           failed_saves: 0,
           step_moves: 0,
           start_values: nil

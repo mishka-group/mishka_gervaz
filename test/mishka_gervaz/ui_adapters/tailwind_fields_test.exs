@@ -158,6 +158,47 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
     end
   end
 
+  # A SEARCH THAT MATCHES NOTHING reads the empty text: the picked option, which comes from
+  # `selected_options` and not from the search, is listed only while nothing is typed or when its
+  # label holds the text.
+  describe "a search select searched while an option is picked" do
+    defp searched_select(search_term, options) do
+      %{
+        __changed__: nil,
+        name: :product,
+        field: nil,
+        options: options,
+        selected_options: [{"Starter kit", "p1"}],
+        value: "p1",
+        search_term: search_term,
+        disabled: false,
+        dropdown_open?: true,
+        empty_text: "Nothing matches"
+      }
+      |> Tailwind.search_select()
+      |> rendered_to_string()
+    end
+
+    test "a search that finds nothing reads the empty text, not the picked option" do
+      html = searched_select("zzz", [])
+
+      assert html =~ "Nothing matches"
+      refute html =~ ~s(phx-value-id="p1")
+    end
+
+    test "with no search the picked option leads the list" do
+      html = searched_select(nil, [{"Pro kit", "p2"}])
+
+      assert html =~ ~s(phx-value-id="p1")
+      refute html =~ "Nothing matches"
+    end
+
+    test "a search the picked label matches, or one that found it, keeps it listed" do
+      assert searched_select("starter", []) =~ ~s(phx-value-id="p1")
+      assert searched_select("kit", [{"Starter kit", "p1"}]) =~ ~s(phx-value-id="p1")
+    end
+  end
+
   describe "a search select read by its roles" do
     defp open_select(value) do
       %{
@@ -824,19 +865,36 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
       refute list(["https://a.test"], true) =~ ~s(data-role="gervaz-list-add")
     end
 
-    # The server keeps one empty row at most, so Add with an empty last row would show nothing new:
-    # it puts the cursor in that row instead.
-    test "with the last row empty, Add puts the cursor in it instead of asking for a row" do
+    # Add leaves the choice to the server, which holds the typed row's change by then: the press
+    # always asks for a row, and a raised focus mark puts the cursor in the empty last row.
+    test "Add always asks the server, even with the last row empty" do
       html =
         render(:string_list_input, %{items: ["/a.png", ""], field_name: "images", table_id: "p"})
 
-      [click] =
+      assert html
+             |> LazyHTML.from_fragment()
+             |> LazyHTML.query("[data-role=gervaz-list-add] button")
+             |> LazyHTML.attribute("phx-click") == ["add_list_item"]
+
+      refute html =~ "-focus-"
+    end
+
+    test "a focus mark puts the cursor in the last row, under a new id for each count" do
+      html =
+        render(:string_list_input, %{
+          items: ["/a.png", ""],
+          field_name: "images",
+          table_id: "p",
+          focus_mark: 2
+        })
+
+      [mounted] =
         html
         |> LazyHTML.from_fragment()
-        |> LazyHTML.query("[data-role=gervaz-list-add] button")
-        |> LazyHTML.attribute("phx-click")
+        |> LazyHTML.query("#string-list-p-images-focus-2[hidden]")
+        |> LazyHTML.attribute("phx-mounted")
 
-      assert [["focus", %{"to" => "#string-list-p-images-1 input"}]] = Jason.decode!(click)
+      assert [["focus", %{"to" => "#string-list-p-images-1 input"}]] = Jason.decode!(mounted)
     end
 
     test "is off at the field's most items, and says how many it takes" do

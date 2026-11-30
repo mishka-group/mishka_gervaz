@@ -540,27 +540,14 @@ defmodule MishkaGervaz.Form.Web.Events do
   end
 
   def do_handle("add_list_item", %{"field" => field_name}, state, socket) do
-    if MishkaGervaz.Helpers.known_name?(field_name, state) do
-      case state.form do
-        nil ->
-          {:noreply, socket}
-
-        form ->
-          field_atom = String.to_existing_atom(field_name)
-
-          current_items =
-            form
-            |> Phoenix.HTML.Form.input_value(field_atom)
-            |> List.wrap()
-            |> Enum.reject(&(is_nil(&1) or &1 == ""))
-
-          field_values = Map.put(state.field_values, field_atom, current_items ++ [""])
-          state = State.update(state, field_values: field_values, dirty?: true)
-          socket = Phoenix.Component.assign(socket, :form_state, state)
-          {:noreply, socket}
-      end
+    with true <- MishkaGervaz.Helpers.known_name?(field_name, state),
+         %Phoenix.HTML.Form{} = form <- state.form do
+      field_atom = String.to_existing_atom(field_name)
+      items = get_list_items(form, field_atom, state.field_values)
+      new_state = add_list_row(state, field_atom, items)
+      {:noreply, Phoenix.Component.assign(socket, :form_state, new_state)}
     else
-      {:noreply, socket}
+      _no_list -> {:noreply, socket}
     end
   end
 
@@ -1196,6 +1183,22 @@ defmodule MishkaGervaz.Form.Web.Events do
         |> Phoenix.HTML.Form.input_value(field_atom)
         |> List.wrap()
         |> Enum.reject(&is_nil/1)
+    end
+  end
+
+  # Add decides from the rows the server holds, which a typed row's change reaches first (the press
+  # blurs the input, which sends its change). With the last row still empty no second one is added:
+  # the field's `list_focus` count goes up, and the template's mark puts the cursor in that row.
+  defp add_list_row(state, field_atom, items) do
+    case List.last(items) do
+      "" ->
+        list_focus = Map.update(state.list_focus, field_atom, 1, &(&1 + 1))
+        State.update(state, list_focus: list_focus)
+
+      _filled_or_none ->
+        filled = Enum.reject(items, &(is_nil(&1) or &1 == ""))
+        field_values = Map.put(state.field_values, field_atom, filled ++ [""])
+        State.update(state, field_values: field_values, dirty?: true)
     end
   end
 

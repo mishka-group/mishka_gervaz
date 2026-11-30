@@ -292,5 +292,38 @@ defmodule MishkaGervaz.Form.Web.Events.RelationValuesAcrossValidateTest do
       assert html =~ ~s(value="alpha")
       assert html =~ ~s(value="beta")
     end
+
+    # The row typed just before Add reaches the server first, so Add appends after it rather than
+    # taking it for the empty row it left.
+    test "Add right after typing in the new row appends another row" do
+      socket = create_form("string-list-form", StringListForm)
+      {:noreply, socket} = Events.handle("add_list_item", %{"field" => "tags"}, socket)
+
+      params = %{
+        "form" => %{"title" => "T", "tags" => ["alpha"]},
+        "_target" => ["form", "tags"]
+      }
+
+      {:noreply, socket} = Events.handle("validate", params, socket)
+      {:noreply, socket} = Events.handle("add_list_item", %{"field" => "tags"}, socket)
+
+      assert socket.assigns.form_state.field_values.tags == ["alpha", ""]
+      assert socket.assigns.form_state.list_focus == %{}
+    end
+
+    test "Add with the last row still empty adds none and puts the cursor in it" do
+      socket = create_form("string-list-form", StringListForm)
+      {:noreply, socket} = Events.handle("add_list_item", %{"field" => "tags"}, socket)
+      {:noreply, socket} = Events.handle("add_list_item", %{"field" => "tags"}, socket)
+
+      assert socket.assigns.form_state.field_values.tags == [""]
+      assert socket.assigns.form_state.list_focus == %{tags: 1}
+      assert render_form(socket) =~ ~s(id="string-list-string-list-form-tags-focus-1")
+
+      {:noreply, socket} = Events.handle("add_list_item", %{"field" => "tags"}, socket)
+
+      assert socket.assigns.form_state.list_focus == %{tags: 2}
+      assert render_form(socket) =~ ~s(id="string-list-string-list-form-tags-focus-2")
+    end
   end
 end
