@@ -88,6 +88,7 @@ spark_locals_without_parens = [
   dropdown: 1,
   dropdown: 2,
   dropzone_text: 1,
+  empty: 1,
   empty_state: 0,
   empty_state: 1,
   empty_text: 1,
