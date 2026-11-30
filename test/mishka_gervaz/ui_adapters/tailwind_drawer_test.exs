@@ -5,7 +5,8 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
   from 640px and is a bottom sheet below; the sheet is a bottom sheet at every width; the window is
   in the middle of the screen from 640px and a bottom sheet below. A `confirm_close` question stands
   on the close button and the backdrop, Escape closes only a panel without one, and a
-  `request_close` runs in place of the close.
+  `request_close` runs in place of the close. While a relation list in the body is open, Escape
+  closes that list and not the panel.
   """
   use ExUnit.Case, async: true
 
@@ -66,6 +67,42 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
     end
 
     [%{__slot__: :inner_block, inner_block: inner_block}]
+  end
+
+  # A body with a relation list of the adapter, open or shut, as a form in the panel draws it.
+  defp list_body(fun, open?) do
+    assigns = %{
+      list: %{
+        __changed__: nil,
+        name: :tag_ids,
+        filter_name: :tag_ids,
+        table_id: "edit",
+        options: [{"Heavy", "1"}],
+        value: "",
+        selected: [],
+        disabled: false,
+        dropdown_open?: open?,
+        myself: nil
+      },
+      fun: fun
+    }
+
+    inner_block = fn _changed, _arg ->
+      ~H"""
+      {apply(Tailwind, @fun, [@list])}
+      """
+    end
+
+    [%{__slot__: :inner_block, inner_block: inner_block}]
+  end
+
+  # The panel the Escape binding runs its close on, found in the drawn page as the browser finds
+  # it, with the close it runs there.
+  defp escaped(doc) do
+    [["exec", %{"attr" => "data-esc", "to" => to}]] =
+      ops(attr(doc, "#edit-panel", "phx-window-keydown"))
+
+    {attr(doc, to, "id"), attr(doc, to, "data-esc")}
   end
 
   # The elements the open's `focus_first` runs on, found in the drawn panel as the browser finds them.
@@ -166,7 +203,24 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
           refute click =~ "edit-panel"
         end
 
-        assert attr(doc, "#edit-panel", "phx-window-keydown") |> hd() =~ "ask_close"
+        assert {["edit-panel"], [escape]} = escaped(doc)
+        assert escape =~ "ask_close"
+        refute escape =~ "close_drawer"
+      end
+
+      test "Escape closes only an open relation list in its body, and the panel once none is open" do
+        for list <- [:search_select, :multi_select], open? <- [true, false] do
+          doc =
+            render(unquote(fun), %{
+              request_close: JS.push("ask_close"),
+              inner_block: list_body(list, open?)
+            })
+
+          {panel, escape} = escaped(doc)
+
+          assert panel == if(open?, do: [], else: ["edit-panel"]), "#{list} open: #{open?}"
+          assert Enum.all?(escape, &(&1 =~ "ask_close")), "#{list}"
+        end
       end
 
       test "opens as it is drawn with show, and not without" do
@@ -185,7 +239,9 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
           assert click =~ "edit-panel"
         end
 
-        assert attr(doc, "#edit-panel", "phx-window-keydown") |> hd() =~ "close_drawer"
+        assert {["edit-panel"], [escape]} = escaped(doc)
+        assert escape =~ "close_drawer"
+        assert escape =~ "edit-panel"
         assert attr(doc, "#edit-panel", "phx-key") == ["escape"]
       end
 
@@ -200,7 +256,7 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
         closes = [
           attr(doc, "#edit-close", "phx-click"),
           attr(doc, "#edit-backdrop", "phx-click"),
-          attr(doc, "#edit-panel", "phx-window-keydown"),
+          attr(doc, "#edit-panel", "data-esc"),
           attr(doc, "#edit", "phx-remove")
         ]
 
@@ -228,6 +284,7 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
 
         assert attr(doc, "#edit-backdrop", "data-confirm") == ["Discard your changes?"]
         assert attr(doc, "#edit-panel", "phx-window-keydown") == []
+        assert attr(doc, "#edit-panel", "data-esc") == []
       end
     end
   end

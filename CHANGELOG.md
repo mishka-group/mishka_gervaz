@@ -65,6 +65,8 @@
 
 ### Bug fixes:
 
+- Escape pressed while a `:search` or `:search_multi` relation list in a drawer, sheet or window is open closes only that list, wherever the focus is; with no list open it closes the panel as before. The panel's Escape runs its close, held in its `data-esc`, only while no such list is drawn in it (`MishkaGervaz.UIAdapters.Tailwind.drawer/1`)
+- A `:search_multi` relation's search input is a `role="combobox"` with `aria-autocomplete`, `aria-haspopup`, `aria-controls` and `aria-expanded` over a `role="listbox"` with `aria-multiselectable="true"`, each option a `role="option"` saying with `aria-selected` whether it is picked, as a search select's is. ArrowDown and ArrowUp move a highlight through the open list and Enter toggles it, the search text staying as typed (`MishkaGervaz.UIAdapters.Tailwind.multi_select/1`)
 - A window's body takes the window's rounded bottom corners, so the strip under a sticky submit row no longer pokes past them.
 - A create form's validate fills the same `defaults` a save does (a hidden parent id among them), so a check that reads one says its error while the author types; a field the author empties stays empty.
 - The close button of a window that draws no head stands beside its body's scrollbar instead of

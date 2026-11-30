@@ -854,7 +854,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
               if (free && !pick) return;
               e.preventDefault();
               if (!pick) return;
-              if (!free) input.value = pick.getAttribute("aria-selected") === "true" ? "" : pick.getAttribute("phx-value-label");
+              const many = list.getAttribute("aria-multiselectable") === "true";
+              if (!free && !many) input.value = pick.getAttribute("aria-selected") === "true" ? "" : pick.getAttribute("phx-value-label");
               pick.click();
             }
           });
@@ -1012,9 +1013,14 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   chips under the input while it is closed, each with a button that removes it; a chip reads its
   label from `:selected_options`, or the value when its label is not known.
 
-  The input carries `aria-expanded`, `"true"` while the list is open, and its `:debounce` holds only
-  while the list is shut, for the reason `search_select/1` gives. `:search_event` is the event a
-  keyup sends, as `search_select/1` says. A click in the input, or Tab into it, opens the list
+  The input is a combobox over a listbox, as `search_select/1`'s is: it carries `role="combobox"`,
+  `aria-autocomplete="list"`, `aria-haspopup="listbox"`, `aria-controls` naming the list and
+  `aria-expanded`, `"true"` while the list is open. The list (`aria-multiselectable="true"`) is named
+  by the field's label, and each option says whether it is picked. ArrowDown and ArrowUp move a
+  highlight through the open list and Enter toggles the highlighted option, or with none the first
+  one not picked, through the `.SearchSelect` hook; the search text stays as typed. The input's
+  `:debounce` holds only while the list is shut, for the reason `search_select/1` gives.
+  `:search_event` is the event a keyup sends, as `search_select/1` says. A click in the input, or Tab into it, opens the list
   through the `.SearchSelect` hook, at once, as `search_select/1` says. Escape closes the open
   list wherever the focus is, and puts the focus back in the input. `:empty_text` is the line an
   empty list reads, as `search_select/1` says.
@@ -1051,6 +1057,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:id, fn -> nil end)
       |> assign(:selected_labels, Map.new(selected_options, fn {l, v} -> {to_string(v), l} end))
 
+    assigns =
+      assign(assigns, :listbox, "multi-select-#{assigns.table_id}-#{assigns.filter_name}-list")
+
     ~H"""
     <div
       class="relative"
@@ -1076,6 +1085,10 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           value={@search_term || ""}
           placeholder={@placeholder}
           class={[@class, @icon && "ps-9 [unicode-bidi:plaintext]", "w-full"]}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-haspopup="listbox"
+          aria-controls={@listbox}
           aria-expanded={to_string(@dropdown_open?)}
           phx-debounce={if !@dropdown_open?, do: @debounce}
           phx-keyup={@search_event}
@@ -1131,24 +1144,34 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         <div :if={@display_options == []} class="px-3 py-2 text-[12.5px] font-medium text-[#a8a5a0]">
           {@empty_text}
         </div>
-        <button
-          :for={{label, value} <- @display_options}
-          type="button"
-          class={[
-            "flex w-full items-center gap-2 px-3 py-2 text-start text-[12.5px] font-medium text-[#3a382f] hover:bg-[#f7f6f3]",
-            selected?(value, @selected_set) && "bg-[#f2f1fc]"
-          ]}
-          phx-click="relation_toggle"
-          phx-target={@myself}
-          phx-value-filter={@filter_name}
-          phx-value-id={value}
-          phx-value-label={label}
+        <div
+          id={@listbox}
+          role="listbox"
+          aria-multiselectable="true"
+          aria-labelledby={@id && "#{@id}-label"}
         >
-          <span class={checkbox_class(value, @selected_set)}>
-            <.render_icon :if={selected?(value, @selected_set)} name="hero-check" class="w-3 h-3" />
-          </span>
-          <span class="min-w-0 break-words">{label}</span>
-        </button>
+          <button
+            :for={{label, value} <- @display_options}
+            type="button"
+            id={"#{@listbox}-#{value}"}
+            role="option"
+            aria-selected={to_string(selected?(value, @selected_set))}
+            class={[
+              "flex w-full items-center gap-2 px-3 py-2 text-start text-[12.5px] font-medium text-[#3a382f] hover:bg-[#f7f6f3] data-[active]:bg-[#f7f6f3]",
+              selected?(value, @selected_set) && "bg-[#f2f1fc]"
+            ]}
+            phx-click="relation_toggle"
+            phx-target={@myself}
+            phx-value-filter={@filter_name}
+            phx-value-id={value}
+            phx-value-label={label}
+          >
+            <span class={checkbox_class(value, @selected_set)}>
+              <.render_icon :if={selected?(value, @selected_set)} name="hero-check" class="w-3 h-3" />
+            </span>
+            <span class="min-w-0 break-words">{label}</span>
+          </button>
+        </div>
 
         <button
           :if={@has_more?}
@@ -4633,7 +4656,10 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   It is drawn hidden and opens through `show_drawer/2`: render it with `show` (as
   `:if={@open?} show`, so it opens as it is drawn), or keep it rendered and run
   `show_drawer(id)` from a click. The close button and the backdrop run `hide_drawer/2` after
-  `:on_close`; Escape closes it too, unless `:confirm_close` is given.
+  `:on_close`; Escape closes it too, unless `:confirm_close` is given. While a relation list in its
+  body is open (`search_select/1`, `multi_select/1`), Escape closes only that list, wherever the
+  focus is: the panel's Escape runs its close, held in the panel's `data-esc`, only when no such
+  list is drawn in it.
 
   Opening it focuses the first field in its body, so what the reader types goes there at once; a
   body with no field takes the focus at its own top (`<id>-body-start`). An element in the body
@@ -4787,6 +4813,15 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     |> JS.pop_focus()
   end
 
+  # Escape runs the panel's close, held in its `data-esc`, only while no list in it that closes on
+  # an Escape pressed anywhere on the page (an open `search_select/1` or `multi_select/1` list) is
+  # drawn, so that Escape closes the list alone.
+  defp panel_escape(id) do
+    JS.exec("data-esc",
+      to: "#" <> id <> "-panel:not(:has([data-role=gervaz-relation-list][phx-window-keydown]))"
+    )
+  end
+
   defp side_panel(assigns) do
     assigns =
       assigns
@@ -4841,7 +4876,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         aria-modal="true"
         aria-labelledby={@title && @id <> "-title"}
         aria-describedby={@sub && @id <> "-sub"}
-        phx-window-keydown={is_nil(@confirm_close) && @close_js}
+        data-esc={is_nil(@confirm_close) && @close_js}
+        phx-window-keydown={is_nil(@confirm_close) && panel_escape(@id)}
         phx-key="escape"
         class={[
           "fixed inset-x-0 bottom-0 flex max-h-[88vh] flex-col rounded-t-[18px] bg-white shadow-[0_-12px_40px_rgba(20,18,26,.18)]",

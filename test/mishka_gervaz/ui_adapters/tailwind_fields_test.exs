@@ -277,7 +277,7 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
         |> Enum.filter(&(&1 =~ "gervaz-relation-list"))
 
       for key <-
-            ~w(ArrowDown ArrowUp Enter Escape stopPropagation aria-activedescendant preventDefault scrollIntoView) do
+            ~w(ArrowDown ArrowUp Enter Escape stopPropagation aria-activedescendant aria-multiselectable preventDefault scrollIntoView) do
         assert js =~ key, "the hook does not handle #{key}"
       end
     end
@@ -449,6 +449,43 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
 
     test "and a table filter, which does not ask, shows none" do
       refute multi(%{}) =~ "gervaz-multi-selected"
+    end
+
+    test "its input is a combobox over the listbox it opens, as a search select's is" do
+      list = "multi-select-entry-region_ids-list"
+      input = "input[name=_search_region_ids]"
+
+      for open? <- [true, false] do
+        html =
+          %{id: "entry-form_region_ids", dropdown_open?: open?, selected: ["1"]}
+          |> Map.put(:options, [{"North", "1"}, {"South", "3"}])
+          |> multi()
+          |> LazyHTML.from_fragment()
+
+        assert attrs(html, input, "role") == ["combobox"]
+        assert attrs(html, input, "aria-autocomplete") == ["list"]
+        assert attrs(html, input, "aria-haspopup") == ["listbox"]
+        assert attrs(html, input, "aria-controls") == [list]
+        assert attrs(html, input, "aria-expanded") == [to_string(open?)]
+        assert attrs(html, "##{list}", "role") == if(open?, do: ["listbox"], else: [])
+      end
+    end
+
+    test "its open list says it takes many, and each option whether it is picked" do
+      list = "multi-select-entry-region_ids-list"
+
+      html =
+        %{id: "entry-form_region_ids", dropdown_open?: true, selected: ["1"]}
+        |> Map.put(:options, [{"North", "1"}, {"South", "3"}])
+        |> multi()
+        |> LazyHTML.from_fragment()
+
+      assert attrs(html, "##{list}", "aria-multiselectable") == ["true"]
+      assert attrs(html, "##{list}", "aria-labelledby") == ["entry-form_region_ids-label"]
+      assert attrs(html, "##{list} button", "role") == ["option", "option"]
+      assert attrs(html, "[role=option][aria-selected=true]", "phx-value-id") == ["1"]
+      assert attrs(html, "[role=option][aria-selected=false]", "phx-value-id") == ["3"]
+      assert attrs(html, "[role=option]", "id") == ["#{list}-1", "#{list}-3"]
     end
   end
 

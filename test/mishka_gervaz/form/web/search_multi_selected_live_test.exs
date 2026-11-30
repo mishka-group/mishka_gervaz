@@ -3,7 +3,9 @@ defmodule MishkaGervaz.Form.Web.SearchMultiSelectedLiveTest do
   The chips of a `:search_multi` relation on an edit form (`MishkaGervaz.Test.Web.CrateItem` on
   `MishkaGervaz.Test.Web.CratePageLive`): each picked record shows by its label, a record the
   field's `load` leaves out of the options included. Its open list closes on Escape, wherever the
-  focus is, and the focus goes back to its search input.
+  focus is, and the focus goes back to its search input. Its search input is a combobox over a
+  multi-select listbox. In a drawer (`/crates/drawer`), Escape on the open list closes the list and
+  not the drawer.
   """
   use ExUnit.Case, async: false
 
@@ -112,5 +114,59 @@ defmodule MishkaGervaz.Form.Web.SearchMultiSelectedLiveTest do
       assert ["focus", %{"to" => "#" <> ^input_id}] =
                keydown |> JSON.decode!() |> Enum.find(&match?(["focus", _], &1))
     end
+
+    test "its search input is a combobox that names the list and says whether it is open" do
+      Ash.create!(CrateTag, %{name: "Heavy"})
+      view = edit(Ash.create!(CrateItem, %{title: "Glass"}))
+      input = ~s|#crate-form input[name="_search_tag_ids"]|
+
+      assert attribute(view, input, "role") == ["combobox"]
+      assert attribute(view, input, "aria-expanded") == ["false"]
+      [list_id] = attribute(view, input, "aria-controls")
+
+      opened(view)
+
+      assert attribute(view, input, "aria-expanded") == ["true"]
+      assert attribute(view, "##{list_id}", "role") == ["listbox"]
+      assert attribute(view, "##{list_id}", "aria-multiselectable") == ["true"]
+      assert attribute(view, "##{list_id} [role=option]", "aria-selected") == ["false"]
+    end
+  end
+
+  describe "the open list in a drawer" do
+    # The panel the drawer's Escape runs its close on, found in the page as the browser finds it.
+    defp escape_closes(view) do
+      [keydown] = attribute(view, "#crate-drawer-panel", "phx-window-keydown")
+      [["exec", %{"attr" => "data-esc", "to" => to}]] = JSON.decode!(keydown)
+      attribute(view, to, "id")
+    end
+
+    test "Escape closes only the list, and the drawer once the list is shut" do
+      Ash.create!(CrateTag, %{name: "Heavy"})
+      {:ok, view, _html} = live(build_conn(), "/crates/drawer")
+      render_async(view)
+
+      assert [close] = attribute(view, "#crate-drawer-panel", "data-esc")
+      assert close =~ "ask_close"
+      assert escape_closes(view) == ["crate-drawer-panel"]
+
+      opened(view)
+      assert has_element?(view, @list)
+      assert escape_closes(view) == []
+
+      view |> element(@list) |> render_keydown(%{"key" => "Escape"})
+
+      refute has_element?(view, @list)
+      assert escape_closes(view) == ["crate-drawer-panel"]
+      assert view |> element("#asked") |> render() =~ ">0<"
+    end
+  end
+
+  defp attribute(view, selector, name) do
+    view
+    |> render()
+    |> LazyHTML.from_fragment()
+    |> LazyHTML.query(selector)
+    |> LazyHTML.attribute(name)
   end
 end

@@ -39,6 +39,7 @@ defmodule MishkaGervaz.Test.Web.Router do
       `MishkaGervaz.Test.Web.RuleItem`, whose fields each carry a rule.
     * `/crates` — `MishkaGervaz.Test.Web.CratePageLive`, a page with the form of
       `MishkaGervaz.Test.Web.CrateItem`, whose upload takes a file of any type.
+    * `/crates/drawer` — the same page with the form in a drawer whose close the page decides.
   """
 
   use Phoenix.Router
@@ -72,6 +73,7 @@ defmodule MishkaGervaz.Test.Web.Router do
     live "/toasts", MishkaGervaz.Test.Web.ToastPageLive
     live "/placed", MishkaGervaz.Test.Web.PlacedPageLive
     live "/rules", MishkaGervaz.Test.Web.RulePageLive
-    live "/crates", MishkaGervaz.Test.Web.CratePageLive
+    live "/crates", MishkaGervaz.Test.Web.CratePageLive, :page
+    live "/crates/drawer", MishkaGervaz.Test.Web.CratePageLive, :drawer
   end
 end
