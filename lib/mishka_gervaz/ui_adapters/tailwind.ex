@@ -5121,8 +5121,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       id={@id}
       data-role="gervaz-question"
       data-tone={@tone}
-      phx-mounted={question_focus(@id, @answer)}
-      phx-remove={JS.pop_focus()}
+      phx-hook=".QuestionFocus"
+      data-focus={(@answer && "#" <> @id <> "-answer") || "#" <> @id <> "-focus"}
       phx-window-keydown={@on_cancel}
       phx-key="escape"
       phx-target={@target}
@@ -5146,6 +5146,22 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         phx-target={@target}
         class="relative w-[440px] max-w-full rounded-[18px] bg-white px-[22px] pt-[22px] pb-[18px] shadow-[0_30px_80px_rgba(23,22,26,0.32)] max-[640px]:w-full max-[640px]:rounded-b-none"
       >
+        <script :type={Phoenix.LiveView.ColocatedHook} name=".QuestionFocus">
+          export default {
+            mounted() {
+              this.back = document.activeElement;
+              const target = document.querySelector(this.el.dataset.focus);
+              const first = target?.matches("input")
+                ? target
+                : target?.querySelector("button:not([disabled]), input, [tabindex]:not([tabindex='-1'])");
+              first?.focus();
+            },
+            destroyed() {
+              const back = this.back;
+              if (back && back.isConnected && back.getClientRects().length > 0) back.focus();
+            }
+          }
+        </script>
         <.focus_wrap id={@id <> "-focus"}>
           <h2 id={@id <> "-title"} class="text-[17px] font-semibold text-[#17161a]">{@title}</h2>
           <p
@@ -5227,15 +5243,11 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     """
   end
 
-  # The question takes the keyboard as it opens, so a keyboard or screen reader user is in it and
-  # not in the page or window behind: the field to type the answer in, else the first button
-  # (Cancel). Tab stays inside it (`focus_wrap`), and its removal gives the focus back to where it
-  # was (`phx-remove` pops what this pushed).
-  defp question_focus(id, nil),
-    do: JS.push_focus() |> JS.focus_first(to: "#" <> id <> "-focus")
-
-  defp question_focus(id, _answer),
-    do: JS.push_focus() |> JS.focus(to: "#" <> id <> "-answer")
+  # The question takes the keyboard as it opens (its `.QuestionFocus` hook), so a keyboard or screen
+  # reader user is in it and not in the page or window behind: the field to type the answer in,
+  # else the first button (Cancel). Tab stays inside it (`focus_wrap`), and as it goes the focus
+  # returns to the element that had it when it opened, while that element is still on the page.
+  # `JS.push_focus/1` cannot do this from the question's own mount: it saves the question itself.
 
   defp answer_label(_answer), do: dgettext("mishka_gervaz", "Type this to confirm")
 

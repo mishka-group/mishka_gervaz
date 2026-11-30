@@ -30,21 +30,33 @@ defmodule MishkaGervaz.UIAdapters.TailwindQuestionTest do
   defp attr(doc, selector, name), do: doc |> one(selector) |> LazyHTML.attribute(name)
   defp text(doc, selector), do: doc |> one(selector) |> LazyHTML.text() |> String.trim()
 
-  test "takes the keyboard as it opens, keeps Tab inside, and gives the focus back as it goes" do
+  test "takes the keyboard as it opens and keeps Tab inside: its hook moves the focus to the first button" do
     doc = render(%{})
-    [mounted] = attr(doc, "#ask", "phx-mounted")
 
-    assert [["push_focus", _], ["focus_first", %{"to" => "#ask-focus"}]] = Jason.decode!(mounted)
-    assert [removed] = attr(doc, "#ask", "phx-remove")
-    assert [["pop_focus", _]] = Jason.decode!(removed)
+    assert attr(doc, "#ask", "phx-hook") == ["MishkaGervaz.UIAdapters.Tailwind.QuestionFocus"]
+    assert attr(doc, "#ask", "data-focus") == ["#ask-focus"]
     assert attr(doc, "#ask-dialog #ask-focus", "phx-hook") == ["Phoenix.FocusWrap"]
   end
 
-  test "with an answer to type, the focus goes to its field" do
-    doc = render(%{answer: "Lamp"})
-    [mounted] = attr(doc, "#ask", "phx-mounted")
+  test "with an answer to type, the hook moves the focus to its field" do
+    assert render(%{answer: "Lamp"}) |> attr("#ask", "data-focus") == ["#ask-answer"]
+  end
 
-    assert [["push_focus", _], ["focus", %{"to" => "#ask-answer"}]] = Jason.decode!(mounted)
+  # The element that had the focus is saved as the question mounts and focused again as it goes,
+  # since `JS.push_focus/1` in the question's own `phx-mounted` would save the question itself.
+  test "the hook gives the focus back to what had it, while that is still on the page" do
+    [js] =
+      [
+        Mix.Project.build_path(),
+        "phoenix-colocated/mishka_gervaz/MishkaGervaz.UIAdapters.Tailwind/*.js"
+      ]
+      |> Path.join()
+      |> Path.wildcard()
+      |> Enum.map(&File.read!/1)
+      |> Enum.filter(&(&1 =~ "this.back = document.activeElement"))
+
+    assert js =~ "destroyed()"
+    assert js =~ "back.isConnected"
   end
 
   test "is a labelled alert dialog with its sentence, answered by its form" do
