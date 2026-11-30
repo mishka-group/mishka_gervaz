@@ -1077,7 +1077,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   `:search_event` is the event a keyup sends, as `search_select/1` says. A click in the input, or Tab into it, opens the list
   through the `.SearchSelect` hook, at once, as `search_select/1` says. Escape closes the open
   list wherever the focus is, and puts the focus back in the input. `:empty_text` is the line an
-  empty list reads, as `search_select/1` says.
+  empty list reads, as `search_select/1` says. While `:search_term` holds text, a picked option is
+  listed only when the search found it or its label holds that text, so a search that matches
+  nothing reads `:empty_text`; the chips still show every pick.
   """
   @impl true
   def multi_select(assigns) do
@@ -1085,7 +1087,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     selected = normalize_selected_values(assigns[:selected])
     selected_options = normalize_options(assigns[:selected_options] || [])
     selected_set = MapSet.new(selected, &to_string/1)
-    display_options = build_display_options(options, selected_options, selected_set)
+    listed_picks = searched_picks(selected_options, assigns[:search_term])
+    display_options = build_display_options(options, listed_picks, selected_set)
 
     assigns =
       assigns
@@ -4577,6 +4580,17 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       "#{base} border-[#dcdad2] bg-white"
     end
   end
+
+  # The picks lead the list while nothing is searched; during a search a pick joins it only when its
+  # label holds the text, as the search's own answer holds the picks it found.
+  defp searched_picks(selected_options, term) when term in [nil, ""], do: selected_options
+
+  defp searched_picks(selected_options, term) do
+    term = String.downcase(term)
+    Enum.filter(selected_options, fn {label, _} -> label_holds?(label, term) end)
+  end
+
+  defp label_holds?(label, term), do: String.contains?(String.downcase(to_string(label)), term)
 
   defp build_display_options(options, selected_options, selected_set) do
     all_options = options ++ selected_options

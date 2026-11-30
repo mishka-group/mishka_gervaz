@@ -199,6 +199,61 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
     end
   end
 
+  describe "a multi select searched while options are picked" do
+    defp searched_multi(search_term, options) do
+      html =
+        %{
+          __changed__: nil,
+          name: "products",
+          filter_name: :products,
+          table_id: "coupon",
+          options: options,
+          selected: ["p1"],
+          selected_options: [{"Starter kit", "p1"}],
+          search_term: search_term,
+          show_selected: true,
+          dropdown_open?: true,
+          empty_text: "Nothing matches"
+        }
+        |> Tailwind.multi_select()
+        |> rendered_to_string()
+
+      {html, LazyHTML.from_fragment(html)}
+    end
+
+    defp listed_ids(doc),
+      do: doc |> LazyHTML.query("[role=listbox] [role=option]") |> LazyHTML.attribute("id")
+
+    test "a search that finds nothing reads the empty text, and the chip still shows the pick" do
+      {html, doc} = searched_multi("zzz", [])
+
+      assert listed_ids(doc) == []
+      assert html =~ "Nothing matches"
+
+      assert doc |> LazyHTML.query("[data-role=gervaz-multi-selected]") |> LazyHTML.text() =~
+               "Starter kit"
+    end
+
+    test "with no search the pick leads the list" do
+      {html, doc} = searched_multi(nil, [{"Pro kit", "p2"}])
+
+      assert listed_ids(doc) == [
+               "multi-select-coupon-products-list-p1",
+               "multi-select-coupon-products-list-p2"
+             ]
+
+      refute html =~ "Nothing matches"
+    end
+
+    test "a search the pick's label holds, or one that found it, keeps it listed" do
+      {_html, doc} = searched_multi("starter", [])
+      assert listed_ids(doc) == ["multi-select-coupon-products-list-p1"]
+
+      {_html, doc} = searched_multi("kit", [{"Starter kit", "p1"}])
+      assert listed_ids(doc) == ["multi-select-coupon-products-list-p1"]
+    end
+  end
+
   describe "a search select read by its roles" do
     defp open_select(value) do
       %{
