@@ -1981,9 +1981,11 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       :json ->
         raw_value = Phoenix.HTML.Form.input_value(assigns.state.form, field.name)
 
+        empty = Map.get(field, :empty)
+
         json_value =
           case raw_value do
-            v when not is_nil(v) and v == field.empty -> ""
+            v when not is_nil(v) and v == empty -> ""
             v when is_map(v) or is_list(v) -> Jason.encode!(v, pretty: true)
             v when is_binary(v) -> v
             nil -> ""
