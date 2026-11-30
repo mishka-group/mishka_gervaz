@@ -74,6 +74,11 @@ defmodule MishkaGervaz.Form.Web.FormInDrawerLiveTest do
     assert body_class =~ "[border-bottom-left-radius:inherit]"
     assert body_class =~ "[border-bottom-right-radius:inherit]"
 
+    # A field focused as a refused save moves the reader to it is scrolled clear of the sticky tabs
+    # and submit row, with its label and its error in view.
+    assert body_class =~ "scroll-pt-24"
+    assert body_class =~ "scroll-pb-28"
+
     for {piece, inside, edge} <- [
           {"gervaz-form-steps", ~s|[role="tablist"]|, "top-0"},
           {"gervaz-form-submit", ~s|button[type="submit"]|, "bottom-0"}

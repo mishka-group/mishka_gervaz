@@ -4796,7 +4796,10 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     * `:class` - replaces the panel's width classes (`sm:w-[min(520px,100vw)]`)
     * `:inner_block` - its body, which scrolls; it is marked `data-role="gervaz-panel-body"`, and a
       gervaz form in it keeps its tabs at the body's top and its submit row at the body's bottom
-      while its fields scroll between them (see `MishkaGervaz.Form.Templates.Standard`)
+      while its fields scroll between them (see `MishkaGervaz.Form.Templates.Standard`). The body's
+      scroll padding keeps a field the browser scrolls to as it takes the focus (a refused save's
+      first error, say) clear of those two bars, with its label above and its error under it in
+      view
     * `:actions` - an optional slot of buttons; drawn in the foot unless `:actions_at` is `:head`
     * `:actions_at` - `:foot` (the default), the row pinned under the body, or `:head`, beside
       the close button
@@ -5099,7 +5102,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         <div
           id={@id <> "-body"}
           data-role="gervaz-panel-body"
-          class="min-h-0 flex-1 overflow-y-auto px-5 py-5 [border-bottom-left-radius:inherit] [border-bottom-right-radius:inherit]"
+          class="min-h-0 flex-1 overflow-y-auto scroll-pt-24 scroll-pb-28 px-5 py-5 [border-bottom-left-radius:inherit] [border-bottom-right-radius:inherit]"
         >
           <span
             id={@id <> "-body-start"}
