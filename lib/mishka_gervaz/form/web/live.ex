@@ -243,7 +243,11 @@ defmodule MishkaGervaz.Form.Web.Live do
   into such a field.
 
   Values put while the form is still reading its record, or being built again after a start over,
-  are put once it is ready. An update that carries `put_values` does nothing else.
+  are put once it is ready. An update that carries `put_values` does nothing else. A searched
+  `:relation` field (`:search`, `:search_multi`, `:load_more`) put to `nil`, `""` or `[]` also drops
+  the options its list held, the picked one among them,
+  so its list is read again on the next open, from the form's state as it is then (a new scope in
+  the form's `defaults`, say).
 
   ## After a save
 
@@ -749,7 +753,10 @@ defmodule MishkaGervaz.Form.Web.Live do
       %State{form: %Phoenix.HTML.Form{}, loading: :loaded} ->
         new_state =
           state
-          |> State.update(field_values: Map.merge(state.field_values || %{}, values))
+          |> State.update(
+            field_values: Map.merge(state.field_values || %{}, values),
+            relation_options: emptied_relations(state, values)
+          )
           |> RelationHandler.revalidate_form(values)
 
         assign(socket, :form_state, new_state)
@@ -757,6 +764,18 @@ defmodule MishkaGervaz.Form.Web.Live do
       _not_built ->
         assign(socket, :pending_values, Map.merge(socket.assigns[:pending_values] || %{}, values))
     end
+  end
+
+  # A relation emptied by the page drops the options it held, the picked one among them, so its list
+  # is read again on the next open and never offers what the page took out.
+  defp emptied_relations(%State{static: %{fields: fields}, relation_options: options}, values) do
+    emptied =
+      for %{type: :relation, name: name, mode: mode} <- fields,
+          mode in [:search, :search_multi, :load_more],
+          Map.has_key?(values, name) and Map.get(values, name) in [nil, "", []],
+          do: name
+
+    Map.drop(options || %{}, emptied)
   end
 
   defp put_pending_values(

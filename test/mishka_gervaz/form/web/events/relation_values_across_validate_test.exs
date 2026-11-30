@@ -273,6 +273,32 @@ defmodule MishkaGervaz.Form.Web.Events.RelationValuesAcrossValidateTest do
     end
   end
 
+  # A page that empties a picker (another site chosen, say) takes the pick out with the options
+  # its list held, so the next open reads the list again instead of offering the old pick.
+  describe "a picker a page empties" do
+    test "drops the pick and the options its list held", ctx do
+      socket = create_form("picker-covered-entry", PickerCoveredEntry)
+
+      params = %{"filter" => "workspace_id", "id" => ctx.w1.id, "label" => ctx.w1.name}
+      {:noreply, socket} = Events.handle("relation_select", params, socket)
+
+      assert shown_workspace(socket) == ctx.w1.id
+
+      assert [_picked | _] =
+               socket.assigns.form_state.relation_options.workspace_id.selected_options
+
+      {:ok, socket} =
+        MishkaGervaz.Form.Web.Live.update(
+          %{id: "picker-covered-entry", put_values: %{workspace_id: nil}},
+          socket
+        )
+
+      assert shown_workspace(socket) == ""
+      refute Map.has_key?(socket.assigns.form_state.relation_options, :workspace_id)
+      refute render_form(socket) =~ ~s(phx-value-id="#{ctx.w1.id}")
+    end
+  end
+
   describe "a string list" do
     test "a change to the form draws the items typed, not the ones the add button left" do
       socket = create_form("string-list-form", StringListForm)
