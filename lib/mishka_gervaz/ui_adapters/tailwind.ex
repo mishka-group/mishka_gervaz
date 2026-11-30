@@ -573,8 +573,12 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   highlighted option. This runs in the colocated hook `.SearchSelect`,
   since `Phoenix.LiveView.JS` can neither stop Enter's submit nor move a highlight relative to the
   current one; the host registers it from `phoenix-colocated/mishka_gervaz` (see the README).
-  The hook also closes the open list on Escape and keeps that Escape from the page, so a modal
-  around the form stays open; with the list shut Escape goes on to the modal. It opens a shut list
+  The hook also closes the open list on Escape and keeps that Escape from the page, wherever the
+  focus is, so a drawer or modal around the form stays open: while its list is open it listens for
+  keydown on the window in the capture phase, ahead of LiveView's own window bindings, and stops
+  an Escape there (a list whose `phx-window-keydown` is a `Phoenix.LiveView.JS`, as
+  `multi_select/1`'s is, closes through that JS). With the list shut nothing listens, and Escape
+  goes on to the modal. It opens a shut list
   on a click in the input, or when Tab brings the focus to it, as `relation_focus`: a `phx-focus`
   would wait out the input's `phx-debounce`, so a click moving from one open list to another select
   left it shut, and any focus would also count the one LiveView gives back to a form's search box
@@ -775,6 +779,10 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       export default {
         updated() {
           if (this.isOpen()) this.opening = false;
+          this.listen();
+        },
+        destroyed() {
+          window.removeEventListener("keydown", this.escape, true);
         },
         mounted() {
           this.isOpen = () => {
@@ -784,14 +792,44 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
           const open = this.isOpen;
 
-          const opens = () => {
-            this.opening = true;
-            this.js().exec(this.el.dataset.open);
-          };
-
           const closes = () => {
             this.opening = false;
             this.js().exec(this.el.dataset.close);
+          };
+
+          const shut = (e) => {
+            if (e.target.tagName === "INPUT" && this.el.contains(e.target)) e.target.dispatchEvent(new FocusEvent("blur"));
+            const bound = this.el.querySelector("[data-role=gervaz-relation-list]")?.getAttribute("phx-window-keydown");
+            if (bound?.startsWith("[")) {
+              this.opening = false;
+              this.js().exec(bound);
+            } else {
+              closes();
+            }
+          };
+
+          this.escape = (e) => {
+            if (e.key !== "Escape" || e.isComposing || !(open() || this.opening)) return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            shut(e);
+          };
+
+          this.listening = false;
+
+          this.listen = () => {
+            const on = open() || !!this.opening;
+            if (on === this.listening) return;
+            this.listening = on;
+            if (on) window.addEventListener("keydown", this.escape, true);
+            else window.removeEventListener("keydown", this.escape, true);
+          };
+
+          const opens = () => {
+            this.opening = true;
+            this.js().exec(this.el.dataset.open);
+            if (open()) this.opening = false;
+            this.listen();
           };
 
           const show = (e) => {
@@ -801,6 +839,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           };
 
           this.el.addEventListener("click", show);
+          this.listen();
 
           this.el.addEventListener("focusout", (e) => {
             if (e.relatedTarget && !this.el.contains(e.relatedTarget) && (open() || this.opening)) closes();
@@ -816,8 +855,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           this.el.addEventListener("keydown", (e) => {
             if (e.key === "Escape" && (open() || this.opening)) {
               e.stopPropagation();
-              if (e.target.tagName === "INPUT") e.target.dispatchEvent(new FocusEvent("blur"));
-              closes();
+              shut(e);
               return;
             }
 
@@ -1193,9 +1231,10 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     """
   end
 
-  # The open list of a `multi_select/1` closes on Escape pressed anywhere on the page, a press the
-  # hook does not see when the focus left the box (a clicked option takes none in some browsers),
-  # and the focus goes back to the search input.
+  # The open list of a `multi_select/1` closes on Escape pressed anywhere on the page through this
+  # JS, the list's window binding, which the `.SearchSelect` hook runs when it stops that Escape on
+  # the window (a clicked option takes no focus in some browsers), and the focus goes back to the
+  # search input.
   defp close_list(myself, filter_name, input_id) do
     closed = JS.push("relation_close_dropdown", target: myself, value: %{filter: filter_name})
     if input_id, do: JS.focus(closed, to: "##{input_id}"), else: closed
@@ -4656,10 +4695,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   It is drawn hidden and opens through `show_drawer/2`: render it with `show` (as
   `:if={@open?} show`, so it opens as it is drawn), or keep it rendered and run
   `show_drawer(id)` from a click. The close button and the backdrop run `hide_drawer/2` after
-  `:on_close`; Escape closes it too, unless `:confirm_close` is given. While a relation list in its
-  body is open (`search_select/1`, `multi_select/1`), Escape closes only that list, wherever the
-  focus is: the panel's Escape runs its close, held in the panel's `data-esc`, only when no such
-  list is drawn in it.
+  `:on_close`; Escape closes it too, unless `:confirm_close` is given. While a list of a select in
+  its body is open (`search_select/1`, `multi_select/1`), Escape closes only that list, wherever the
+  focus is (see `search_select/1`).
 
   Opening it focuses the first field in its body, so what the reader types goes there at once; a
   body with no field takes the focus at its own top (`<id>-body-start`). An element in the body
@@ -4813,15 +4851,6 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     |> JS.pop_focus()
   end
 
-  # Escape runs the panel's close, held in its `data-esc`, only while no list in it that closes on
-  # an Escape pressed anywhere on the page (an open `search_select/1` or `multi_select/1` list) is
-  # drawn, so that Escape closes the list alone.
-  defp panel_escape(id) do
-    JS.exec("data-esc",
-      to: "#" <> id <> "-panel:not(:has([data-role=gervaz-relation-list][phx-window-keydown]))"
-    )
-  end
-
   defp side_panel(assigns) do
     assigns =
       assigns
@@ -4876,8 +4905,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         aria-modal="true"
         aria-labelledby={@title && @id <> "-title"}
         aria-describedby={@sub && @id <> "-sub"}
-        data-esc={is_nil(@confirm_close) && @close_js}
-        phx-window-keydown={is_nil(@confirm_close) && panel_escape(@id)}
+        phx-window-keydown={is_nil(@confirm_close) && @close_js}
         phx-key="escape"
         class={[
           "fixed inset-x-0 bottom-0 flex max-h-[88vh] flex-col rounded-t-[18px] bg-white shadow-[0_-12px_40px_rgba(20,18,26,.18)]",

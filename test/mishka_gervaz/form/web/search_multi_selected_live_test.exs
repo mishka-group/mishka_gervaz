@@ -134,31 +134,25 @@ defmodule MishkaGervaz.Form.Web.SearchMultiSelectedLiveTest do
   end
 
   describe "the open list in a drawer" do
-    # The panel the drawer's Escape runs its close on, found in the page as the browser finds it.
-    defp escape_closes(view) do
-      [keydown] = attribute(view, "#crate-drawer-panel", "phx-window-keydown")
-      [["exec", %{"attr" => "data-esc", "to" => to}]] = JSON.decode!(keydown)
-      attribute(view, to, "id")
-    end
-
-    test "Escape closes only the list, and the drawer once the list is shut" do
+    # LiveViewTest runs no hook: the hook stops the Escape on the window in the browser, and here the
+    # list's own window binding closes it, while the drawer's Escape stays a push a test can run.
+    test "sits in the box the search select hook runs on, and Escape closes the list" do
       Ash.create!(CrateTag, %{name: "Heavy"})
       {:ok, view, _html} = live(build_conn(), "/crates/drawer")
       render_async(view)
-
-      assert [close] = attribute(view, "#crate-drawer-panel", "data-esc")
-      assert close =~ "ask_close"
-      assert escape_closes(view) == ["crate-drawer-panel"]
-
       opened(view)
-      assert has_element?(view, @list)
-      assert escape_closes(view) == []
+
+      box = ~s|#crate-drawer-panel [phx-hook="MishkaGervaz.UIAdapters.Tailwind.SearchSelect"]|
+      assert has_element?(view, ~s|#{box} > [data-role="gervaz-relation-list"]|)
 
       view |> element(@list) |> render_keydown(%{"key" => "Escape"})
 
       refute has_element?(view, @list)
-      assert escape_closes(view) == ["crate-drawer-panel"]
       assert view |> element("#asked") |> render() =~ ">0<"
+
+      view |> element("#crate-drawer-panel") |> render_keydown(%{"key" => "Escape"})
+
+      assert view |> element("#asked") |> render() =~ ">1<"
     end
   end
 

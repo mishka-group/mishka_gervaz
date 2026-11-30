@@ -282,6 +282,25 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
       end
     end
 
+    # A window listener in the capture phase runs before LiveView's window bindings, so a drawer
+    # around the form never hears the Escape that closed the list, wherever the focus is.
+    test "the hook stops Escape on the window ahead of LiveView only while its list is open" do
+      [js] =
+        [
+          Mix.Project.build_path(),
+          "phoenix-colocated/mishka_gervaz/MishkaGervaz.UIAdapters.Tailwind/*.js"
+        ]
+        |> Path.join()
+        |> Path.wildcard()
+        |> Enum.map(&File.read!/1)
+        |> Enum.filter(&(&1 =~ "gervaz-relation-list"))
+
+      assert js =~ ~s|window.addEventListener("keydown", this.escape, true)|
+      assert js =~ ~s|window.removeEventListener("keydown", this.escape, true)|
+      assert js =~ "stopImmediatePropagation"
+      assert js =~ "destroyed()"
+    end
+
     test "Escape closes the open list" do
       html = open_select("")
       [list] = html |> LazyHTML.query("div:has(> [role=listbox])") |> Enum.to_list()
