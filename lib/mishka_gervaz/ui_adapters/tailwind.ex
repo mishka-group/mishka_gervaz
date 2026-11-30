@@ -4916,6 +4916,36 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           @class
         ]}
       >
+        <%!-- Escape closes the panel through the server, which asks first when a form in it holds
+        changes. A field's typing waits out its debounce before the server hears it, so an Escape
+        pressed right after typing would reach the server first and close as if nothing was typed.
+        On Escape this hook sends what the focused field holds (its blur flushes the debounce) and
+        gives it the focus back, before LiveView's window binding sends the close. --%>
+        <span
+          :if={is_nil(@confirm_close) and not is_nil(@close_js)}
+          id={@id <> "-flush"}
+          hidden
+          phx-hook=".PanelEscapeFlush"
+        ></span>
+        <script :type={Phoenix.LiveView.ColocatedHook} name=".PanelEscapeFlush">
+          export default {
+            mounted() {
+              this.escape = (e) => {
+                const panel = this.el.parentElement;
+                const field = document.activeElement;
+                if (e.key !== "Escape" || e.isComposing || panel.getClientRects().length === 0) return;
+                if (!field || !panel.contains(field) || !field.matches("input, textarea, select")) return;
+                field.blur();
+                field.focus();
+              };
+
+              window.addEventListener("keydown", this.escape, true);
+            },
+            destroyed() {
+              window.removeEventListener("keydown", this.escape, true);
+            }
+          }
+        </script>
         <div
           :if={@kind != :drawer}
           aria-hidden="true"
@@ -5153,7 +5183,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
               const target = document.querySelector(this.el.dataset.focus);
               const first = target?.matches("input")
                 ? target
-                : target?.querySelector("button:not([disabled]), input, [tabindex]:not([tabindex='-1'])");
+                : target?.querySelector("button:not([disabled])");
               first?.focus();
             },
             destroyed() {

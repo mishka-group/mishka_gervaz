@@ -57,6 +57,8 @@ defmodule MishkaGervaz.UIAdapters.TailwindQuestionTest do
 
     assert js =~ "destroyed()"
     assert js =~ "back.isConnected"
+    # Its first button, never the focus wrap's own edge, which has a tabindex too.
+    assert js =~ ~s|querySelector("button:not([disabled])")|
   end
 
   test "is a labelled alert dialog with its sentence, answered by its form" do

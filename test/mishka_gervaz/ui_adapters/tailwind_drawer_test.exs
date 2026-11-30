@@ -10,7 +10,7 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
   use ExUnit.Case, async: true
 
   import Phoenix.Component, only: [sigil_H: 2]
-  import Phoenix.LiveViewTest, only: [rendered_to_string: 1]
+  import Phoenix.LiveViewTest, only: [rendered_to_string: 1, render_component: 2]
 
   alias MishkaGervaz.UIAdapters.Tailwind
   alias Phoenix.LiveView.JS
@@ -403,5 +403,40 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
     assert shown =~ "sm:scale-95"
     assert hidden =~ "closed"
     assert hidden =~ "pop_focus"
+  end
+
+  describe "an Escape right after typing" do
+    # A field's typing waits out its debounce; the panel's hook flushes it (a blur) and gives the
+    # focus back before LiveView's window binding sends the close, so the server knows the form
+    # holds changes and asks first.
+    test "the panel carries the hook that sends the focused field before the close" do
+      html =
+        render_component(&Tailwind.drawer/1, %{
+          id: "ed",
+          show: true,
+          title: "Edit",
+          request_close: JS.push("ask_close"),
+          inner_block: []
+        })
+
+      assert html =~ ~s(id="ed-flush")
+      assert html =~ ~s(phx-hook="MishkaGervaz.UIAdapters.Tailwind.PanelEscapeFlush")
+    end
+
+    test "its JavaScript blurs and refocuses the focused field of an open panel on Escape" do
+      [js] =
+        [
+          Mix.Project.build_path(),
+          "phoenix-colocated/mishka_gervaz/MishkaGervaz.UIAdapters.Tailwind/*.js"
+        ]
+        |> Path.join()
+        |> Path.wildcard()
+        |> Enum.map(&File.read!/1)
+        |> Enum.filter(&(&1 =~ "field.blur()"))
+
+      assert js =~ ~s|window.addEventListener("keydown", this.escape, true)|
+      assert js =~ "field.focus()"
+      refute js =~ "stopImmediatePropagation", "the panel's own Escape still runs"
+    end
   end
 end
