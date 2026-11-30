@@ -30,6 +30,23 @@ defmodule MishkaGervaz.UIAdapters.TailwindQuestionTest do
   defp attr(doc, selector, name), do: doc |> one(selector) |> LazyHTML.attribute(name)
   defp text(doc, selector), do: doc |> one(selector) |> LazyHTML.text() |> String.trim()
 
+  test "takes the keyboard as it opens, keeps Tab inside, and gives the focus back as it goes" do
+    doc = render(%{})
+    [mounted] = attr(doc, "#ask", "phx-mounted")
+
+    assert [["push_focus", _], ["focus_first", %{"to" => "#ask-focus"}]] = Jason.decode!(mounted)
+    assert [removed] = attr(doc, "#ask", "phx-remove")
+    assert [["pop_focus", _]] = Jason.decode!(removed)
+    assert attr(doc, "#ask-dialog #ask-focus", "phx-hook") == ["Phoenix.FocusWrap"]
+  end
+
+  test "with an answer to type, the focus goes to its field" do
+    doc = render(%{answer: "Lamp"})
+    [mounted] = attr(doc, "#ask", "phx-mounted")
+
+    assert [["push_focus", _], ["focus", %{"to" => "#ask-answer"}]] = Jason.decode!(mounted)
+  end
+
   test "is a labelled alert dialog with its sentence, answered by its form" do
     doc = render(%{body: "It cannot be undone.", tone: :warn})
 

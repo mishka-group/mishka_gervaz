@@ -5121,6 +5121,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       id={@id}
       data-role="gervaz-question"
       data-tone={@tone}
+      phx-mounted={question_focus(@id, @answer)}
+      phx-remove={JS.pop_focus()}
       phx-window-keydown={@on_cancel}
       phx-key="escape"
       phx-target={@target}
@@ -5144,85 +5146,96 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         phx-target={@target}
         class="relative w-[440px] max-w-full rounded-[18px] bg-white px-[22px] pt-[22px] pb-[18px] shadow-[0_30px_80px_rgba(23,22,26,0.32)] max-[640px]:w-full max-[640px]:rounded-b-none"
       >
-        <h2 id={@id <> "-title"} class="text-[17px] font-semibold text-[#17161a]">{@title}</h2>
-        <p
-          :if={@body}
-          id={@id <> "-body"}
-          class="mt-[7px] text-[12.5px] font-medium leading-[1.6] text-[#5c5a54]"
-        >
-          {@body}
-        </p>
-        <div :if={@answer} class="mt-[13px]">
-          <div
-            data-role="gervaz-question-answer"
-            class="mb-[7px] flex flex-wrap items-center gap-x-1.5 gap-y-1"
-          >
-            <label for={@id <> "-answer"} class="text-[12px] font-bold text-[#3a382f]">
-              {@answer_label}
-            </label>
-            <span class="inline-flex min-w-0 max-w-full items-center gap-1 rounded-[7px] border border-[#ecebe6] bg-[#f6f5f2] py-[2px] ps-2 pe-[3px]">
-              <code
-                data-role="gervaz-question-answer-text"
-                class="min-w-0 truncate font-mono text-[12.5px] font-semibold text-[#17161a]"
-              >
-                {@answer}
-              </code>
-              <.copy_button
-                id={@id <> "-copy"}
-                value={@answer}
-                label={dgettext("mishka_gervaz", "Copy")}
-                class="group relative grid size-[24px] flex-none place-items-center rounded-[6px] text-[#8a877f] transition-colors hover:bg-white hover:text-[#3a382f] focus:outline-none focus-visible:outline-2 focus-visible:outline-[#5b57d6] data-[copied]:text-[#177a53] max-[640px]:size-9"
-              />
-            </span>
-          </div>
-          <input
-            id={@id <> "-answer"}
-            type="text"
-            name="answer"
-            value={@typed}
-            autocomplete="off"
-            aria-invalid={@error && "true"}
-            aria-describedby={@error && @id <> "-error"}
-            phx-mounted={JS.focus()}
-            class="box-border h-[42px] w-full rounded-[11px] border border-[#e2e0d9] px-3 text-[13px] font-semibold text-[#17161a] outline-none focus:border-[#8b87ea] focus:shadow-[0_0_0_3px_rgba(109,105,230,0.16)]"
-          />
+        <.focus_wrap id={@id <> "-focus"}>
+          <h2 id={@id <> "-title"} class="text-[17px] font-semibold text-[#17161a]">{@title}</h2>
           <p
-            :if={@error}
-            id={@id <> "-error"}
-            role="alert"
-            class="mt-[6px] text-[12px] font-semibold text-[#a23a52]"
+            :if={@body}
+            id={@id <> "-body"}
+            class="mt-[7px] text-[12.5px] font-medium leading-[1.6] text-[#5c5a54]"
           >
-            {@error}
+            {@body}
           </p>
-        </div>
-        <div class="mt-[18px] flex justify-end gap-2 max-[640px]:flex-col-reverse">
-          <button
-            type="button"
-            data-role="gervaz-question-cancel"
-            phx-click={@on_cancel}
-            phx-target={@target}
-            class="h-10 rounded-[11px] border border-[#ecebe6] bg-white px-[15px] text-[12.5px] font-semibold text-[#3a382f] transition-colors hover:bg-[#f7f6f3] max-[640px]:min-h-[48px]"
-          >
-            {@cancel_label}
-          </button>
-          <button
-            type="submit"
-            data-role="gervaz-question-confirm"
-            disabled={not @answered?}
-            class={[
-              "h-10 rounded-[11px] px-[17px] text-[13px] font-bold text-white transition-opacity disabled:cursor-not-allowed disabled:opacity-50 max-[640px]:min-h-[48px]",
-              "[&.phx-submit-loading]:opacity-100!",
-              question_tone_class(@tone),
-              @working_class
-            ]}
-          >
-            <.working label={@loading_label}>{@confirm_label}</.working>
-          </button>
-        </div>
+          <div :if={@answer} class="mt-[13px]">
+            <div
+              data-role="gervaz-question-answer"
+              class="mb-[7px] flex flex-wrap items-center gap-x-1.5 gap-y-1"
+            >
+              <label for={@id <> "-answer"} class="text-[12px] font-bold text-[#3a382f]">
+                {@answer_label}
+              </label>
+              <span class="inline-flex min-w-0 max-w-full items-center gap-1 rounded-[7px] border border-[#ecebe6] bg-[#f6f5f2] py-[2px] ps-2 pe-[3px]">
+                <code
+                  data-role="gervaz-question-answer-text"
+                  class="min-w-0 truncate font-mono text-[12.5px] font-semibold text-[#17161a]"
+                >
+                  {@answer}
+                </code>
+                <.copy_button
+                  id={@id <> "-copy"}
+                  value={@answer}
+                  label={dgettext("mishka_gervaz", "Copy")}
+                  class="group relative grid size-[24px] flex-none place-items-center rounded-[6px] text-[#8a877f] transition-colors hover:bg-white hover:text-[#3a382f] focus:outline-none focus-visible:outline-2 focus-visible:outline-[#5b57d6] data-[copied]:text-[#177a53] max-[640px]:size-9"
+                />
+              </span>
+            </div>
+            <input
+              id={@id <> "-answer"}
+              type="text"
+              name="answer"
+              value={@typed}
+              autocomplete="off"
+              aria-invalid={@error && "true"}
+              aria-describedby={@error && @id <> "-error"}
+              class="box-border h-[42px] w-full rounded-[11px] border border-[#e2e0d9] px-3 text-[13px] font-semibold text-[#17161a] outline-none focus:border-[#8b87ea] focus:shadow-[0_0_0_3px_rgba(109,105,230,0.16)]"
+            />
+            <p
+              :if={@error}
+              id={@id <> "-error"}
+              role="alert"
+              class="mt-[6px] text-[12px] font-semibold text-[#a23a52]"
+            >
+              {@error}
+            </p>
+          </div>
+          <div class="mt-[18px] flex justify-end gap-2 max-[640px]:flex-col-reverse">
+            <button
+              type="button"
+              data-role="gervaz-question-cancel"
+              phx-click={@on_cancel}
+              phx-target={@target}
+              class="h-10 rounded-[11px] border border-[#ecebe6] bg-white px-[15px] text-[12.5px] font-semibold text-[#3a382f] transition-colors hover:bg-[#f7f6f3] max-[640px]:min-h-[48px]"
+            >
+              {@cancel_label}
+            </button>
+            <button
+              type="submit"
+              data-role="gervaz-question-confirm"
+              disabled={not @answered?}
+              class={[
+                "h-10 rounded-[11px] px-[17px] text-[13px] font-bold text-white transition-opacity disabled:cursor-not-allowed disabled:opacity-50 max-[640px]:min-h-[48px]",
+                "[&.phx-submit-loading]:opacity-100!",
+                question_tone_class(@tone),
+                @working_class
+              ]}
+            >
+              <.working label={@loading_label}>{@confirm_label}</.working>
+            </button>
+          </div>
+        </.focus_wrap>
       </form>
     </div>
     """
   end
+
+  # The question takes the keyboard as it opens, so a keyboard or screen reader user is in it and
+  # not in the page or window behind: the field to type the answer in, else the first button
+  # (Cancel). Tab stays inside it (`focus_wrap`), and its removal gives the focus back to where it
+  # was (`phx-remove` pops what this pushed).
+  defp question_focus(id, nil),
+    do: JS.push_focus() |> JS.focus_first(to: "#" <> id <> "-focus")
+
+  defp question_focus(id, _answer),
+    do: JS.push_focus() |> JS.focus(to: "#" <> id <> "-answer")
 
   defp answer_label(_answer), do: dgettext("mishka_gervaz", "Type this to confirm")
 

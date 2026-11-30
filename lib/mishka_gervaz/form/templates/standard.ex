@@ -1515,12 +1515,34 @@ defmodule MishkaGervaz.Form.Templates.Standard do
           <div
             :if={@alternatives != []}
             id={@alt_menu_id}
+            phx-hook=".AltMenu"
             phx-click-away={JS.hide(to: "#" <> @alt_menu_id)}
             phx-window-keydown={JS.hide(to: "#" <> @alt_menu_id)}
             phx-key="escape"
             class="absolute bottom-[50px] end-0 z-50 hidden w-[268px] rounded-[13px] border border-[#ecebe6] bg-white p-1.5 shadow-[0_18px_46px_rgba(20,18,26,.22)]"
           >
             <.alternative :for={alt <- @alternatives} alt={alt} />
+            <%!-- While the menu is shown, its Escape is taken in the capture phase on the window,
+            before LiveView's own window bindings, so a drawer or window around the form does not
+            close (or ask to) on the same key. Hidden, it lets every key through. --%>
+            <script :type={Phoenix.LiveView.ColocatedHook} name=".AltMenu">
+              export default {
+                mounted() {
+                  this.escape = (e) => {
+                    if (e.key !== "Escape" || e.isComposing || this.el.getClientRects().length === 0) return;
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    this.js().hide(this.el);
+                    document.getElementById(this.el.id + "-toggle")?.focus();
+                  };
+
+                  window.addEventListener("keydown", this.escape, true);
+                },
+                destroyed() {
+                  window.removeEventListener("keydown", this.escape, true);
+                }
+              }
+            </script>
           </div>
         </span>
       </div>

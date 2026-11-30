@@ -6,7 +6,8 @@ defmodule MishkaGervaz.Test.Web.CratePageLive do
   On `/crates/drawer` the form sits in the Tailwind adapter's drawer, `#crate-drawer`, open as the
   page opens. The drawer's close, Escape included, sends the page `ask_close` (its
   `request_close`), as a page that asks "Discard your changes?" before it closes; the page counts
-  the closes it was asked for in `#asked`.
+  the closes it was asked for in `#asked`. A new crate there offers one other way to create it, so
+  the Save button has its caret menu of alternatives.
   """
 
   use Phoenix.LiveView
@@ -50,6 +51,7 @@ defmodule MishkaGervaz.Test.Web.CratePageLive do
         resource={MishkaGervaz.Test.Web.CrateItem}
         current_user={@master}
         record_id={@record_id}
+        submit_alternatives={[%{id: "draft", label: "Create and open", navigate: "/crates"}]}
       />
     </Helpers.dynamic_component>
     """
