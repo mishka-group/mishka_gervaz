@@ -3438,8 +3438,11 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       end)
 
     ~H"""
+    <%!-- `relative`: the file input inside is `sr-only` (absolute), and with no positioned box around
+    it, it stands against the page's body and makes the whole window scroll past its bottom. --%>
     <label
       class={[
+        "relative",
         @class,
         "[.phx-submit-loading_&]:pointer-events-none [.phx-submit-loading_&]:cursor-wait [.phx-submit-loading_&]:opacity-60",
         @busy && "pointer-events-none cursor-wait opacity-60"

@@ -66,6 +66,7 @@
 ### Bug fixes:
 
 - Escape pressed while a `:search` or `:search_multi` relation list in a drawer, sheet or window is open closes only that list, wherever the focus is; with no list open it closes the panel as before. While its list is open the `.SearchSelect` hook listens for keydown on the window in the capture phase, ahead of LiveView's window bindings, and stops the Escape there; the panel's own Escape binding is unchanged (`MishkaGervaz.UIAdapters.Tailwind.search_select/1`, `multi_select/1`)
+- An upload drop zone holds its hidden (`sr-only`) file input in a positioned box, so the input no longer stands against the page's body and makes the whole window scroll past its bottom (`MishkaGervaz.UIAdapters.Tailwind.upload_dropzone/1`)
 - A `:json` field takes `empty` (`[]` or `%{}`), the value it draws as a blank box, so a field whose attribute defaults to an empty list or map reads as empty instead of `[]`
 - A `:string_list` field's Add puts the cursor in the last row when that row is still empty, instead of seeming to do nothing, and is off at the field's most items (`max_length`, taken from its array attribute's `max_length` constraint when left out) with "Up to N" beside it (`MishkaGervaz.UIAdapters.Tailwind.string_list_input/1`)
 - Escape pressed while the Save button's menu of other ways to create (`submit_alternatives`) is open closes only that menu: its `.AltMenu` hook takes the key on the window in the capture phase, so a drawer or window around the form does not close or ask to on the same key (`MishkaGervaz.Form.Templates.Standard`)

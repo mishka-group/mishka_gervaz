@@ -104,6 +104,13 @@ defmodule MishkaGervaz.UIAdapters.TailwindWorkingTest do
   end
 
   describe "upload_dropzone/1" do
+    # Its file input is `sr-only` (absolute): without a positioned box around it, it stands against
+    # the page's body and the whole window scrolls past its bottom.
+    test "holds its hidden file input in a positioned box" do
+      doc = render(:upload_dropzone, %{upload_ref: "ref", inner_block: slot("")})
+      assert "relative" in classes(doc, "label")
+    end
+
     test "takes no file while its form saves" do
       doc = render(:upload_dropzone, %{upload_ref: "ref", inner_block: slot("")})
 
