@@ -857,6 +857,13 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           this.el.addEventListener("click", show);
           this.listen();
 
+          this.el.addEventListener("click", (e) => {
+            const pick = e.target.closest?.("[role=option]");
+            if (!pick || pick.closest("[role=listbox]")?.getAttribute("aria-multiselectable") !== "true") return;
+            const input = this.el.querySelector("input[role=combobox]");
+            if (input) input.value = "";
+          });
+
           this.el.addEventListener("focusout", (e) => {
             if (e.relatedTarget && !this.el.contains(e.relatedTarget) && (open() || this.opening)) closes();
           });
@@ -1072,7 +1079,10 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   `aria-expanded`, `"true"` while the list is open. The list (`aria-multiselectable="true"`) is named
   by the field's label, and each option says whether it is picked. ArrowDown and ArrowUp move a
   highlight through the open list and Enter toggles the highlighted option, or with none the first
-  one not picked, through the `.SearchSelect` hook; the search text stays as typed. The input's
+  one not picked, through the `.SearchSelect` hook. A pick, pressed or with Enter, empties the
+  search box and leaves the list open for the next one, at every width: the hook empties it, as
+  LiveView does not change the text of a box that holds the focus, which a box on a touch screen
+  can keep through a press. The input's
   `:debounce` holds only while the list is shut, for the reason `search_select/1` gives.
   `:search_event` is the event a keyup sends, as `search_select/1` says. A click in the input, or Tab into it, opens the list
   through the `.SearchSelect` hook, at once, as `search_select/1` says. Escape closes the open
