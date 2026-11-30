@@ -41,6 +41,7 @@ defmodule MishkaGervaz.Form.Types.Field.Relation do
   """
 
   @behaviour MishkaGervaz.Form.Behaviours.FieldType
+  use MishkaGervaz.Messages
   import MishkaGervaz.Helpers, only: [resolve_label: 1]
 
   @impl true
@@ -98,7 +99,7 @@ defmodule MishkaGervaz.Form.Types.Field.Relation do
       id: input_id(state_assigns, field),
       table_id: state_assigns[:form_id],
       options: option_list,
-      placeholder: resolve_label(get_ui(field, :placeholder, "Select...")),
+      placeholder: resolve_label(get_ui(field, :placeholder)) || placeholder(mode),
       empty_text: resolve_label(get_ui(field, :empty_text)),
       icon: get_ui(field, :icon),
       has_more?: Map.get(rel_data, :has_more?, false),
@@ -183,6 +184,12 @@ defmodule MishkaGervaz.Form.Types.Field.Relation do
       value -> [value]
     end
   end
+
+  # A field's own placeholder, else a search box reads "Search..." and a select "Select...".
+  defp placeholder(mode) when mode in [:search, :search_multi, :load_more],
+    do: dgettext("mishka_gervaz", "Search...")
+
+  defp placeholder(_mode), do: dgettext("mishka_gervaz", "Select...")
 
   defp get_ui(field, key, default \\ nil) do
     case Map.get(field, :ui) do
