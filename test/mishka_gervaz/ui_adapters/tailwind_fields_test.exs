@@ -812,6 +812,43 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
       end
     end
 
+    # A sheet's body scrolls under its sticky Cancel and Save, so an open list floating over the body
+    # hung past it and covered them on a phone; inside a panel's body it takes its place in the flow.
+    test "inside a panel's body takes its place in the flow, so it never covers the panel's buttons" do
+      for fun <- [:search_select, :multi_select, :load_more_select] do
+        [list] =
+          relation(fun, %{dropdown_open?: true})
+          |> LazyHTML.from_fragment()
+          |> LazyHTML.query("[data-role=gervaz-relation-list]")
+          |> Enum.to_list()
+
+        classes = list |> LazyHTML.attribute("class") |> hd() |> String.split()
+
+        assert "absolute" in classes, "#{fun} floats elsewhere"
+        assert "in-data-[role=gervaz-panel-body]:static" in classes, "#{fun}"
+        assert "in-data-[role=gervaz-panel-body]:max-h-60" in classes, "#{fun}"
+      end
+    end
+
+    # The body scrolls the list into view as it opens and a new chip as it is added, above the
+    # panel's sticky buttons, so neither sits under them until the body is scrolled by hand.
+    test "the hook scrolls an opened list and a new chip into view inside a panel's body" do
+      [js] =
+        [
+          Mix.Project.build_path(),
+          "phoenix-colocated/mishka_gervaz/MishkaGervaz.UIAdapters.Tailwind/*.js"
+        ]
+        |> Path.join()
+        |> Path.wildcard()
+        |> Enum.map(&File.read!/1)
+        |> Enum.filter(&(&1 =~ "gervaz-relation-list"))
+
+      assert js =~ ~s|closest("[data-role=gervaz-panel-body]")|
+      assert js =~ ~s|querySelector("[data-role=gervaz-multi-selected]")|
+      assert js =~ ~s|list.scrollIntoView({ block: "nearest" })|
+      assert js =~ ~s|chips.scrollIntoView({ block: "nearest" })|
+    end
+
     test "wraps a long name in its open list instead of scrolling it sideways" do
       long = String.duplicate("Averyveryverylongregionname", 4)
 

@@ -604,6 +604,12 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   The combobox and the form's calendar carry the same hook, so Escape closes just their list (a
   modal around the form stays open) and Tab out of them closes it.
 
+  Inside a panel's body (`data-role="gervaz-panel-body"`: a drawer, sheet or window) the open list
+  takes its place in the body's flow, at most 15rem tall, so it never hangs past the body over the
+  panel's sticky buttons, and the hook scrolls the body just enough to show it as it opens, above
+  those buttons (the body's scroll padding); elsewhere it floats over what is below. A
+  `multi_select/1`'s new chip is scrolled into view the same way.
+
   The input's `:debounce` holds only while the list is shut. With the list open each keyup searches
   at once, because a keyup still waiting on the debounce is sent when a press on an option blurs the
   input, and its answer redraws the list between the press and the release.
@@ -729,7 +735,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       <div
         :if={@dropdown_open? && !@disabled}
         data-role="gervaz-relation-list"
-        class="absolute z-50 mt-1 max-h-80 w-full overflow-x-hidden overflow-y-auto rounded-[11px] border border-[#ecebe6] bg-white shadow-[0_10px_30px_-12px_rgba(30,28,24,0.25)]"
+        class="absolute z-50 mt-1 max-h-80 w-full overflow-x-hidden overflow-y-auto rounded-[11px] border border-[#ecebe6] bg-white shadow-[0_10px_30px_-12px_rgba(30,28,24,0.25)] in-data-[role=gervaz-panel-body]:static in-data-[role=gervaz-panel-body]:max-h-60"
         phx-window-keydown="relation_close_dropdown"
         phx-key="Escape"
         phx-value-filter={@filter_name}
@@ -796,6 +802,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         updated() {
           if (this.isOpen()) this.opening = false;
           this.listen();
+          this.inView();
         },
         destroyed() {
           window.removeEventListener("keydown", this.escape, true);
@@ -807,6 +814,21 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           };
 
           const open = this.isOpen;
+
+          const inPanel = (el) => !!el && !!el.closest("[data-role=gervaz-panel-body]");
+          const picks = () => this.el.querySelector("[data-role=gervaz-multi-selected]");
+          this.shown = open();
+          this.picked = picks()?.childElementCount || 0;
+
+          this.inView = () => {
+            const list = this.el.querySelector("[data-role=gervaz-relation-list]");
+            const chips = picks();
+            const count = chips?.childElementCount || 0;
+            if (open() && !this.shown && inPanel(list)) list.scrollIntoView({ block: "nearest" });
+            else if (count > this.picked && inPanel(chips)) chips.scrollIntoView({ block: "nearest" });
+            this.shown = open();
+            this.picked = count;
+          };
 
           const closes = () => {
             this.opening = false;
@@ -934,7 +956,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
   The trigger carries `aria-expanded`, `"true"` while the list is open. A click outside closes the
   list through `phx-click-away`, and the `.SearchSelect` hook closes it on Escape. `:empty_text`
-  is the line an empty list reads, as `search_select/1` says.
+  is the line an empty list reads, as `search_select/1` says. Inside a panel's body the open list
+  takes its place in the body's flow, as `search_select/1` says.
   """
   @impl true
   def load_more_select(assigns) do
@@ -1020,7 +1043,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       <div
         :if={@dropdown_open?}
         data-role="gervaz-relation-list"
-        class="absolute z-50 mt-1 max-h-80 w-full overflow-x-hidden overflow-y-auto rounded-[11px] border border-[#ecebe6] bg-white shadow-[0_10px_30px_-12px_rgba(30,28,24,0.25)]"
+        class="absolute z-50 mt-1 max-h-80 w-full overflow-x-hidden overflow-y-auto rounded-[11px] border border-[#ecebe6] bg-white shadow-[0_10px_30px_-12px_rgba(30,28,24,0.25)] in-data-[role=gervaz-panel-body]:static in-data-[role=gervaz-panel-body]:max-h-60"
       >
         <div :if={@display_options == []} class="px-3 py-2 text-[12.5px] font-medium text-[#a8a5a0]">
           {@empty_text}
@@ -1089,7 +1112,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   list wherever the focus is, and puts the focus back in the input. `:empty_text` is the line an
   empty list reads, as `search_select/1` says. While `:search_term` holds text, a picked option is
   listed only when the search found it or its label holds that text, so a search that matches
-  nothing reads `:empty_text`; the chips still show every pick.
+  nothing reads `:empty_text`; the chips still show every pick. Inside a panel's body the open list
+  takes its place in the body's flow, and the list as it opens and a new chip are scrolled into
+  view, as `search_select/1` says.
   """
   @impl true
   def multi_select(assigns) do
@@ -1204,7 +1229,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       <div
         :if={@dropdown_open?}
         data-role="gervaz-relation-list"
-        class="absolute z-50 mt-1 max-h-80 w-full overflow-x-hidden overflow-y-auto rounded-[11px] border border-[#ecebe6] bg-white shadow-[0_10px_30px_-12px_rgba(30,28,24,0.25)]"
+        class="absolute z-50 mt-1 max-h-80 w-full overflow-x-hidden overflow-y-auto rounded-[11px] border border-[#ecebe6] bg-white shadow-[0_10px_30px_-12px_rgba(30,28,24,0.25)] in-data-[role=gervaz-panel-body]:static in-data-[role=gervaz-panel-body]:max-h-60"
         phx-window-keydown={close_list(@myself, @filter_name, @id)}
         phx-key="Escape"
       >

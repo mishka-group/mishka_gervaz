@@ -200,6 +200,12 @@
   under it: "1e5" refused stays "1e5" rather than the "100000" it was read as
 - The open list of a `:search_multi` relation closes on Escape wherever the focus is, a clicked
   option included, and the focus goes back to its search input
+- The open list of a `:search`, `:search_multi` or `:load_more` relation in a drawer, sheet or
+  window takes its place in the panel body's flow (at most 15rem tall) and is scrolled into view
+  as it opens, so on a phone it no longer hangs past the sheet's body over its sticky Cancel and
+  Save; a `:search_multi` field's new chip is scrolled into view too, instead of sitting under those
+  buttons until the body is scrolled (`MishkaGervaz.UIAdapters.Tailwind.search_select/1`,
+  `multi_select/1`, `load_more_select/1`)
 
 # Changelog for MishkaGervaz 0.0.13
 
