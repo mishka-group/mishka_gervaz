@@ -431,6 +431,8 @@ defmodule MishkaGervaz.Test.Resources.FormPost do
         end
 
         field :metadata, :json do
+          empty(%{})
+
           ui do
             label "Metadata"
             rows 5

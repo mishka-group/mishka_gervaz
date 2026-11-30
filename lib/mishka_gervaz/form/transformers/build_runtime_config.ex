@@ -216,6 +216,7 @@ defmodule MishkaGervaz.Form.Transformers.BuildRuntimeConfig do
       max: field.max,
       min_chars: field.min_chars,
       max_length: field.max_length,
+      empty: field.empty,
       nested_fields: field.nested_fields,
       add_label: field.add_label,
       remove_label: field.remove_label,

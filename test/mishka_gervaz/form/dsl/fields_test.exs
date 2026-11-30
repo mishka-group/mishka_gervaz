@@ -84,6 +84,11 @@ defmodule MishkaGervaz.Form.DSL.FieldsTest do
       assert field.type == :json
     end
 
+    test "a :json field keeps the value it draws as a blank box" do
+      assert FormInfo.field(FormPost, :metadata).empty == %{}
+      assert FormInfo.field(FormPost, :title).empty == nil
+    end
+
     test "language is :combobox" do
       field = FormInfo.field(FormPost, :language)
       assert field.type == :combobox

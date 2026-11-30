@@ -91,6 +91,7 @@ defmodule MishkaGervaz.Form.Entities.Field do
           max: bound() | nil,
           min_chars: integer() | nil,
           max_length: pos_integer() | nil,
+          empty: term(),
           auto_fields: boolean(),
           nested_fields: list(),
           add_label: String.t() | nil,
@@ -136,6 +137,7 @@ defmodule MishkaGervaz.Form.Entities.Field do
     max: nil,
     min_chars: nil,
     max_length: nil,
+    empty: nil,
     auto_fields: false,
     nested_fields: [],
     _nested_field_entities: [],
@@ -348,6 +350,11 @@ defmodule MishkaGervaz.Form.Entities.Field do
                   type: :pos_integer,
                   doc:
                     "The most characters a `:text`, `:textarea`, `:email`, `:password`, `:url` or `:tel` field takes, drawn as the input's `maxlength` so the browser stops there; for a `:string_list`, the most items it holds, and its Add button is off at that count. Left out, it is the `max_length` constraint of the field's attribute, when it has one."
+                ],
+                empty: [
+                  type: :any,
+                  doc:
+                    "For a `:json` field, the value it draws as a blank box (`[]` or `%{}`), so a field whose attribute defaults to an empty list or map reads as empty instead of `[]`; a blank box is posted as an empty value, which the attribute must take. Left out, only `nil` is blank."
                 ],
                 min_chars: [
                   type: :integer,
