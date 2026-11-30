@@ -429,7 +429,7 @@ defmodule MishkaGervaz.Form.Web.Events.DependentPickersTest do
               options.version_id.selected_options} ==
                {[{"North", ctx.north.id}], [{"W1", ctx.w1.id}], [{"V1", ctx.v1.id}]}
 
-      assert options.workspace_id.options == []
+      refute Map.get(options.workspace_id, :dropdown_open?, false)
     end
 
     test "text typed into a search picker and left with a click away is dropped: the box shows what it holds",
@@ -452,11 +452,13 @@ defmodule MishkaGervaz.Form.Web.Events.DependentPickersTest do
       assert shown == "W1"
       assert box != typed, "the box is drawn anew, so the browser drops the typed text"
 
-      {:noreply, socket} =
+      # The list is shut now: a click away changes nothing, so the form is not drawn again (a
+      # redraw there closes a native select of the same form the click just opened).
+      {:noreply, again} =
         Events.handle("relation_close_dropdown", %{"filter" => "workspace_id"}, socket)
 
-      assert {"W1", other} = typed_box(socket)
-      assert other != box
+      assert again.assigns.form_state == socket.assigns.form_state
+      assert {"W1", ^box} = typed_box(again)
     end
   end
 

@@ -9,7 +9,9 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandler do
   - `search` - Search options by term (debounced)
   - `focus` - Open dropdown and load initial options
   - `close_dropdown` - Close dropdown on click-away; the search box is drawn anew (`:drawn`), so
-    text typed into it and not picked is dropped and the box shows what the field holds
+    text typed into it and not picked is dropped and the box shows what the field holds. A shut
+    list changes nothing: the click-away fires on every click outside the select, and a redraw
+    there would close a native `<select>` of the same form that the click just opened
   - `select` - Single select (for :search mode)
   - `toggle` - Toggle selection (for :search_multi mode)
   - `clear` - Clear all selections
@@ -143,8 +145,9 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandler do
   end
 
   def do_handle("close_dropdown", params, state, socket) do
-    with {:ok, field_atom, _field} <- get_field(params, state) do
-      current_opts = get_current_opts(state, field_atom)
+    with {:ok, field_atom, _field} <- get_field(params, state),
+         current_opts = get_current_opts(state, field_atom),
+         true <- Map.get(current_opts, :dropdown_open?, false) do
       selected_options = Map.get(current_opts, :selected_options, [])
 
       relation_options =
