@@ -14,7 +14,8 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandler do
     there would close a native `<select>` of the same form that the click just opened
   - `select` - Single select (for :search mode)
   - `toggle` - Toggle selection (for :search_multi mode)
-  - `clear` - Clear all selections
+  - `clear` - Clear all selections; the search box keeps its place (`:drawn` is kept), so the
+    clear button of a search select can hand the focus back to it
   - `load_more` - Load next page of options; a group the page before ended in goes on under the
     one heading
 
@@ -262,7 +263,8 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandler do
           has_more?: false,
           page: 1,
           selected_options: [],
-          dropdown_open?: false
+          dropdown_open?: false,
+          drawn: Map.get(get_current_opts(state, field_atom), :drawn, 0)
         })
 
       state =

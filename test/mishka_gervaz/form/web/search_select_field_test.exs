@@ -2,9 +2,9 @@ defmodule MishkaGervaz.Form.Web.SearchSelectFieldTest do
   @moduledoc """
   A `:select` in `:search` mode is drawn and works as a relation's search picker over its own
   options: it searches the labels without regard to case, shows a page at a time with Load more,
-  keeps the picked value and label, posts the value with the form, and does nothing on a click
-  away from its shut list. A `:select` key of a key list row or a key map in `:search` mode is the
-  same picker.
+  keeps the picked value and label, posts the value with the form, does nothing on a click away
+  from its shut list, and offers a clear button while a value is picked unless it is required. A
+  `:select` key of a key list row or a key map in `:search` mode is the same picker.
 
   `MishkaGervaz.Test.Resources.SearchSelectEntry` holds a Country picker (43 options from the
   mount's `defaults`, a page of 15) and a required Currency picker (8 bare codes, a page of 5).
@@ -218,6 +218,52 @@ defmodule MishkaGervaz.Form.Web.SearchSelectFieldTest do
     end
   end
 
+  describe "the clear button" do
+    test "is drawn on a field that is not required while a value is picked" do
+      socket = mount()
+
+      assert attribute(picker(socket, "country"), "[data-role=gervaz-search-clear]", "aria-label") ==
+               nil
+
+      socket = pick(socket, "country", "DE", "Germany")
+      clear = LazyHTML.query(picker(socket, "country"), "[data-role=gervaz-search-clear]")
+
+      assert LazyHTML.attribute(clear, "aria-label") == ["Clear"]
+      assert LazyHTML.attribute(clear, "phx-click") == ["relation_clear"]
+      assert LazyHTML.attribute(clear, "type") == ["button"]
+      assert hd(LazyHTML.attribute(clear, "class")) =~ "pointer-coarse:w-11"
+    end
+
+    test "is never drawn on a required field" do
+      socket = mount() |> pick("currency", "EUR", "EUR")
+
+      assert picker(socket, "currency")
+             |> LazyHTML.query("[data-role=gervaz-search-clear]")
+             |> Enum.empty?()
+    end
+
+    test "empties the field, keeps the box in place, and the save stores nothing" do
+      socket =
+        mount()
+        |> pick("country", "DE", "Germany")
+        |> pick("currency", "USD", "USD")
+        |> focus("country")
+        |> event("relation_close_dropdown", %{"filter" => "country"})
+
+      drawn = options(socket, :country).drawn
+      assert drawn == 1
+
+      socket = event(socket, "relation_clear", %{"filter" => "country"})
+
+      refute Map.has_key?(socket.assigns.form_state.field_values, :country)
+      assert options(socket, :country).drawn == drawn
+      assert attribute(picker(socket, "country"), "input[type=hidden]", "value") in [nil, ""]
+
+      event(socket, "save", %{"form" => %{"name" => "Entry", "country" => ""}})
+      assert [%{country: nil, currency: "USD"}] = Ash.read!(SearchSelectEntry)
+    end
+  end
+
   describe "a search key in a key list row" do
     @path "amounts.0.currency"
 
@@ -305,6 +351,18 @@ defmodule MishkaGervaz.Form.Web.SearchSelectFieldTest do
                before
     end
 
+    test "the clear button empties the row's value" do
+      socket = with_row() |> pick(@path, "EUR", "EUR")
+
+      assert [_button] =
+               Enum.to_list(LazyHTML.query(key_picker(socket), "[data-role=gervaz-search-clear]"))
+
+      socket = event(socket, "relation_clear", %{"filter" => @path})
+
+      assert row_value(socket) in [nil, ""]
+      assert attribute(key_picker(socket), "input[type=hidden]", "value") in [nil, ""]
+    end
+
     test "a filter that names no search key is not taken for one" do
       socket = with_row()
 
@@ -316,7 +374,7 @@ defmodule MishkaGervaz.Form.Web.SearchSelectFieldTest do
   end
 
   describe "a search key in a key map" do
-    test "a pick writes the map's value" do
+    test "a pick writes the map's value, and the clear empties it" do
       socket = mount() |> focus("settings.region") |> pick("settings.region", "South", "South")
       held = Phoenix.HTML.Form.input_value(socket.assigns.form_state.form, :settings)
 
@@ -327,6 +385,11 @@ defmodule MishkaGervaz.Form.Web.SearchSelectFieldTest do
 
       assert attribute(picker, "input[type=hidden]", "name") == "form[settings][region]"
       assert attribute(picker, "input[role=combobox]", "value") == "South"
+
+      socket = event(socket, "relation_clear", %{"filter" => "settings.region"})
+      held = Phoenix.HTML.Form.input_value(socket.assigns.form_state.form, :settings)
+
+      assert held["region"] in [nil, ""]
     end
   end
 end

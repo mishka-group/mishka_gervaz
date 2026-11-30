@@ -1190,6 +1190,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       drawn: Map.get(data, :drawn, 0),
       search_event: nil,
       min_chars: 1,
+      clearable: not key.required and not picker.readonly?,
       myself: picker.target
     }
     |> dynamic_component()

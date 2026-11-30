@@ -622,6 +622,12 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   `:search_event` is the event a keyup sends, `"relation_search"` by default. A form passes `nil`:
   its search box sits inside the form, whose change searches for whatever enters the box, typed,
   pasted or filled in, so a keyup would search a second time.
+
+  `:clearable` (`false` by default) draws a clear button (×) at the end of the box while a value is
+  picked, the box is not disabled and nothing is loading: it sends `relation_clear` with the
+  `filter`, and the hook empties the box and moves the focus back to it. It reads "Clear" to a
+  screen reader and is as tall as the box, 44 px wide on a touch screen. A form passes it for a
+  field that is not required.
   """
   @impl true
   def search_select(assigns) do
@@ -671,10 +677,13 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:id, fn -> nil end)
       |> assign_new(:drawn, fn -> nil end)
       |> assign_new(:search_event, fn -> "relation_search" end)
+      |> assign_new(:clearable, fn -> false end)
       |> assign(:empty_text, empty_text(assigns))
 
     assigns =
-      assign(assigns, :listbox, "search-select-#{assigns.table_id}-#{assigns.filter_name}-list")
+      assigns
+      |> assign(:listbox, "search-select-#{assigns.table_id}-#{assigns.filter_name}-list")
+      |> assign(:clear?, assigns.clearable and current_value != "" and not disabled)
 
     ~H"""
     <div
@@ -706,6 +715,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           class={[
             @class,
             @icon && "ps-9 [unicode-bidi:plaintext]",
+            @clear? && "pe-9 pointer-coarse:pe-11",
             "w-full",
             @disabled && disabled_class()
           ]}
@@ -726,6 +736,18 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           :if={@loading? && !@disabled}
           class="absolute end-3 top-1/2 -translate-y-1/2 w-4 h-4 border-2 border-[#ecebe6] border-t-[#5b57d6] rounded-full animate-spin"
         />
+        <button
+          :if={@clear? && !@loading?}
+          type="button"
+          data-role="gervaz-search-clear"
+          aria-label={dgettext("mishka_gervaz", "Clear")}
+          class="absolute inset-y-0 end-0 grid w-9 place-items-center rounded-e-[11px] text-[#a8a5a0] transition-colors hover:text-[#1b1a18] focus-visible:text-[#1b1a18] pointer-coarse:w-11"
+          phx-click="relation_clear"
+          phx-target={@myself}
+          phx-value-filter={@filter_name}
+        >
+          <.render_icon name="hero-x-mark" class="size-4" />
+        </button>
       </div>
 
       <input type="hidden" name={@name} value={@current_value} />
@@ -878,6 +900,14 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
           this.el.addEventListener("click", show);
           this.listen();
+
+          this.el.addEventListener("click", (e) => {
+            if (!e.target.closest?.("[data-role=gervaz-search-clear]")) return;
+            const input = this.el.querySelector("input[role=combobox]");
+            if (!input) return;
+            input.value = "";
+            input.focus();
+          });
 
           this.el.addEventListener("click", (e) => {
             const pick = e.target.closest?.("[role=option]");

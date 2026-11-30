@@ -7,7 +7,8 @@ defmodule MishkaGervaz.Form.Types.Field.Relation do
   ## Modes
   - `:static` - Load all options at once (default, for small datasets)
   - `:load_more` - Paginated with "Load more" button
-  - `:search` - Searchable single select
+  - `:search` - Searchable single select; a field that is not `required` shows a clear button (×)
+    while a value is picked
   - `:search_multi` - Searchable multi select
 
   A relation with `options` and no `resource` offers those options; in a paged mode they are
@@ -63,6 +64,9 @@ defmodule MishkaGervaz.Form.Types.Field.Relation do
   `:search` mode (`MishkaGervaz.Form.Types.Field.Select.search?/1`) is drawn here too, as a
   relation in `:search` mode over its own options, its hidden input named `form[<field>]` so the
   pick is posted with the form.
+
+  A `:search` picker of a field that is not `required` and not read-only hands the adapter
+  `clearable: true`, so it draws its clear button (×) while a value is picked.
 
   Delegates to the appropriate UI adapter function based on mode:
   - `:static` → `ui.select/1`, with the empty choice `MishkaGervaz.Form.Types.Field.Select.prompt/1`
@@ -136,6 +140,7 @@ defmodule MishkaGervaz.Form.Types.Field.Relation do
           Map.merge(base, %{
             name: picker_name(state_assigns, field),
             value: value,
+            clearable: m == :search and not disabled and not Map.get(field, :required, false),
             selected_options: Map.get(rel_data, :selected_options, []),
             search_event: nil,
             min_chars: Map.get(field, :min_chars, 1),

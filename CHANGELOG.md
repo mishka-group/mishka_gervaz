@@ -76,6 +76,11 @@
   takes `mode: :search` (and `page_size:`) and is drawn as the same search picker, its value
   posted under the row's own name (`MishkaGervaz.Form.Web.Events.KeyPickerHandler`); typing in
   its search box searches without validating the form, so a new row that holds nothing yet stays
+- A search picker of a field that is not required, a `:relation` in `:search` mode or a `:select`
+  in `:search` mode, draws a clear button (×) at the end of its box while a value is picked: it
+  sends the relation's `clear`, reads "Clear" to a screen reader, is 44 px wide on a touch screen,
+  and hands the focus back to the emptied box. A required field draws none. The adapter's
+  `search_select/1` draws it with `clearable: true`
 
 ### Bug fixes:
 

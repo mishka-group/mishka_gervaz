@@ -52,7 +52,8 @@ defmodule MishkaGervaz.Form.Types.Field.KeyMap do
   `:search` mode (`MishkaGervaz.Form.Types.Field.Select`), in a top-level `:key_map` field and in
   each row of a top-level `:key_list` field: the options whose label holds what is typed, without
   regard to case, `page_size` at a time with Load more, the picked option shown by its label, and
-  its value posted with the row as the native select's is. Its events are
+  its value posted with the row as the native select's is. A key that is not `:required` draws the
+  clear button while a value is picked. Its events are
   `MishkaGervaz.Form.Web.Events.KeyPickerHandler`'s. A key list inside a `:nested` row draws a
   native select.
 

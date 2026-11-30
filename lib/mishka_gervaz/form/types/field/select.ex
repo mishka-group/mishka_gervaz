@@ -39,11 +39,12 @@ defmodule MishkaGervaz.Form.Types.Field.Select do
     * the picked option keeps its value and its label, a record's value and a mount's `defaults`
       included, and its value is posted with the form's own params (`form[<field>]`)
     * a click outside a shut list changes nothing, as for a relation
+    * a field that is not `required` draws a clear button (×) while a value is picked
 
   `options` takes what a native select takes, a list or a function of no arguments or of the form
   state; a bare value is its own label. `include_nil` adds its empty choice ahead of the first page,
   and `ui` `placeholder` and `empty_text` are the box's and the empty list's words. A `required`
-  field shows no empty choice.
+  field shows no empty choice and no clear button.
 
   See `MishkaGervaz.Form.Behaviours.FieldType` and `MishkaGervaz.Form.Types.Field`.
   """
