@@ -551,6 +551,33 @@ defmodule MishkaGervaz.Form.Web.Events do
     end
   end
 
+  # One row of a `:string_list` set to `value` (a picture picked from a library beside the row):
+  # the row at `index`, or a new last row when `index` is the row count.
+  def do_handle(
+        "set_list_item",
+        %{"field" => field_name, "index" => index, "value" => value},
+        state,
+        socket
+      )
+      when is_binary(value) do
+    with true <- MishkaGervaz.Helpers.known_name?(field_name, state),
+         %Phoenix.HTML.Form{} = form <- state.form,
+         {index, ""} <- Integer.parse(to_string(index)) do
+      field_atom = String.to_existing_atom(field_name)
+      items = get_list_items(form, field_atom, state.field_values)
+
+      new_items =
+        if index >= length(items),
+          do: items ++ [value],
+          else: List.replace_at(items, index, value)
+
+      {:noreply,
+       Phoenix.Component.assign(socket, :form_state, list_rows(state, field_name, new_items))}
+    else
+      _no_list -> {:noreply, socket}
+    end
+  end
+
   def do_handle(
         "remove_list_item",
         %{"field" => field_name, "index" => index_str},
@@ -1190,6 +1217,28 @@ defmodule MishkaGervaz.Form.Web.Events do
   # blurs the input, which sends its change). It appends an empty row, or with the last row still
   # empty adds none. Either way the field's `list_focus` count goes up, and the template's mark puts
   # the cursor in the last row: the new one, or the empty one it kept.
+  # The form validated with `items` (its empty rows left out of the params) and the rows drawn as
+  # they are, as `remove_list_item` does it.
+  defp list_rows(state, field_name, items) do
+    field_atom = String.to_existing_atom(field_name)
+    valid_items = Enum.reject(items, &(is_nil(&1) or &1 == ""))
+    params = Map.put(AshPhoenix.Form.params(state.form.source), field_name, valid_items)
+
+    validated =
+      state.form.source
+      |> AshPhoenix.Form.validate(params)
+      |> Phoenix.Component.to_form()
+
+    errors = validation_handler(state).build_errors(validated)
+
+    State.update(state,
+      form: validated,
+      errors: errors,
+      field_values: Map.put(state.field_values, field_atom, items),
+      dirty?: true
+    )
+  end
+
   defp add_list_row(state, field_atom, items) do
     list_focus = Map.update(state.list_focus, field_atom, 1, &(&1 + 1))
 
