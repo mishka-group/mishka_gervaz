@@ -3776,7 +3776,14 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:disabled, fn -> false end)
       |> assign_new(:input_class, fn -> "flex-1 " <> input_class(false) end)
       |> assign_new(:label_id, fn -> nil end)
+      |> assign_new(:max_items, fn -> nil end)
       |> assign(:items_with_index, Enum.with_index(assigns[:items] || []))
+
+    assigns =
+      assign(assigns,
+        full?: is_integer(assigns.max_items) and length(assigns.items) >= assigns.max_items,
+        add: list_add(assigns)
+      )
 
     ~H"""
     <div
@@ -3817,17 +3824,37 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       <div :if={!@disabled} data-role="gervaz-list-add" class="flex h-11 items-center">
         <button
           type="button"
-          phx-click="add_list_item"
+          phx-click={@add}
           phx-value-field={@field_name}
           phx-target={@target}
-          class="inline-flex h-9 items-center gap-[7px] rounded-[10px] border border-[#dcdbf5] bg-[#f2f1fc] px-[13px] text-[12px] font-semibold text-[#4f4bcc] transition-colors hover:bg-[#e9e7fb]"
+          disabled={@full?}
+          class="inline-flex h-9 items-center gap-[7px] rounded-[10px] border border-[#dcdbf5] bg-[#f2f1fc] px-[13px] text-[12px] font-semibold text-[#4f4bcc] transition-colors hover:bg-[#e9e7fb] disabled:cursor-not-allowed disabled:opacity-50"
         >
           <.render_icon name="hero-plus" class="w-4 h-4" />
           {@add_label}
         </button>
+        <span
+          :if={@full?}
+          data-role="gervaz-list-full"
+          class="ms-3 text-[12px] font-medium text-[#8a877f]"
+        >
+          {dgettext("mishka_gervaz", "Up to %{count}", count: @max_items)}
+        </span>
       </div>
     </div>
     """
+  end
+
+  # Add makes a new row, or with the last row still empty puts the cursor in it instead: the server
+  # keeps one empty row at most, so a second one would not show.
+  defp list_add(%{items: items, table_id: table_id, field_name: field_name}) do
+    case List.last(items) do
+      "" ->
+        JS.focus(to: "#string-list-#{table_id}-#{field_name}-#{length(items) - 1} input")
+
+      _filled_or_none ->
+        "add_list_item"
+    end
   end
 
   @doc """

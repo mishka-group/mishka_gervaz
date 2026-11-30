@@ -347,7 +347,7 @@ defmodule MishkaGervaz.Form.Entities.Field do
                 max_length: [
                   type: :pos_integer,
                   doc:
-                    "The most characters a `:text`, `:textarea`, `:email`, `:password`, `:url` or `:tel` field takes, drawn as the input's `maxlength` so the browser stops there. Left out, it is the `max_length` constraint of the field's attribute, when it has one."
+                    "The most characters a `:text`, `:textarea`, `:email`, `:password`, `:url` or `:tel` field takes, drawn as the input's `maxlength` so the browser stops there; for a `:string_list`, the most items it holds, and its Add button is off at that count. Left out, it is the `max_length` constraint of the field's attribute, when it has one."
                 ],
                 min_chars: [
                   type: :integer,

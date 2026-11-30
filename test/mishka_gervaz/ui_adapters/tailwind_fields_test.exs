@@ -823,6 +823,44 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
       assert list(["https://a.test"]) =~ ~s(data-role="gervaz-list-add")
       refute list(["https://a.test"], true) =~ ~s(data-role="gervaz-list-add")
     end
+
+    # The server keeps one empty row at most, so Add with an empty last row would show nothing new:
+    # it puts the cursor in that row instead.
+    test "with the last row empty, Add puts the cursor in it instead of asking for a row" do
+      html =
+        render(:string_list_input, %{items: ["/a.png", ""], field_name: "images", table_id: "p"})
+
+      [click] =
+        html
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("[data-role=gervaz-list-add] button")
+        |> LazyHTML.attribute("phx-click")
+
+      assert [["focus", %{"to" => "#string-list-p-images-1 input"}]] = Jason.decode!(click)
+    end
+
+    test "is off at the field's most items, and says how many it takes" do
+      full =
+        render(:string_list_input, %{
+          items: ["/a.png", "/b.png"],
+          field_name: "images",
+          max_items: 2
+        })
+
+      room = render(:string_list_input, %{items: ["/a.png"], field_name: "images", max_items: 2})
+
+      off? = fn html ->
+        html
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("[data-role=gervaz-list-add] button[disabled]")
+        |> Enum.count() == 1
+      end
+
+      assert off?.(full)
+      assert full =~ "Up to 2"
+      refute off?.(room)
+      refute room =~ "Up to 2"
+    end
   end
 
   # A key list row keeps what the record holds, so a price row opened for edit hands its amount to
