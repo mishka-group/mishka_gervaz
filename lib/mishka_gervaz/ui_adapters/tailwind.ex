@@ -4837,9 +4837,11 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   It is drawn hidden and opens through `show_drawer/2`: render it with `show` (as
   `:if={@open?} show`, so it opens as it is drawn), or keep it rendered and run
   `show_drawer(id)` from a click. The close button and the backdrop run `hide_drawer/2` after
-  `:on_close`; Escape closes it too, unless `:confirm_close` is given. While a list of a select in
-  its body is open (`search_select/1`, `multi_select/1`), Escape closes only that list, wherever the
-  focus is (see `search_select/1`).
+  `:on_close`; Escape closes it too, unless `:confirm_close` is given, and first sends what the
+  focused field holds, so typing still waiting on its `phx-debounce` reaches the server before the
+  close does (a `Phoenix.LiveView.JS` blur on the field, which keeps the focus). While a list of a
+  select in its body is open (`search_select/1`, `multi_select/1`), Escape closes only that list,
+  wherever the focus is (see `search_select/1`).
 
   Opening it focuses the first field in its body, so what the reader types goes there at once; a
   body with no field takes the focus at its own top (`<id>-body-start`). An element in the body
@@ -5050,7 +5052,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         aria-modal="true"
         aria-labelledby={@title && @id <> "-title"}
         aria-describedby={@sub && @id <> "-sub"}
-        phx-window-keydown={is_nil(@confirm_close) && @close_js}
+        phx-window-keydown={is_nil(@confirm_close) && escape_js(@close_js, @id)}
         phx-key="escape"
         class={[
           "fixed inset-x-0 bottom-0 flex max-h-[88vh] flex-col rounded-t-[18px] bg-white shadow-[0_-12px_40px_rgba(20,18,26,.18)]",
@@ -5061,36 +5063,6 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           @class
         ]}
       >
-        <%!-- Escape closes the panel through the server, which asks first when a form in it holds
-        changes. A field's typing waits out its debounce before the server hears it, so an Escape
-        pressed right after typing would reach the server first and close as if nothing was typed.
-        On Escape this hook sends what the focused field holds (its blur flushes the debounce) and
-        gives it the focus back, before LiveView's window binding sends the close. --%>
-        <span
-          :if={is_nil(@confirm_close) and not is_nil(@close_js)}
-          id={@id <> "-flush"}
-          hidden
-          phx-hook=".PanelEscapeFlush"
-        ></span>
-        <script :type={Phoenix.LiveView.ColocatedHook} name=".PanelEscapeFlush">
-          export default {
-            mounted() {
-              this.escape = (e) => {
-                const panel = this.el.parentElement;
-                const field = document.activeElement;
-                if (e.key !== "Escape" || e.isComposing || panel.getClientRects().length === 0) return;
-                if (!field || !panel.contains(field) || !field.matches("input, textarea, select")) return;
-                field.blur();
-                field.focus();
-              };
-
-              window.addEventListener("keydown", this.escape, true);
-            },
-            destroyed() {
-              window.removeEventListener("keydown", this.escape, true);
-            }
-          }
-        </script>
         <div
           :if={@kind != :drawer}
           aria-hidden="true"
@@ -5227,6 +5199,15 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   defp open_js(:drawer, id), do: show_drawer(id)
   defp open_js(:sheet, id), do: show_sheet(id)
   defp open_js(:window, id), do: show_window(id)
+
+  # Escape sends the panel's focused field first, then runs the close. A field's typing waits out
+  # its debounce before the server hears it, and a blur sends it at once, so the server knows the
+  # form holds changes when the close asks it. The blur is an event only, so the focus stays.
+  defp escape_js(close_js, id) do
+    "blur"
+    |> JS.dispatch(to: "#" <> id <> "-panel :is(input, textarea, select):focus", bubbles: false)
+    |> JS.concat(close_js)
+  end
 
   defp close_js(:drawer, on_close, id), do: hide_drawer(on_close, id)
   defp close_js(:sheet, on_close, id), do: hide_sheet(on_close, id)

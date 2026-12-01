@@ -406,37 +406,52 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
   end
 
   describe "an Escape right after typing" do
-    # A field's typing waits out its debounce; the panel's hook flushes it (a blur) and gives the
-    # focus back before LiveView's window binding sends the close, so the server knows the form
-    # holds changes and asks first.
-    test "the panel carries the hook that sends the focused field before the close" do
-      html =
-        render_component(&Tailwind.drawer/1, %{
-          id: "ed",
-          show: true,
-          title: "Edit",
-          request_close: JS.push("ask_close"),
-          inner_block: []
-        })
+    # A field's typing waits out its debounce. The panel's Escape blurs the focused field first,
+    # which sends that typing, and then runs the close, so the server knows the form holds
+    # changes and asks first. It is plain `Phoenix.LiveView.JS`, so a page that loads none of
+    # gervaz's hooks draws the panel without an unknown hook.
+    defp field_body do
+      assigns = %{}
 
-      assert html =~ ~s(id="ed-flush")
-      assert html =~ ~s(phx-hook="MishkaGervaz.UIAdapters.Tailwind.PanelEscapeFlush")
+      inner_block = fn _changed, _arg ->
+        ~H"""
+        <form><input id="name" name="name" phx-debounce="300" /></form>
+        """
+      end
+
+      [%{inner_block: inner_block}]
     end
 
-    test "its JavaScript blurs and refocuses the focused field of an open panel on Escape" do
-      [js] =
-        [
-          Mix.Project.build_path(),
-          "phoenix-colocated/mishka_gervaz/MishkaGervaz.UIAdapters.Tailwind/*.js"
-        ]
-        |> Path.join()
-        |> Path.wildcard()
-        |> Enum.map(&File.read!/1)
-        |> Enum.filter(&(&1 =~ "field.blur()"))
+    @blur [
+      "dispatch",
+      %{
+        "event" => "blur",
+        "to" => "#edit-panel :is(input, textarea, select):focus",
+        "bubbles" => false
+      }
+    ]
 
-      assert js =~ ~s|window.addEventListener("keydown", this.escape, true)|
-      assert js =~ "field.focus()"
-      refute js =~ "stopImmediatePropagation", "the panel's own Escape still runs"
+    for fun <- [:drawer, :sheet, :window] do
+      test "#{fun}'s Escape blurs the focused field of the panel, then runs its close" do
+        doc =
+          render(unquote(fun), %{on_close: JS.push("close_drawer"), inner_block: field_body()})
+
+        assert [@blur | close] = ops(attr(doc, "#edit-panel", "phx-window-keydown"))
+        assert close == ops(attr(doc, "#edit-close", "phx-click"))
+
+        ["dispatch", %{"to" => selector}] = @blur
+        field = String.replace_suffix(selector, ":focus", "")
+        assert doc |> one(field) |> LazyHTML.attribute("id") == ["name"]
+      end
+
+      test "#{fun}'s Escape blurs the field before a request_close too, and needs no hook of gervaz" do
+        doc = render(unquote(fun), %{request_close: JS.push("ask_close"), show: true})
+
+        assert [@blur, ["push", %{"event" => "ask_close"}]] =
+                 ops(attr(doc, "#edit-panel", "phx-window-keydown"))
+
+        assert doc |> one("[phx-hook]") |> LazyHTML.attribute("phx-hook") == ["Phoenix.FocusWrap"]
+      end
     end
   end
 end
