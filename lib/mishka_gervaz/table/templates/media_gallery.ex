@@ -745,6 +745,7 @@ defmodule MishkaGervaz.Table.Templates.MediaGallery do
       :if={@grid_filters != [] or @featured_filter}
       id={"#{@static.stream_name}-filter"}
       phx-change="filter"
+      phx-submit="filter"
       phx-target={@myself}
       class="mb-[14px] flex flex-wrap items-end gap-[12px]"
     >
