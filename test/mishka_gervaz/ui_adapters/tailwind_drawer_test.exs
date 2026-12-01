@@ -452,6 +452,23 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
     assert "sm:rounded-s-[18px]" in classes
   end
 
+  test "a foot fills the row on a phone unless footer_fill is false" do
+    foot = fn assigns ->
+      render(:window, Map.put(assigns, :footer, actions_slot()))
+      |> attr(~s|[data-role="gervaz-panel-footer"]|, "class")
+      |> hd()
+      |> String.split()
+    end
+
+    assert "max-[640px]:[&>*]:flex-1" in foot.(%{})
+    assert "max-[640px]:[&>*]:min-h-[48px]" in foot.(%{})
+
+    kept = foot.(%{footer_fill: false})
+    refute "max-[640px]:[&>*]:flex-1" in kept
+    refute "max-[640px]:[&>*]:min-h-[48px]" in kept
+    assert "flex-none" in kept
+  end
+
   test "a stock close button keeps its hero icon" do
     assert one(render(:window, %{}), "#edit-close .hero-x-mark") |> Enum.count() == 1
   end

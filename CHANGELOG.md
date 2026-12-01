@@ -88,6 +88,9 @@
 - A drawer, sheet or window takes `:radius_class` for its corners, in place of the stock ones, so
   an adapter rounds them its own way without forcing a class over them; `:class` still sets its
   width (`MishkaGervaz.UIAdapters.Tailwind.window/1`)
+- A drawer, sheet or window takes `footer_fill: false` to leave its foot's children as drawn on a
+  phone; by default, as before, below 640px each grows to share the row and stands at least 48px
+  tall (`MishkaGervaz.UIAdapters.Tailwind.window/1`)
 
 ### Bug fixes:
 

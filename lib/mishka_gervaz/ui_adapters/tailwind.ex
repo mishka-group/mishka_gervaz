@@ -4899,6 +4899,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     * `:body_class` - the body's padding (`px-5 py-5`); its scrolling stays. Keep a top padding of
       `1.25rem` (`py-5` or `pt-5`): the body's focus point stands in it
     * `:footer_class` - the foot row
+    * `:footer_fill` - `true` (the default): below 640px each child of the foot grows to share
+      the row and stands at least 48px tall, for a thumb. `false` leaves the children as drawn, for
+      a foot whose own classes lay it out on a phone too, a note beside its buttons say
     * `:radius_class` - the panel's corners, in place of the stock ones: a window's
       `rounded-t-[18px] sm:rounded-[18px]`, a drawer's `rounded-t-[18px] sm:rounded-none
       sm:rounded-s-[18px]`, a sheet's `rounded-t-[18px]` (`:class` sets its width)
@@ -5073,6 +5076,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       end)
       |> assign_new(:close_class, fn -> nil end)
       |> assign_new(:radius_class, fn -> panel_radius(assigns.kind) end)
+      |> assign_new(:footer_fill, fn -> true end)
       |> assign_new(:close_icon, fn -> "hero-x-mark" end)
       |> assign_new(:close_icon_class, fn -> "size-5" end)
 
@@ -5279,7 +5283,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           :if={@footer != [] or (@actions != [] and @actions_at != :head)}
           data-role="gervaz-panel-footer"
           class={[
-            "flex-none [border-bottom-left-radius:inherit] [border-bottom-right-radius:inherit] max-[640px]:[&>*]:min-h-[48px] max-[640px]:[&>*]:flex-1",
+            "flex-none [border-bottom-left-radius:inherit] [border-bottom-right-radius:inherit]",
+            @footer_fill && "max-[640px]:[&>*]:min-h-[48px] max-[640px]:[&>*]:flex-1",
             @footer_class,
             working_inside_class()
           ]}
