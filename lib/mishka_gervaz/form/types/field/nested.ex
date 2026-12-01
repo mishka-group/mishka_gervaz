@@ -141,6 +141,11 @@ defmodule MishkaGervaz.Form.Types.Field.Nested do
     end
   end
 
+  @doc false
+  @spec cast_value(term(), map()) :: term()
+  def cast_value(value, %{type: type} = sub) when type in [:checkbox, :toggle, :number],
+    do: coerce(value, sub)
+
   defp declarations(config) when is_map(config), do: Map.get(config, :nested_fields, []) || []
   defp declarations(_config), do: []
 end

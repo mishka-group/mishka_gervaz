@@ -2,7 +2,8 @@ defmodule MishkaGervaz.Form.Web.KeyMapErrorsLiveTest do
   @moduledoc """
   An error on one key of a top-level `:key_map` (`MishkaGervaz.Test.Web.HookItem`), worded as Ash
   words an error inside a map (`field: :url, path: [:settings]`), is drawn under that key's own
-  input, joined to the key's label, and not under the whole field.
+  input, joined to the key's label, and not under the whole field. Each key is saved as its
+  declared type.
   """
   use ExUnit.Case, async: false
 
@@ -68,5 +69,26 @@ defmodule MishkaGervaz.Form.Web.KeyMapErrorsLiveTest do
     |> render_submit()
 
     assert [%{title: "Ping"}] = Ash.read!(HookItem)
+  end
+
+  test "a save stores each key as its declared type, not as the text the form posts" do
+    view = open()
+
+    view
+    |> form(@form, %{
+      "form" => %{
+        "title" => "Typed",
+        "settings" => %{
+          "url" => "https://x",
+          "port" => "8080",
+          "ratio" => "0.25",
+          "secure" => "true"
+        }
+      }
+    })
+    |> render_submit()
+
+    assert [%{settings: settings}] = Ash.read!(HookItem)
+    assert settings == %{"url" => "https://x", "port" => 8080, "ratio" => 0.25, "secure" => true}
   end
 end

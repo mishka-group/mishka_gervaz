@@ -56,9 +56,48 @@ defmodule MishkaGervaz.Form.Types.KeyMapTest do
       value = %{"required" => "true", "doc" => "hi", "smuggled" => "x"}
 
       assert KeyMap.parse_params(value, %{options: declared()}) == %{
-               "required" => "true",
+               "required" => true,
                "doc" => "hi"
              }
+    end
+
+    test "casts a number key to an integer or a float, and a toggle or checkbox to a boolean" do
+      keys = %{
+        options: [
+          [name: :port, type: :number],
+          [name: :ratio, type: :number],
+          [name: :secure, type: :toggle],
+          [name: :listed, type: :checkbox],
+          [name: :note, type: :number]
+        ]
+      }
+
+      assert KeyMap.parse_params(
+               %{
+                 "port" => "8080",
+                 "ratio" => "0.5",
+                 "secure" => "true",
+                 "listed" => "on",
+                 "note" => "many"
+               },
+               keys
+             ) == %{
+               "port" => 8080,
+               "ratio" => 0.5,
+               "secure" => true,
+               "listed" => true,
+               "note" => "many"
+             }
+    end
+
+    test "drops a toggle left off, and keeps a value already of its type" do
+      keys = %{options: [[name: :secure, type: :toggle], [name: :port, type: :number]]}
+
+      assert KeyMap.parse_params(%{"secure" => "false", "port" => 80}, keys) == %{"port" => 80}
+    end
+
+    test "keeps a json key that reads false" do
+      assert KeyMap.parse_params(%{"default" => "false"}, json_keys()) == %{"default" => false}
     end
 
     # Coerced first, pruned second, and that order is the point: a toggle left off arrives as the

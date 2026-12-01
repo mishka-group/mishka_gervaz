@@ -238,6 +238,10 @@
   label, while typing and after a refused save. Before, it showed nothing while typing and, after a
   save, showed under the whole field named after the field, so a page had to put the key's name into
   the message itself (`MishkaGervaz.Form.Web.Events.SubmitHandler.format_form_errors/1`)
+- A `:key_map` field of its own casts each key to its declared type before the value reaches the
+  changeset, as a nested row's `:key_map` already did: a `:number` key to an integer or a float, a
+  `:toggle` or `:checkbox` key to a boolean, a toggle left off dropped. Before, it saved them as the
+  text the form posts (`"8080"`, `"true"`) (`MishkaGervaz.Form.Types.Field.KeyMap.parse_params/2`)
 
 # Changelog for MishkaGervaz 0.0.13
 
