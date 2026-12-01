@@ -413,6 +413,31 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
     assert attr(doc, "#edit-panel", "aria-labelledby") == ["edit-title"]
   end
 
+  for title <- ["Edit product", nil] do
+    test "a window's close button takes its class and draws its icon with the adapter's icon/1 (title #{inspect(title)})" do
+      doc =
+        render_with(GlyphAdapter, :window, %{
+          title: unquote(title),
+          close_class: "grid size-[34px] rounded-[10px] border",
+          close_icon: "x",
+          close_icon_class: "size-[15px]"
+        })
+
+      classes = doc |> attr("#edit-close", "class") |> hd() |> String.split()
+
+      assert "size-[34px]" in classes
+      refute "size-8" in classes
+      refute "size-11" in classes
+      assert attr(doc, "#edit-close svg", "data-glyph") == ["x"]
+      assert attr(doc, "#edit-close svg", "class") == ["size-[15px]"]
+      assert attr(doc, "#edit-close", "aria-label") == ["Close"]
+    end
+  end
+
+  test "a stock close button keeps its hero icon" do
+    assert one(render(:window, %{}), "#edit-close .hero-x-mark") |> Enum.count() == 1
+  end
+
   test "a window's class replaces its width" do
     [class] = attr(render(:window, %{class: "sm:w-[720px]"}), "#edit-panel", "class")
 

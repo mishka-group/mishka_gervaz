@@ -4899,6 +4899,10 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     * `:body_class` - the body's padding (`px-5 py-5`); its scrolling stays. Keep a top padding of
       `1.25rem` (`py-5` or `pt-5`): the body's focus point stands in it
     * `:footer_class` - the foot row
+    * `:close_class` - the close button, in the head or in the top corner of a window without one
+      (`pointer-events-auto` stays on the corner's)
+    * `:close_icon` - the close button's icon name, drawn through the `icon/1` of `:ui`
+      (`"hero-x-mark"`), and `:close_icon_class` its classes (`size-5`)
 
       def window(assigns) do
         assigns
@@ -5064,6 +5068,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:footer_class, fn ->
         "flex flex-wrap items-center justify-end gap-3 border-t border-[#f0efea] px-5 py-4"
       end)
+      |> assign_new(:close_class, fn -> nil end)
+      |> assign_new(:close_icon, fn -> "hero-x-mark" end)
+      |> assign_new(:close_icon_class, fn -> "size-5" end)
 
     assigns =
       assigns
@@ -5164,9 +5171,18 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
             aria-label={dgettext("mishka_gervaz", "Close")}
             data-confirm={@confirm_close}
             phx-click={@close_js}
-            class="pointer-events-auto grid size-11 place-items-center rounded-[10px] text-[#8a877f] transition-colors hover:bg-[#f6f5f2] hover:text-[#1b1a18]"
+            class={[
+              "pointer-events-auto",
+              @close_class ||
+                "grid size-11 place-items-center rounded-[10px] text-[#8a877f] transition-colors hover:bg-[#f6f5f2] hover:text-[#1b1a18]"
+            ]}
           >
-            <.render_icon name="hero-x-mark" class="size-5" />
+            <.dynamic_component
+              module={@ui}
+              function={:icon}
+              name={@close_icon}
+              class={@close_icon_class}
+            />
           </button>
         </div>
         <div
@@ -5225,9 +5241,17 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
             aria-label={dgettext("mishka_gervaz", "Close")}
             data-confirm={@confirm_close}
             phx-click={@close_js}
-            class="grid size-8 flex-none place-items-center rounded-[9px] text-[#8a877f] transition-colors hover:bg-[#f6f5f2] hover:text-[#1b1a18] max-[640px]:-m-1.5 max-[640px]:size-11"
+            class={
+              @close_class ||
+                "grid size-8 flex-none place-items-center rounded-[9px] text-[#8a877f] transition-colors hover:bg-[#f6f5f2] hover:text-[#1b1a18] max-[640px]:-m-1.5 max-[640px]:size-11"
+            }
           >
-            <.render_icon name="hero-x-mark" class="size-5" />
+            <.dynamic_component
+              module={@ui}
+              function={:icon}
+              name={@close_icon}
+              class={@close_icon_class}
+            />
           </button>
         </div>
         <div

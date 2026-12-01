@@ -82,6 +82,9 @@
   `label_class`, else the `label_class` of the form's (or the domain's) `presentation` `theme`,
   which was declared and never drawn, else the UI adapter's own. The adapter's `field_wrapper/1`
   takes `:label_class`, so an adapter sets its own label with `assign_new/3` before `super/1`
+- A drawer, sheet or window takes `:close_class` for its close button, and draws the button's icon,
+  `:close_icon` (`"hero-x-mark"`) with `:close_icon_class`, through the adapter's `icon/1`
+  (`MishkaGervaz.UIAdapters.Tailwind.window/1`)
 
 ### Bug fixes:
 
