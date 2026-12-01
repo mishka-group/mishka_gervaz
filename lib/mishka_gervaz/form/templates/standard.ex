@@ -1787,13 +1787,16 @@ defmodule MishkaGervaz.Form.Templates.Standard do
     end
   end
 
-  # The label classes a field's wrapper is given: the field's `ui` `label_class`, else the form's
-  # `theme` `label_class`. Left out when neither is set, so the adapter's own default stands.
+  # The classes a field's wrapper is given: its `ui` `wrapper_class` as the wrapper's, and its `ui`
+  # `label_class`, else the form's `theme` `label_class`, as its label's. Each is left out when not
+  # set, so the adapter's own default stands.
   defp wrapper_classes(field, static) do
     label_class =
       get_in_map(field, [:ui, :label_class]) || get_in_map(static, [:theme, :label_class])
 
-    if label_class, do: %{label_class: label_class}, else: %{}
+    [class: get_in_map(field, [:ui, :wrapper_class]), label_class: label_class]
+    |> Enum.reject(fn {_key, value} -> is_nil(value) end)
+    |> Map.new()
   end
 
   @grouped_controls [:string_list, :key_map, :key_list, :nested, :choice_cards, :segmented]

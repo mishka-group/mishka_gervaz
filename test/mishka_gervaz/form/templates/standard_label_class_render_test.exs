@@ -1,7 +1,8 @@
 defmodule MishkaGervaz.Form.Templates.StandardLabelClassRenderTest do
   @moduledoc """
   The classes of a field's label: a field's `ui` `label_class`, else the form's `theme`
-  `label_class`, else the UI adapter's own, with the rest of the field's wrapper unchanged.
+  `label_class`, else the UI adapter's own, with the rest of the field's wrapper unchanged. A
+  field's `ui` `wrapper_class` is its wrapper's.
   """
   use ExUnit.Case, async: true
 
@@ -14,7 +15,7 @@ defmodule MishkaGervaz.Form.Templates.StandardLabelClassRenderTest do
   alias MishkaGervaz.Test.Resources.FormPost
   alias MishkaGervaz.UIAdapters.Tailwind
 
-  defp label_classes(field, theme) do
+  defp render_doc(field, theme) do
     state =
       build_state(
         static_opts: [fields: [field], groups: []],
@@ -34,13 +35,20 @@ defmodule MishkaGervaz.Form.Templates.StandardLabelClassRenderTest do
       })
       |> LazyHTML.from_fragment()
 
-    [class] = doc |> LazyHTML.query("label#form_title-label") |> LazyHTML.attribute("class")
+    doc
+  end
+
+  defp classes(doc, selector) do
+    [class] = doc |> LazyHTML.query(selector) |> LazyHTML.attribute("class")
     String.split(class)
   end
 
-  defp title(label_class \\ nil) do
+  defp label_classes(field, theme),
+    do: field |> render_doc(theme) |> classes("label#form_title-label")
+
+  defp title(ui \\ []) do
     field = FormInfo.field(FormPost, :title)
-    %{field | ui: Map.put(field.ui, :label_class, label_class)}
+    %{field | ui: Enum.into(ui, field.ui)}
   end
 
   test "a label without a class of its own wears the adapter's" do
@@ -52,7 +60,18 @@ defmodule MishkaGervaz.Form.Templates.StandardLabelClassRenderTest do
   end
 
   test "a field's own label_class wins over the theme's" do
-    assert label_classes(title("text-sm"), %{label_class: "text-xs"}) == ["text-sm"]
+    assert label_classes(title(label_class: "text-sm"), %{label_class: "text-xs"}) == ["text-sm"]
+  end
+
+  test "a field's wrapper_class is its wrapper's, its label and help unchanged" do
+    doc = render_doc(title(wrapper_class: "grid gap-1"), nil)
+
+    assert classes(doc, "div:has(> label#form_title-label)") == ["grid", "gap-1"]
+    assert "text-[10.5px]" in classes(doc, "label#form_title-label")
+  end
+
+  test "a wrapper without a class of its own wears the adapter's" do
+    assert "flex-col" in classes(render_doc(title(), nil), "div:has(> label#form_title-label)")
   end
 
   test "an adapter's own label class keeps the rest of the stock wrapper" do

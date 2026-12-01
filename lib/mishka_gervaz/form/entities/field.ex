@@ -554,7 +554,8 @@ defmodule MishkaGervaz.Form.Entities.Field.Ui do
     ],
     wrapper_class: [
       type: :string,
-      doc: "Wrapper element CSS classes."
+      doc:
+        "The classes of the field's wrapper, the box holding its label, control, errors and help, in place of the UI adapter's own (`field_wrapper/1`'s `:class`)."
     ],
     label_class: [
       type: :string,

@@ -231,6 +231,8 @@
   no longer reach a pixel below it, so the strip no longer scrolls up and down and shows no stray
   scrollbar beside its tabs; the current tab's underline still covers the line
   (`MishkaGervaz.UIAdapters.Tailwind.step_indicator/1`)
+- A form field's `ui` `wrapper_class`, declared and documented but never drawn, is given to the UI
+  adapter's `field_wrapper/1` as the wrapper's `:class`, in place of its own
 
 # Changelog for MishkaGervaz 0.0.13
 
