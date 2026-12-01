@@ -306,6 +306,10 @@ defmodule MishkaGervaz.Test.EventsDsl do
           end
         end
 
+        row_actions do
+          action :delete, type: :destroy
+        end
+
         pagination page_size: 5, type: :numbered
       end
     end

@@ -741,6 +741,25 @@ defmodule MishkaGervaz.Table.Web.EventsTest do
       assert {:error, %Ash.Error.Invalid{}} = result
     end
 
+    test "a table that shows no :destroy row action deletes nothing, however the event is sent" do
+      [record | _] = create_test_data(BasicResource, 3)
+
+      socket =
+        BasicResource
+        |> init_loaded_state(master_user(), row_actions: [%{name: :show, type: :event}])
+        |> create_socket()
+
+      for {event, params} <- [
+            {"delete", %{"id" => record.id}},
+            {"destroy", %{"id" => record.id}},
+            {"row_action", %{"event" => "delete", "id" => record.id}}
+          ] do
+        assert {:noreply, ^socket} = Events.handle(event, params, socket)
+      end
+
+      assert {:ok, _kept} = Ash.get(BasicResource, record.id)
+    end
+
     test "sanitizes record id" do
       [record | _] = create_test_data(BasicResource, 3)
 

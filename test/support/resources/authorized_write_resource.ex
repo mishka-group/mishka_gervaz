@@ -49,6 +49,10 @@ defmodule MishkaGervaz.Test.Resources.AuthorizedWriteResource do
         end
       end
 
+      row_actions do
+        action :delete, type: :destroy
+      end
+
       pagination page_size: 20, type: :numbered
     end
   end

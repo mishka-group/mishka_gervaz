@@ -5,7 +5,9 @@ defmodule MishkaGervaz.Table.Web.Events do
   This module centralizes event handling for:
   - Sorting
   - Filtering
-  - Row actions (delete, edit, custom events, the row drawer's `open_drawer` and `close_drawer`)
+  - Row actions (delete, edit, custom events, the row drawer's `open_drawer` and `close_drawer`).
+    A `"delete"` (or `"destroy"`) deletes a row only for a table that shows a `:destroy` row
+    action, among its row actions or a dropdown's items; any other table answers it with nothing.
   - The question window a row or bulk action's `confirm` asks (`ask`, `question_typed`,
     `question_confirm`, `question_cancel`; see `MishkaGervaz.Question`)
   - Bulk actions
@@ -491,23 +493,10 @@ defmodule MishkaGervaz.Table.Web.Events do
     |> change_page_size(state, socket)
   end
 
-  def do_handle("delete", %{"id" => id} = params, state, socket) do
-    id = sanitize(state, id)
-    record = get_record(state, id, state.archive_status)
-
-    if halted_before_action?(state, :before_row_action, :delete, [record, state]) do
-      {:noreply, socket}
-    else
-      case run_hook(state, :before_delete, [record, state]) do
-        {:halt, {:error, _reason}} ->
-          {:noreply, socket}
-
-        {:halt, {:confirm, _message}} ->
-          do_delete(state, record, socket, params)
-
-        _ ->
-          do_delete(state, record, socket, params)
-      end
+  def do_handle("delete", %{"id" => _id} = params, state, socket) do
+    case deletes_rows?(state) do
+      true -> delete_row(params, state, socket)
+      false -> {:noreply, socket}
     end
   end
 
@@ -1085,6 +1074,31 @@ defmodule MishkaGervaz.Table.Web.Events do
   end
 
   defp clicked_row_action(_entities, _name, _type), do: nil
+
+  # A table deletes a row only when it shows a `:destroy` row action, among its row actions or a
+  # dropdown's items: a `"delete"` sent to any other table is answered with nothing.
+  defp deletes_rows?(state),
+    do: state |> row_action_entities() |> Enum.any?(&(Map.get(&1, :type) == :destroy))
+
+  defp delete_row(%{"id" => id} = params, state, socket) do
+    id = sanitize(state, id)
+    record = get_record(state, id, state.archive_status)
+
+    if halted_before_action?(state, :before_row_action, :delete, [record, state]) do
+      {:noreply, socket}
+    else
+      case run_hook(state, :before_delete, [record, state]) do
+        {:halt, {:error, _reason}} ->
+          {:noreply, socket}
+
+        {:halt, {:confirm, _message}} ->
+          do_delete(state, record, socket, params)
+
+        _ ->
+          do_delete(state, record, socket, params)
+      end
+    end
+  end
 
   defp row_action_entities(%{static: static}) do
     items =
