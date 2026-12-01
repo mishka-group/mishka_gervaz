@@ -91,6 +91,10 @@
 - A drawer, sheet or window takes `footer_fill: false` to leave its foot's children as drawn on a
   phone; by default, as before, below 640px each grows to share the row and stands at least 48px
   tall (`MishkaGervaz.UIAdapters.Tailwind.window/1`)
+- The tabs of a `:tabs` form take `:tab_class` for their shape and type, the current tab's
+  underline colour kept (`MishkaGervaz.UIAdapters.Tailwind.step_indicator/1`), and a field's help
+  text takes `:description_class` (`MishkaGervaz.UIAdapters.Tailwind.field_wrapper/1`); an adapter
+  sets each with `assign_new/3` before `super/1`
 
 ### Bug fixes:
 

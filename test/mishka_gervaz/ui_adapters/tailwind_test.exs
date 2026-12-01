@@ -179,6 +179,50 @@ defmodule MishkaGervaz.UIAdapters.TailwindTest do
     end
   end
 
+  describe "step_indicator/1 tab_class" do
+    test "replaces each tab's shape, keeping the current tab's underline colour" do
+      doc =
+        render_component(&Tailwind.step_indicator/1, %{
+          tabs: true,
+          id: "plan",
+          steps: [
+            %{name: :basics, label: "Basics", status: :active},
+            %{name: :billing, label: "Billing", status: :pending}
+          ],
+          current_step: :basics,
+          navigable: [:basics, :billing],
+          tab_class: "inline-flex border-b-2 px-3 py-2 text-xs"
+        })
+        |> LazyHTML.from_fragment()
+
+      [current, other] = doc |> LazyHTML.query(~s|[role="tab"]|) |> Enum.map(&classes/1)
+
+      assert "px-3" in current and "px-3" in other
+      refute "px-[14px]" in current
+      assert "border-[#5b57d6]" in current
+      assert "border-transparent" in other
+    end
+  end
+
+  describe "field_wrapper/1 description_class" do
+    test "replaces the help text's classes, the rest of the wrapper unchanged" do
+      doc =
+        render_component(&Tailwind.field_wrapper/1, %{
+          label: "Title",
+          label_id: "title-label",
+          description: "Shown on the page",
+          description_class: "text-xs text-[#6f6d68]",
+          inner_block: []
+        })
+        |> LazyHTML.from_fragment()
+
+      help = LazyHTML.query(doc, ~s|[data-role="gervaz-field-description"]|)
+      assert classes(help) == ["text-xs", "text-[#6f6d68]"]
+      assert LazyHTML.text(help) =~ "Shown on the page"
+      assert doc |> LazyHTML.query("#title-label") |> Enum.count() == 1
+    end
+  end
+
   describe "copy_button/1" do
     defp copy_button(assigns \\ %{}) do
       html =

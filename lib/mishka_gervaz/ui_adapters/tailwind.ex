@@ -3122,6 +3122,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       form gives it from a field's `ui` `label_class` or its `theme` `label_class`. An adapter sets
       its own default with `assign_new(assigns, :label_class, fn -> ... end)` before `super/1`,
       and the rest of the wrapper stays the stock one
+    * `:description_class` - the help text's classes (`text-[11.5px] font-medium leading-[1.5]
+      text-[#8a877f]`)
     * `:error_class` - the classes of its error messages' box, given to `field_error/1` as its
       `:class`; the form gives it from its `theme` `error_class`, and `nil` keeps `field_error/1`'s
   """
@@ -3138,6 +3140,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:class, fn -> "flex flex-col gap-[7px]" end)
       |> assign_new(:label_class, fn -> "block text-[10.5px] font-bold text-[#8a877f]" end)
       |> assign_new(:error_class, fn -> nil end)
+      |> assign_new(:description_class, fn ->
+        "text-[11.5px] font-medium leading-[1.5] text-[#8a877f]"
+      end)
 
     has_errors = assigns.errors != []
     assigns = assign(assigns, :has_errors, has_errors)
@@ -3160,7 +3165,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       <p
         :if={@description}
         data-role="gervaz-field-description"
-        class="text-[11.5px] font-medium leading-[1.5] text-[#8a877f]"
+        class={@description_class}
       >
         {@description}
       </p>
@@ -3253,6 +3258,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     * `:id` - the form's id: each tab is `<id>-tab-<step>` and controls the panel `<id>-step-<step>`
     * `:navigable` - the names of the steps the reader may open; the others are disabled
     * `:target` - the form's LiveComponent, which `goto_step` is sent to
+    * `:tab_class` - each tab's shape and type (`inline-flex … border-b-2 px-[14px] py-[10px]
+      text-[12.5px] font-semibold`); the current tab's underline colour and the others' colours
+      stay. An adapter sets it with `assign_new/3` before `super/1`
 
   The current tab is `aria-selected`; a tab whose step holds an error carries a dot in the error
   colour. The strip, `<id>-tabs`, scrolls sideways when its tabs are wider than it, on a phone say,
@@ -3275,6 +3283,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:target, fn -> nil end)
       |> assign_new(:class, fn ->
         "flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_#ecebe6]"
+      end)
+      |> assign_new(:tab_class, fn ->
+        "inline-flex flex-none items-center gap-2 border-b-2 px-[14px] py-[10px] text-[12.5px] font-semibold transition-colors max-[640px]:min-h-11"
       end)
 
     ~H"""
@@ -3319,7 +3330,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         phx-value-step={step.name}
         phx-target={@target}
         class={[
-          "inline-flex flex-none items-center gap-2 border-b-2 px-[14px] py-[10px] text-[12.5px] font-semibold transition-colors max-[640px]:min-h-11",
+          @tab_class,
           "disabled:cursor-not-allowed disabled:opacity-50",
           if(step.name == @current_step,
             do: "border-[#5b57d6] text-[#1b1a18]",
