@@ -3117,7 +3117,11 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     * `:label_id` - the label's own id, for a control that names itself with `aria-labelledby`
     * `:errors` - error messages, rendered below the input
     * `:description` - help text, rendered below the errors
-    * `:class` - extra wrapper classes
+    * `:class` - the wrapper's classes (`flex flex-col gap-[7px]`)
+    * `:label_class` - the label's classes (`block text-[10.5px] font-bold text-[#8a877f]`); the
+      form gives it from a field's `ui` `label_class` or its `theme` `label_class`. An adapter sets
+      its own default with `assign_new(assigns, :label_class, fn -> ... end)` before `super/1`,
+      and the rest of the wrapper stays the stock one
   """
   @impl true
   def field_wrapper(assigns) do
@@ -3130,6 +3134,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:errors, fn -> [] end)
       |> assign_new(:description, fn -> nil end)
       |> assign_new(:class, fn -> "flex flex-col gap-[7px]" end)
+      |> assign_new(:label_class, fn -> "block text-[10.5px] font-bold text-[#8a877f]" end)
 
     has_errors = assigns.errors != []
     assigns = assign(assigns, :has_errors, has_errors)
@@ -3139,7 +3144,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       <label
         :if={@label}
         id={@label_id}
-        class="block text-[10.5px] font-bold text-[#8a877f]"
+        class={@label_class}
         for={@field_name}
       >
         {@label}

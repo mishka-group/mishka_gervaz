@@ -51,7 +51,8 @@ defmodule MishkaGervaz.Form.Dsl.Presentation do
     ],
     label_class: [
       type: :string,
-      doc: "Default label CSS classes."
+      doc:
+        "The classes of every field's label, in place of the UI adapter's own (`field_wrapper/1`'s `:label_class`); a field's `ui` `label_class` wins over it. Falls back to the domain's `theme` `label_class`."
     ],
     error_class: [
       type: :string,

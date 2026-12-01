@@ -78,6 +78,10 @@
   `:footer` with a note, Cancel, Next and its submit button say, opens the next tab with
   `MishkaGervaz.Form.Web.Live.next_step/2` and draws Next while
   `MishkaGervaz.Form.Web.Live.step_after/2` names a tab
+- A field's label takes its own classes without the rest of its wrapper changing: a field's `ui`
+  `label_class`, else the `label_class` of the form's (or the domain's) `presentation` `theme`,
+  which was declared and never drawn, else the UI adapter's own. The adapter's `field_wrapper/1`
+  takes `:label_class`, so an adapter sets its own label with `assign_new/3` before `super/1`
 
 ### Bug fixes:
 

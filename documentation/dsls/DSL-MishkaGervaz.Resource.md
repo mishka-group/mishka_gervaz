@@ -2634,6 +2634,7 @@ UI/presentation configuration for the field.
 | [`icon`](#mishka_gervaz-form-fields-field-ui-icon){: #mishka_gervaz-form-fields-field-ui-icon } | `String.t` |  | Icon name (e.g. hero icon). |
 | [`class`](#mishka_gervaz-form-fields-field-ui-class){: #mishka_gervaz-form-fields-field-ui-class } | `String.t` |  | Field CSS classes. |
 | [`wrapper_class`](#mishka_gervaz-form-fields-field-ui-wrapper_class){: #mishka_gervaz-form-fields-field-ui-wrapper_class } | `String.t` |  | Wrapper element CSS classes. |
+| [`label_class`](#mishka_gervaz-form-fields-field-ui-label_class){: #mishka_gervaz-form-fields-field-ui-label_class } | `String.t` |  | The classes of the field's label, in place of the `label_class` of the form's `presentation` `theme` and of the UI adapter's own. The rest of the field's wrapper is unchanged. |
 | [`debounce`](#mishka_gervaz-form-fields-field-ui-debounce){: #mishka_gervaz-form-fields-field-ui-debounce } | `integer` |  | Debounce milliseconds for validation. |
 | [`span`](#mishka_gervaz-form-fields-field-ui-span){: #mishka_gervaz-form-fields-field-ui-span } | `pos_integer` |  | Grid column span (1-4). |
 | [`rows`](#mishka_gervaz-form-fields-field-ui-rows){: #mishka_gervaz-form-fields-field-ui-rows } | `integer` |  | Number of rows for textarea. |
@@ -2888,6 +2889,7 @@ UI/presentation configuration for the field.
 | [`icon`](#mishka_gervaz-form-fields-auto_fields-override-ui-icon){: #mishka_gervaz-form-fields-auto_fields-override-ui-icon } | `String.t` |  | Icon name (e.g. hero icon). |
 | [`class`](#mishka_gervaz-form-fields-auto_fields-override-ui-class){: #mishka_gervaz-form-fields-auto_fields-override-ui-class } | `String.t` |  | Field CSS classes. |
 | [`wrapper_class`](#mishka_gervaz-form-fields-auto_fields-override-ui-wrapper_class){: #mishka_gervaz-form-fields-auto_fields-override-ui-wrapper_class } | `String.t` |  | Wrapper element CSS classes. |
+| [`label_class`](#mishka_gervaz-form-fields-auto_fields-override-ui-label_class){: #mishka_gervaz-form-fields-auto_fields-override-ui-label_class } | `String.t` |  | The classes of the field's label, in place of the `label_class` of the form's `presentation` `theme` and of the UI adapter's own. The rest of the field's wrapper is unchanged. |
 | [`debounce`](#mishka_gervaz-form-fields-auto_fields-override-ui-debounce){: #mishka_gervaz-form-fields-auto_fields-override-ui-debounce } | `integer` |  | Debounce milliseconds for validation. |
 | [`span`](#mishka_gervaz-form-fields-auto_fields-override-ui-span){: #mishka_gervaz-form-fields-auto_fields-override-ui-span } | `pos_integer` |  | Grid column span (1-4). |
 | [`rows`](#mishka_gervaz-form-fields-auto_fields-override-ui-rows){: #mishka_gervaz-form-fields-auto_fields-override-ui-rows } | `integer` |  | Number of rows for textarea. |
@@ -3352,7 +3354,7 @@ Theme configuration.
 |------|------|---------|------|
 | [`form_class`](#mishka_gervaz-form-presentation-theme-form_class){: #mishka_gervaz-form-presentation-theme-form_class } | `String.t` |  | Form element CSS classes. |
 | [`field_class`](#mishka_gervaz-form-presentation-theme-field_class){: #mishka_gervaz-form-presentation-theme-field_class } | `String.t` |  | Default field CSS classes. |
-| [`label_class`](#mishka_gervaz-form-presentation-theme-label_class){: #mishka_gervaz-form-presentation-theme-label_class } | `String.t` |  | Default label CSS classes. |
+| [`label_class`](#mishka_gervaz-form-presentation-theme-label_class){: #mishka_gervaz-form-presentation-theme-label_class } | `String.t` |  | The classes of every field's label, in place of the UI adapter's own (`field_wrapper/1`'s `:label_class`); a field's `ui` `label_class` wins over it. Falls back to the domain's `theme` `label_class`. |
 | [`error_class`](#mishka_gervaz-form-presentation-theme-error_class){: #mishka_gervaz-form-presentation-theme-error_class } | `String.t` |  | Error message CSS classes. |
 | [`extra`](#mishka_gervaz-form-presentation-theme-extra){: #mishka_gervaz-form-presentation-theme-extra } | `map` | `%{}` | Template-specific theming options. |
 

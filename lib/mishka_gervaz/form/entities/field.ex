@@ -484,6 +484,7 @@ defmodule MishkaGervaz.Form.Entities.Field.Ui do
           icon: String.t() | nil,
           class: String.t() | nil,
           wrapper_class: String.t() | nil,
+          label_class: String.t() | nil,
           debounce: integer() | nil,
           span: pos_integer() | nil,
           rows: integer() | nil,
@@ -508,6 +509,7 @@ defmodule MishkaGervaz.Form.Entities.Field.Ui do
             icon: nil,
             class: nil,
             wrapper_class: nil,
+            label_class: nil,
             debounce: nil,
             span: nil,
             rows: nil,
@@ -553,6 +555,11 @@ defmodule MishkaGervaz.Form.Entities.Field.Ui do
     wrapper_class: [
       type: :string,
       doc: "Wrapper element CSS classes."
+    ],
+    label_class: [
+      type: :string,
+      doc:
+        "The classes of the field's label, in place of the `label_class` of the form's `presentation` `theme` and of the UI adapter's own. The rest of the field's wrapper is unchanged."
     ],
     debounce: [
       type: :integer,

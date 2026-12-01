@@ -1705,7 +1705,11 @@ defmodule MishkaGervaz.Form.Templates.Standard do
     form_field = assigns.form_field
     label = assigns.label
     errors = assigns.errors
-    assigns = assign(assigns, :label_id, form_field.id <> "-label")
+
+    assigns =
+      assigns
+      |> assign(:label_id, form_field.id <> "-label")
+      |> assign(:wrapper_classes, wrapper_classes(field, assigns.static))
 
     if field_disabled?(field, assigns.state) do
       is_loading = relation_loading?(field, assigns.state)
@@ -1732,6 +1736,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         description={@wrapper_description}
         errors={@wrapper_errors}
         required={@wrapper_required}
+        {@wrapper_classes}
       >
         <div
           :if={@is_loading}
@@ -1774,11 +1779,21 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         description={@wrapper_description}
         errors={@wrapper_errors}
         required={@wrapper_required}
+        {@wrapper_classes}
       >
         {@rendered_input}
       </.dynamic_component>
       """
     end
+  end
+
+  # The label classes a field's wrapper is given: the field's `ui` `label_class`, else the form's
+  # `theme` `label_class`. Left out when neither is set, so the adapter's own default stands.
+  defp wrapper_classes(field, static) do
+    label_class =
+      get_in_map(field, [:ui, :label_class]) || get_in_map(static, [:theme, :label_class])
+
+    if label_class, do: %{label_class: label_class}, else: %{}
   end
 
   @grouped_controls [:string_list, :key_map, :key_list, :nested, :choice_cards, :segmented]
