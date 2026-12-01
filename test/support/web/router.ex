@@ -32,6 +32,7 @@ defmodule MishkaGervaz.Test.Web.Router do
     * `/plans/drawer` — the same page with the form in a drawer.
     * `/tours` — `MishkaGervaz.Test.Web.TourPageLive`, a form of free tabs that draw Next.
     * `/tours/window` — the same form in a window, its buttons in a footer bar the page draws.
+    * `/hooks` — `MishkaGervaz.Test.Web.HookPageLive`, a form with a top-level `:key_map`.
     * `/steps` — `MishkaGervaz.Test.Web.StepPageLive`, a page with the wizard of
       `MishkaGervaz.Test.Web.StepItem`, whose steps save.
     * `/toasts` — `MishkaGervaz.Test.Web.ToastPageLive`, a page that pushes toasts.
@@ -73,6 +74,7 @@ defmodule MishkaGervaz.Test.Web.Router do
     live "/plans/drawer", MishkaGervaz.Test.Web.PlanPageLive, :drawer
     live "/tours", MishkaGervaz.Test.Web.TourPageLive, :page
     live "/tours/window", MishkaGervaz.Test.Web.TourPageLive, :window
+    live "/hooks", MishkaGervaz.Test.Web.HookPageLive
     live "/steps", MishkaGervaz.Test.Web.StepPageLive
     live "/toasts", MishkaGervaz.Test.Web.ToastPageLive
     live "/placed", MishkaGervaz.Test.Web.PlacedPageLive

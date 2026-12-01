@@ -335,21 +335,57 @@ defmodule MishkaGervaz.Form.Templates.Standard do
     form = assigns.state.form
     label = get_ui_label(field)
 
-    errors =
+    {key_errors, errors} =
       assigns.state.errors
       |> Map.get(field.name, [])
-      |> Enum.map(&MishkaGervaz.Errors.label_message(&1, label))
+      |> Enum.split_with(&match?({_key, _message}, &1))
+
+    {key_errors, errors} = place_key_errors(field, key_errors, errors, assigns.state)
 
     assigns =
       assigns
       |> assign(:field_config, field)
       |> assign(:form_field, form[field.name])
       |> assign(:label, label)
-      |> assign(:errors, errors)
+      |> assign(:errors, Enum.map(errors, &MishkaGervaz.Errors.label_message(&1, label)))
+      |> assign(:key_errors, key_errors)
       |> assign(:ui, assigns.static.ui_adapter)
 
     render_field_by_type(assigns)
   end
+
+  # An error on one key of a map field (`{key, message}`, see
+  # `MishkaGervaz.Form.Web.Events.SubmitHandler.format_form_errors/1`) is drawn under that key's
+  # input in a `:key_map` field, joined to the key's label. Any other field shows it with its own
+  # errors, joined to the key's name.
+  defp place_key_errors(%{type: :key_map} = field, key_errors, errors, state) do
+    labels =
+      Map.new(MishkaGervaz.Form.Types.Field.KeyMap.keys(field, state), fn key ->
+        {to_string(key.name),
+         translate_text(key.label || MishkaGervaz.Helpers.humanize(key.name))}
+      end)
+
+    placed =
+      Enum.reduce(key_errors, %{}, fn {key, message}, acc ->
+        name = to_string(key)
+        labelled = MishkaGervaz.Errors.label_message(message, labels[name] || humanize_key(key))
+        Map.update(acc, name, [labelled], &(&1 ++ [labelled]))
+      end)
+
+    {placed, errors}
+  end
+
+  defp place_key_errors(_field, key_errors, errors, _state) do
+    named =
+      Enum.map(key_errors, fn {key, message} ->
+        MishkaGervaz.Errors.label_message(message, humanize_key(key))
+      end)
+
+    {%{}, errors ++ named}
+  end
+
+  defp humanize_key(key),
+    do: key |> to_string() |> String.replace("_", " ") |> String.capitalize()
 
   @doc """
   One group through the UI adapter's `field_group`, or nothing when none of its fields is shown.
@@ -1022,6 +1058,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       assigns
       |> assign_new(:label_id, fn -> nil end)
       |> assign_new(:drawn, fn -> opened(assigns) end)
+      |> assign_new(:key_errors, fn -> %{} end)
 
     ~H"""
     <div
@@ -1047,6 +1084,12 @@ defmodule MishkaGervaz.Form.Templates.Standard do
           Map.get(@held, to_string(key.name), Map.get(@held, key.name)),
           @drawn
         )}
+        <.dynamic_component
+          :if={Map.get(@key_errors, to_string(key.name), []) != []}
+          module={@ui}
+          function={:field_error}
+          errors={Map.get(@key_errors, to_string(key.name))}
+        />
       </div>
     </div>
     """
@@ -2265,6 +2308,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
     |> assign(:held, ((is_map(held) and not is_struct(held)) && held) || %{})
     |> assign(:input_name, form_field.name)
     |> assign(:input_id, form_field.id)
+    |> assign(:key_errors, assigns[:key_errors] || %{})
     |> key_map_inputs()
   end
 

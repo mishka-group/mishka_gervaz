@@ -43,13 +43,38 @@ defmodule MishkaGervaz.Form.Web.Events.SubmitHandler do
   @doc """
   The errors of `form` by field, each message translated with
   `MishkaGervaz.Errors.translate_error/2`.
+
+  An error on one key of a map field, as Ash words an error inside a map or an embedded value
+  (`field: :url, path: [:settings]`), is listed under the map field as `{key, message}`, so a
+  `:key_map` field draws it under that key's own input.
   """
   @spec format_form_errors(Phoenix.HTML.Form.t()) :: map()
   def format_form_errors(form) do
-    Enum.group_by(form.errors, fn {field, _} -> field end, fn {_, {msg, opts}} ->
-      Errors.translate_error(msg, opts)
+    errors =
+      Enum.group_by(form.errors, fn {field, _} -> field end, fn {_, {msg, opts}} ->
+        Errors.translate_error(msg, opts)
+      end)
+
+    form
+    |> key_errors()
+    |> Enum.reduce(errors, fn {field, message}, acc ->
+      Map.update(acc, field, [message], &(&1 ++ [message]))
     end)
   end
+
+  defp key_errors(%Phoenix.HTML.Form{source: %AshPhoenix.Form{} = source}) do
+    for %{path: [field], field: key} = error <- AshPhoenix.Form.raw_errors(source),
+        key_error?(field, key, source.form_keys),
+        {_key, msg, vars} <- List.wrap(AshPhoenix.FormData.Error.to_form_error(error)),
+        do: {field, {key, Errors.translate_error(msg, vars)}}
+  end
+
+  defp key_errors(_form), do: []
+
+  defp key_error?(field, key, form_keys),
+    do:
+      is_atom(field) and is_atom(key) and not is_nil(key) and
+        not Keyword.has_key?(form_keys, field)
 
   @doc """
   The errors of `form` on fields not in `field_names`, each as `MishkaGervaz.Errors.field_message/4`
@@ -106,7 +131,18 @@ defmodule MishkaGervaz.Form.Web.Events.SubmitHandler do
     end
   end
 
-  defp path_error(%{path: [key | _]} = error, form_keys) when is_atom(key) do
+  # An error on one key of a map field is listed by `format_form_errors/1`, under its key.
+  defp path_error(%{path: [field], field: key} = error, form_keys)
+       when is_atom(field) and is_atom(key) and not is_nil(key) do
+    if key_error?(field, key, form_keys), do: [], else: nested_error(error, form_keys)
+  end
+
+  defp path_error(%{path: [key | _]} = error, form_keys) when is_atom(key),
+    do: nested_error(error, form_keys)
+
+  defp path_error(_error, _form_keys), do: []
+
+  defp nested_error(%{path: [key | _]} = error, form_keys) do
     if Keyword.has_key?(form_keys, key) or is_nil(AshPhoenix.FormData.Error.impl_for(error)) do
       []
     else
@@ -116,8 +152,6 @@ defmodule MishkaGervaz.Form.Web.Events.SubmitHandler do
       |> Enum.map(fn {_field, msg, vars} -> {key, msg, vars} end)
     end
   end
-
-  defp path_error(_error, _form_keys), do: []
 
   @doc """
   `changeset` with an error on each field whose type's `FieldType.validate/2` refused its value, as

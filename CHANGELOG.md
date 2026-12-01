@@ -233,6 +233,11 @@
   (`MishkaGervaz.UIAdapters.Tailwind.step_indicator/1`)
 - A form field's `ui` `wrapper_class`, declared and documented but never drawn, is given to the UI
   adapter's `field_wrapper/1` as the wrapper's `:class`, in place of its own
+- An error on one key of a `:key_map` field, worded as Ash words an error inside a map
+  (`field: :url, path: [:settings]`), is drawn under that key's own input, joined to the key's
+  label, while typing and after a refused save. Before, it showed nothing while typing and, after a
+  save, showed under the whole field named after the field, so a page had to put the key's name into
+  the message itself (`MishkaGervaz.Form.Web.Events.SubmitHandler.format_form_errors/1`)
 
 # Changelog for MishkaGervaz 0.0.13
 
