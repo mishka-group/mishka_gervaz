@@ -3247,6 +3247,11 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   and a small hook scrolls it as the form moves so the current tab is always in view
   (`Phoenix.LiveView.JS` has no command that scrolls an element into view). It scrolls the strip
   alone, never the page.
+
+  The strip's line under the tabs is an inset shadow at its own bottom, and the current tab's
+  underline is drawn over it. Every tab stays inside the strip, so the strip never scrolls up and
+  down and shows no scrollbar beside its tabs. A `:class` replaces the strip's classes, its line
+  among them.
   """
   @impl true
   def step_indicator(%{tabs: true} = assigns) do
@@ -3257,7 +3262,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:navigable, fn -> [] end)
       |> assign_new(:target, fn -> nil end)
       |> assign_new(:class, fn ->
-        "flex gap-1 overflow-x-auto border-b border-[#ecebe6]"
+        "flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_#ecebe6]"
       end)
 
     ~H"""
@@ -3302,7 +3307,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         phx-value-step={step.name}
         phx-target={@target}
         class={[
-          "-mb-px inline-flex flex-none items-center gap-2 border-b-2 px-[14px] py-[10px] text-[12.5px] font-semibold transition-colors max-[640px]:min-h-11",
+          "inline-flex flex-none items-center gap-2 border-b-2 px-[14px] py-[10px] text-[12.5px] font-semibold transition-colors max-[640px]:min-h-11",
           "disabled:cursor-not-allowed disabled:opacity-50",
           if(step.name == @current_step,
             do: "border-[#5b57d6] text-[#1b1a18]",

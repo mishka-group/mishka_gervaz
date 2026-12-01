@@ -207,6 +207,10 @@
   Save; a `:search_multi` field's new chip is scrolled into view too, instead of sitting under those
   buttons until the body is scrolled (`MishkaGervaz.UIAdapters.Tailwind.search_select/1`,
   `multi_select/1`, `load_more_select/1`)
+- The tab strip of a `:tabs` form draws its line as an inset shadow at its own bottom and its tabs
+  no longer reach a pixel below it, so the strip no longer scrolls up and down and shows no stray
+  scrollbar beside its tabs; the current tab's underline still covers the line
+  (`MishkaGervaz.UIAdapters.Tailwind.step_indicator/1`)
 
 # Changelog for MishkaGervaz 0.0.13
 

@@ -154,6 +154,29 @@ defmodule MishkaGervaz.UIAdapters.TailwindTest do
       assert [hook] = LazyHTML.attribute(strip, "phx-hook")
       assert String.ends_with?(hook, ".ShownTab")
     end
+
+    test "every tab stays inside the strip, so the strip never scrolls up and down" do
+      doc =
+        render_component(&Tailwind.step_indicator/1, %{
+          tabs: true,
+          id: "plan",
+          steps: [
+            %{name: :basics, label: "Basics", status: :active},
+            %{name: :billing, label: "Billing", status: :pending}
+          ],
+          current_step: :basics,
+          navigable: [:basics, :billing]
+        })
+        |> LazyHTML.from_fragment()
+
+      strip = doc |> LazyHTML.query(~s|[role="tablist"]|) |> classes()
+      tabs = doc |> LazyHTML.query(~s|[role="tab"]|) |> Enum.map(&classes/1)
+
+      assert length(tabs) == 2
+      refute Enum.any?(tabs, fn tab -> Enum.any?(tab, &String.starts_with?(&1, "-m")) end)
+      refute Enum.any?(strip, &String.starts_with?(&1, "border-b"))
+      assert "shadow-[inset_0_-1px_0_#ecebe6]" in strip
+    end
   end
 
   describe "copy_button/1" do
