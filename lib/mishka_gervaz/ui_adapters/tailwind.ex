@@ -4872,8 +4872,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     * `:confirm_close` - a question the close button and the backdrop ask first through
       `data-confirm`, such as "Discard your changes?" while the form in it holds changes (see
       `MishkaGervaz.Form.Web.Live`'s `notify_dirty`); `nil` closes at once
-    * `:request_close` - a `Phoenix.LiveView.JS` the close button, the backdrop and Escape run
-      instead of closing, such as `JS.push("close_editor")`, for a page that decides on the server
+    * `:request_close` - a `Phoenix.LiveView.JS`, or the name of an event to push, the close
+      button, the backdrop and Escape run instead of closing, such as `JS.push("close_editor")` or
+      `"close_editor"`, for a page that decides on the server
       whether the panel closes (it may ask "Discard your changes?" first) and then closes it with
       `hide_drawer/2` or takes it away; `nil` (the default) closes at once
     * `:class` - replaces the panel's width classes (`sm:w-[min(520px,100vw)]`)
@@ -5203,7 +5204,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   # Escape sends the panel's focused field first, then runs the close. A field's typing waits out
   # its debounce before the server hears it, and a blur sends it at once, so the server knows the
   # form holds changes when the close asks it. The blur is an event only, so the focus stays.
-  defp escape_js(close_js, id) do
+  defp escape_js(event, id) when is_binary(event), do: escape_js(JS.push(event), id)
+
+  defp escape_js(%JS{} = close_js, id) do
     "blur"
     |> JS.dispatch(to: "#" <> id <> "-panel :is(input, textarea, select):focus", bubbles: false)
     |> JS.concat(close_js)

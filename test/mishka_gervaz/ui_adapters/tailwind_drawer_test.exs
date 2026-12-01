@@ -452,6 +452,16 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
 
         assert doc |> one("[phx-hook]") |> LazyHTML.attribute("phx-hook") == ["Phoenix.FocusWrap"]
       end
+
+      test "#{fun}'s Escape pushes a request_close given as an event name after the blur" do
+        doc = render(unquote(fun), %{request_close: "close_panel", show: true})
+
+        assert [@blur, ["push", %{"event" => "close_panel"}]] =
+                 ops(attr(doc, "#edit-panel", "phx-window-keydown"))
+
+        assert attr(doc, "#edit-close", "phx-click") == ["close_panel"]
+        assert attr(doc, "#edit-backdrop", "phx-click") == ["close_panel"]
+      end
     end
   end
 end
