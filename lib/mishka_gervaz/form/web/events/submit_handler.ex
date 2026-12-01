@@ -45,8 +45,10 @@ defmodule MishkaGervaz.Form.Web.Events.SubmitHandler do
   `MishkaGervaz.Errors.translate_error/2`.
 
   An error on one key of a map field, as Ash words an error inside a map or an embedded value
-  (`field: :url, path: [:settings]`), is listed under the map field as `{key, message}`, so a
-  `:key_map` field draws it under that key's own input.
+  (`field: :url, path: [:settings]`, or `field: "url"` for a map with string keys), is listed
+  under the map field as `{key, message}`, so a `:key_map` field, or a field type of its own that
+  draws its keys (`c:MishkaGervaz.Form.Behaviours.FieldType.key_errors?/0`), draws it under that
+  key's own input.
   """
   @spec format_form_errors(Phoenix.HTML.Form.t()) :: map()
   def format_form_errors(form) do
@@ -72,9 +74,10 @@ defmodule MishkaGervaz.Form.Web.Events.SubmitHandler do
   defp key_errors(_form), do: []
 
   defp key_error?(field, key, form_keys),
-    do:
-      is_atom(field) and is_atom(key) and not is_nil(key) and
-        not Keyword.has_key?(form_keys, field)
+    do: is_atom(field) and key?(key) and not Keyword.has_key?(form_keys, field)
+
+  defp key?(key) when is_binary(key), do: key != ""
+  defp key?(key), do: is_atom(key) and not is_nil(key)
 
   @doc """
   The errors of `form` on fields not in `field_names`, each as `MishkaGervaz.Errors.field_message/4`
@@ -133,7 +136,7 @@ defmodule MishkaGervaz.Form.Web.Events.SubmitHandler do
 
   # An error on one key of a map field is listed by `format_form_errors/1`, under its key.
   defp path_error(%{path: [field], field: key} = error, form_keys)
-       when is_atom(field) and is_atom(key) and not is_nil(key) do
+       when is_atom(field) and (is_binary(key) or (is_atom(key) and not is_nil(key))) do
     if key_error?(field, key, form_keys), do: [], else: nested_error(error, form_keys)
   end
 

@@ -4,7 +4,9 @@ defmodule MishkaGervaz.Test.Web.HookItem do
   top-level `:key_map` with a `:url` (text, required), a `:port` (number), a `:ratio` (number) and
   a `:secure` (toggle). Its create refuses a url that does not start with `http`, as Ash words an
   error inside a map: on the key, with the map as its path (`field: :url, path: [:settings]`).
-  `settings` live-validates, so the refusal shows while typing.
+  It refuses a `:ratio` over 1 on the key named by a string (`field: "ratio"`), and a `:headers`
+  token of `"bad"`: `:headers` is drawn by `MishkaGervaz.Test.Web.KeyRows`, a field type of its own
+  that draws each key's errors. `settings` live-validates, so the refusal shows while typing.
   """
 
   use Ash.Resource,
@@ -40,6 +42,10 @@ defmodule MishkaGervaz.Test.Web.HookItem do
             [name: :secure, type: :toggle, label: "Secure"]
           ]
         end
+
+        field :headers, MishkaGervaz.Test.Web.KeyRows do
+          options [[name: :token, label: "Token"]]
+        end
       end
     end
   end
@@ -49,26 +55,31 @@ defmodule MishkaGervaz.Test.Web.HookItem do
 
     create :create do
       primary? true
-      accept [:title, :settings]
+      accept [:title, :settings, :headers]
 
       change fn changeset, _context ->
-        case Ash.Changeset.get_attribute(changeset, :settings) do
-          %{"url" => "http" <> _rest} ->
-            changeset
+        settings = Ash.Changeset.get_attribute(changeset, :settings) || %{}
+        headers = Ash.Changeset.get_attribute(changeset, :headers) || %{}
 
-          %{"url" => _other} ->
-            Ash.Changeset.add_error(
-              changeset,
-              Ash.Error.Changes.InvalidAttribute.exception(
-                field: :url,
-                path: [:settings],
-                message: "must start with http"
-              )
+        [
+          {match?(%{"url" => url} when not is_binary(url), settings) or
+             match?(%{"url" => "http" <> _rest}, settings) or not Map.has_key?(settings, "url"),
+           :url, :settings, "must start with http"},
+          {not match?(%{"ratio" => ratio} when ratio > 1, settings), "ratio", :settings,
+           "must be at most 1"},
+          {not match?(%{"token" => "bad"}, headers), :token, :headers, "is not a token"}
+        ]
+        |> Enum.reject(&elem(&1, 0))
+        |> Enum.reduce(changeset, fn {_ok, key, map, message}, acc ->
+          Ash.Changeset.add_error(
+            acc,
+            Ash.Error.Changes.InvalidAttribute.exception(
+              field: key,
+              path: [map],
+              message: message
             )
-
-          _none ->
-            changeset
-        end
+          )
+        end)
       end
     end
   end
@@ -77,5 +88,6 @@ defmodule MishkaGervaz.Test.Web.HookItem do
     uuid_primary_key :id
     attribute :title, :string, allow_nil?: false, public?: true
     attribute :settings, :map, default: %{}, public?: true
+    attribute :headers, :map, default: %{}, public?: true
   end
 end

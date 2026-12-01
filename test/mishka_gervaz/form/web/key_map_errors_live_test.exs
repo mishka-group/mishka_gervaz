@@ -71,6 +71,45 @@ defmodule MishkaGervaz.Form.Web.KeyMapErrorsLiveTest do
     assert [%{title: "Ping"}] = Ash.read!(HookItem)
   end
 
+  test "an error on a key named by a string is drawn under that key" do
+    view = open()
+
+    view
+    |> form(@form, %{
+      "form" => %{"title" => "Ping", "settings" => %{"url" => "https://x", "ratio" => "2"}}
+    })
+    |> render_submit()
+
+    assert Ash.read!(HookItem) == []
+
+    doc = view |> render() |> LazyHTML.from_fragment()
+
+    texts =
+      doc
+      |> LazyHTML.query(~s|div:has(> label[for="hook-form_settings_ratio"]) p|)
+      |> Enum.map(&String.trim(LazyHTML.text(&1)))
+
+    assert texts == ["Ratio must be at most 1"]
+  end
+
+  test "a field type of its own that says key_errors? draws each key's errors under its key" do
+    view = open()
+
+    view
+    |> form(@form, %{"form" => %{"title" => "Ping", "headers" => %{"token" => "bad"}}})
+    |> render_submit()
+
+    assert Ash.read!(HookItem) == []
+
+    doc = view |> render() |> LazyHTML.from_fragment()
+
+    under_key =
+      doc |> LazyHTML.query(~s|[data-key="token"] p|) |> Enum.map(&String.trim(LazyHTML.text(&1)))
+
+    assert under_key == ["Token is not a token"]
+    refute render(view) =~ "Headers is not a token"
+  end
+
   test "a save stores each key as its declared type, not as the text the form posts" do
     view = open()
 

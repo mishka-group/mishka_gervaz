@@ -357,32 +357,43 @@ defmodule MishkaGervaz.Form.Templates.Standard do
 
   # An error on one key of a map field (`{key, message}`, see
   # `MishkaGervaz.Form.Web.Events.SubmitHandler.format_form_errors/1`) is drawn under that key's
-  # input in a `:key_map` field, joined to the key's label. Any other field shows it with its own
-  # errors, joined to the key's name.
-  defp place_key_errors(%{type: :key_map} = field, key_errors, errors, state) do
+  # input in a `:key_map` field, joined to the key's label, and handed to a field type of its own
+  # that draws its keys as `:key_errors`. Any other field shows it with its own errors, joined to
+  # the key's name.
+  defp place_key_errors(%{type: type} = field, key_errors, errors, state)
+       when type == :key_map or (is_atom(type) and not is_nil(type)) do
+    if keyed?(type),
+      do: {placed_key_errors(field, key_errors, state), errors},
+      else: {%{}, errors ++ named_key_errors(key_errors)}
+  end
+
+  defp place_key_errors(_field, key_errors, errors, _state),
+    do: {%{}, errors ++ named_key_errors(key_errors)}
+
+  # A `:key_map`, and a field type of its own whose `key_errors?/0` says it draws each key's errors.
+  defp keyed?(:key_map), do: true
+
+  defp keyed?(type),
+    do: MishkaGervaz.Helpers.exports?(type, :key_errors?, 0) and type.key_errors?() == true
+
+  defp placed_key_errors(field, key_errors, state) do
     labels =
       Map.new(MishkaGervaz.Form.Types.Field.KeyMap.keys(field, state), fn key ->
         {to_string(key.name),
          translate_text(key.label || MishkaGervaz.Helpers.humanize(key.name))}
       end)
 
-    placed =
-      Enum.reduce(key_errors, %{}, fn {key, message}, acc ->
-        name = to_string(key)
-        labelled = MishkaGervaz.Errors.label_message(message, labels[name] || humanize_key(key))
-        Map.update(acc, name, [labelled], &(&1 ++ [labelled]))
-      end)
-
-    {placed, errors}
+    Enum.reduce(key_errors, %{}, fn {key, message}, acc ->
+      name = to_string(key)
+      labelled = MishkaGervaz.Errors.label_message(message, labels[name] || humanize_key(key))
+      Map.update(acc, name, [labelled], &(&1 ++ [labelled]))
+    end)
   end
 
-  defp place_key_errors(_field, key_errors, errors, _state) do
-    named =
-      Enum.map(key_errors, fn {key, message} ->
-        MishkaGervaz.Errors.label_message(message, humanize_key(key))
-      end)
-
-    {%{}, errors ++ named}
+  defp named_key_errors(key_errors) do
+    Enum.map(key_errors, fn {key, message} ->
+      MishkaGervaz.Errors.label_message(message, humanize_key(key))
+    end)
   end
 
   defp humanize_key(key),

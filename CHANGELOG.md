@@ -260,6 +260,10 @@
   `error_class` on the box of a field's error messages (`field_error/1`'s `:class`, given through
   `field_wrapper/1`'s new `:error_class`); a field's `ui` `class`, never drawn either, is its
   control's and wins over `field_class`
+- An error on a key named by a string (`field: "url", path: [:settings]`) is drawn under that
+  key's input too, and a field type of its own that draws a map's keys says `key_errors?/0` to
+  get each key's errors in `assigns.key_errors` and draw them under the key, rather than under the
+  whole field (`MishkaGervaz.Form.Behaviours.FieldType`)
 
 # Changelog for MishkaGervaz 0.0.13
 
