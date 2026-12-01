@@ -131,7 +131,10 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
   string is kept as `:query`, the params by name. The table applies each URL once: handed the one
   it took last again, as when the page renders it for a reason of its own, it keeps its state; its
   own write coming back is the very URL it wrote (`same_url?/2`). A `url_state` without `:query`
-  is applied whenever it differs from the table's state.
+  is applied whenever it differs from the table's state. A page that hands no `url_state` at all
+  (one that mounts the table with `url_sync={false}` and nothing of its URL) keeps the table's
+  state each time it renders the table again: the rows shown stay and nothing is read, so a row
+  that arrives over realtime meanwhile is never dropped for a read that began before it was written.
 
   A page or page size that is not a positive whole number (`0`, `-2`, `two`, `1.5`) reads as
   missing: page 1, and the table's own page size. A page of any size is kept here; the table opens

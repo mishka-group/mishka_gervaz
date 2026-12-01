@@ -33,6 +33,9 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
   page's own. The page also subscribes to `tally_page`, a topic no table follows, and counts every
   `%Phoenix.Socket.Broadcast{}` its own `handle_info/2` sees in `#heard`.
 
+  On `/items/bare` the page hands the table no `url_state` at all, as a page that mounts it with
+  `url_sync={false}` and nothing of the URL does.
+
   `send(view.pid, :activity)` stands for a live event of the page, such as a PubSub broadcast: it
   redraws the rail, so the page renders the table again with the `url_state` it already holds.
   `send(view.pid, {:notify, notification})` hands an Ash notification on to the table, as a page
@@ -75,6 +78,9 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
   defp user(_params), do: @master
 
   @impl true
+  def handle_params(_params, _uri, %{assigns: %{live_action: :bare}} = socket),
+    do: {:noreply, socket}
+
   def handle_params(params, uri, socket) do
     resource = resource(socket.assigns.live_action)
     {:noreply, assign(socket, :url_state, UrlSync.decode(params, uri, resource))}
@@ -122,7 +128,7 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
       resource={resource(@live_action)}
       current_user={@current_user}
       url_state={@url_state}
-      url_sync={@live_action != :keeps_url}
+      url_sync={@live_action not in [:keeps_url, :bare]}
     >
       <:rail>
         <p id="activity">{@activity}</p>

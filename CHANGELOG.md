@@ -89,6 +89,7 @@
 - Enter in a table's filter form filters the rows as a change does and keeps every filter, where before the browser posted the form and reloaded the page without them (`MishkaGervaz.Table.Templates.Shared`, `MishkaGervaz.Table.Templates.MediaGallery`)
 - A page size read from the URL is held to what the table's own page size picker allows: no more than its `max_page_size`, and its default page size for one its `page_size_options` do not offer (`MishkaGervaz.Table.Web.UrlSync.apply_url_state/2`)
 - A long title or sentence with no space in the question window wraps inside the window instead of widening it (`MishkaGervaz.UIAdapters.Tailwind.question/1`)
+- A table whose page hands it no `url_state` keeps its rows when the page renders it again for a reason of its own, where before each such render read the rows again from the database; a row that arrived over realtime while that read ran was dropped for it, so it never showed (`MishkaGervaz.Table.Web.Live`)
 - A form holds changes only while a value differs from what it held before its first change,
   whatever event got it there: a combobox's pick of the value it already holds, a list row or a
   key list row added and left empty, or a calendar's pick of the day the date already holds no longer tells a page
