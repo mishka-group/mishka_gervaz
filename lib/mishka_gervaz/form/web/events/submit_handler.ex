@@ -26,7 +26,7 @@ defmodule MishkaGervaz.Form.Web.Events.SubmitHandler do
   `__using__` macro to avoid per-consumer compile cost.
 
   See `MishkaGervaz.Form.Web.Events`,
-  `MishkaGervaz.Form.Web.Events.Helpers` (for `parse_typed_params/3` and
+  `MishkaGervaz.Form.Web.Events.Helpers` (for `parse_typed_params/4` and
   `merge_uploaded_files/4`),
   `MishkaGervaz.Form.Web.DataLoader`,
   `MishkaGervaz.Form.Web.UploadHelpers`, and the sibling sub-handlers.

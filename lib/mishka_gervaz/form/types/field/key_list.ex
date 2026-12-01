@@ -74,11 +74,15 @@ defmodule MishkaGervaz.Form.Types.Field.KeyList do
   A sub-field only gets the buttons on the constrained-map path, where a row has an index to
   address. On an embedded nested field its rows still render, read-only.
 
-  ## Empty rows are dropped
+  ## Empty rows are dropped on save
 
   A row whose declared keys are all blank is omitted rather than stored as a map of empty strings,
-  so adding a row and then leaving it costs nothing. Values are cast to their declared type before
-  they reach the changeset; see `MishkaGervaz.Form.Types.Field.Nested`.
+  so adding a row and then leaving it costs nothing. While the form is open the row stays: a
+  validate parses the params with `keep_blank: true` (see
+  `MishkaGervaz.Form.Web.Events.Helpers.parse_typed_params/4`), so a row Add just put in is still
+  drawn while it is being filled, and only a save drops it if it is still blank then. Values are
+  cast to their declared type before they reach the changeset; see
+  `MishkaGervaz.Form.Types.Field.Nested`.
 
   See `MishkaGervaz.Form.Behaviours.FieldType` and `MishkaGervaz.Form.Types.Field`.
   """
@@ -98,7 +102,7 @@ defmodule MishkaGervaz.Form.Types.Field.KeyList do
     value
     |> rows()
     |> Enum.map(&KeyMap.parse_params(&1, %{keys: keys}))
-    |> Enum.reject(&(map_size(&1) == 0))
+    |> drop_blank(config)
   end
 
   @impl true
@@ -116,6 +120,21 @@ defmodule MishkaGervaz.Form.Types.Field.KeyList do
   """
   @spec keys(map() | keyword() | nil, map()) :: [map()]
   defdelegate keys(config, state), to: KeyMap
+
+  @doc """
+  `rows` without the ones left blank, a parsed row with no key left in it, or every row as it came
+  when `config` holds `keep_blank: true`, which is how a validate keeps a row the person is still
+  filling.
+
+      iex> MishkaGervaz.Form.Types.Field.KeyList.drop_blank([%{"a" => 1}, %{}], %{})
+      [%{"a" => 1}]
+
+      iex> MishkaGervaz.Form.Types.Field.KeyList.drop_blank([%{"a" => 1}, %{}], %{keep_blank: true})
+      [%{"a" => 1}, %{}]
+  """
+  @spec drop_blank([map()], map() | keyword() | nil) :: [map()]
+  def drop_blank(rows, %{keep_blank: true}), do: rows
+  def drop_blank(rows, _config), do: Enum.reject(rows, &(map_size(&1) == 0))
 
   @doc """
   The rows in order, whether they arrived as a list or as the index-keyed map a form posts.

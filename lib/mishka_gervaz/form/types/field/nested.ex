@@ -31,6 +31,9 @@ defmodule MishkaGervaz.Form.Types.Field.Nested do
   | `:key_map`            | each declared key cast, then blanks dropped                  |
   | `:key_list`           | each row cast and pruned, then empty rows dropped            |
 
+  A config that holds `keep_blank: true`, as a validate passes it, keeps a `:key_list` sub-field's
+  empty rows, so a row just added stays drawn while it is filled; a save drops them.
+
   Anything it cannot make sense of is left exactly as it came, and a value that is already the
   right type passes through untouched.
 
@@ -49,7 +52,7 @@ defmodule MishkaGervaz.Form.Types.Field.Nested do
   def parse_params(value, config) do
     case declarations(config) do
       [] -> value
-      declared -> coerce_rows(value, declared)
+      declared -> coerce_rows(value, keep_blank(declared, config))
     end
   end
 
@@ -107,7 +110,7 @@ defmodule MishkaGervaz.Form.Types.Field.Nested do
     |> MishkaGervaz.Form.Types.Field.KeyMap.parse_params(%{keys: keys})
   end
 
-  # Casts a key list sub-field row by row, dropping rows left empty.
+  # Casts a key list sub-field row by row, dropping rows left empty unless a validate keeps them.
   defp coerce(value, %{type: :key_list} = sub) do
     keys = MishkaGervaz.Form.Types.Field.KeyMap.keys(sub)
 
@@ -118,7 +121,7 @@ defmodule MishkaGervaz.Form.Types.Field.Nested do
       |> coerce_row(keys)
       |> MishkaGervaz.Form.Types.Field.KeyMap.parse_params(%{keys: keys})
     end)
-    |> Enum.reject(&(map_size(&1) == 0))
+    |> MishkaGervaz.Form.Types.Field.KeyList.drop_blank(sub)
   end
 
   defp coerce(value, _sub), do: value
@@ -140,6 +143,11 @@ defmodule MishkaGervaz.Form.Types.Field.Nested do
       _not_a_float -> :error
     end
   end
+
+  defp keep_blank(declared, %{keep_blank: true}),
+    do: Enum.map(declared, &Map.put(&1, :keep_blank, true))
+
+  defp keep_blank(declared, _config), do: declared
 
   defp declarations(config) when is_map(config), do: Map.get(config, :nested_fields, []) || []
   defp declarations(_config), do: []

@@ -11,7 +11,7 @@ defmodule MishkaGervaz.Form.Types.KeyListTest do
   alias MishkaGervaz.Form.Types.Field.KeyList
   alias MishkaGervaz.Form.Types.Field.Nested
 
-  doctest KeyList, only: [row_label: 3]
+  doctest KeyList, only: [row_label: 3, drop_blank: 2]
 
   defp declared do
     [
@@ -67,6 +67,17 @@ defmodule MishkaGervaz.Form.Types.KeyListTest do
     test "and a list with no rows at all is a list with no rows" do
       assert KeyList.parse_params(%{"_empty" => "1"}, %{options: declared()}) == []
     end
+
+    # Every keystroke in a row Add just put in is a validate, and the row is blank until the first
+    # one lands. A validate keeps it so it stays drawn; only a save drops it.
+    test "keeps a blank row when a validate asks for it" do
+      value = %{"0" => %{"name" => "label"}, "1" => %{"name" => "", "type" => ""}}
+
+      assert KeyList.parse_params(value, %{options: declared(), keep_blank: true}) == [
+               %{"name" => "label"},
+               %{}
+             ]
+    end
   end
 
   # The pair production actually runs. `Nested.parse_params/2` is what the form calls, and it casts
@@ -97,6 +108,15 @@ defmodule MishkaGervaz.Form.Types.KeyListTest do
 
     test "and the sentinel alone empties the list rather than leaving it untouched" do
       posted = %{"0" => %{"attrs" => %{"_empty" => "1"}}}
+
+      assert Nested.parse_params(posted, field()) == %{"0" => %{"attrs" => []}}
+    end
+
+    test "and keeps a blank row when a validate asks for it" do
+      posted = %{"0" => %{"attrs" => %{"0" => %{"name" => "", "required" => "false"}}}}
+
+      assert Nested.parse_params(posted, Map.put(field(), :keep_blank, true)) ==
+               %{"0" => %{"attrs" => [%{}]}}
 
       assert Nested.parse_params(posted, field()) == %{"0" => %{"attrs" => []}}
     end

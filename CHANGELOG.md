@@ -84,6 +84,7 @@
 
 ### Bug fixes:
 
+- A `:key_list` row Add just put in stays drawn while it is filled: a validate keeps a blank row, and only a save drops a row still blank then, where before the first validate took it away (`MishkaGervaz.Form.Types.Field.KeyList`, `MishkaGervaz.Form.Web.Events.Helpers.parse_typed_params/4`)
 - A table deletes a row only when it shows a `:destroy` row action, among its row actions or a dropdown's items: a `"delete"` or `"destroy"` event sent to any other table, by hand or through `row_action`, deletes nothing; `"unarchive"` and `"permanent_destroy"` likewise run only for a table that shows an `:unarchive` or a `:permanent_destroy` row action (`MishkaGervaz.Table.Web.Events`)
 - Enter in a table's filter form filters the rows as a change does and keeps every filter, where before the browser posted the form and reloaded the page without them (`MishkaGervaz.Table.Templates.Shared`, `MishkaGervaz.Table.Templates.MediaGallery`)
 - A page size read from the URL is held to what the table's own page size picker allows: no more than its `max_page_size`, and its default page size for one its `page_size_options` do not offer (`MishkaGervaz.Table.Web.UrlSync.apply_url_state/2`)

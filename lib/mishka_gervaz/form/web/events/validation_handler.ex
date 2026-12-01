@@ -19,7 +19,7 @@ defmodule MishkaGervaz.Form.Web.Events.ValidationHandler do
       end
 
   See `MishkaGervaz.Form.Web.Events`,
-  `MishkaGervaz.Form.Web.Events.Helpers` (for `parse_typed_params/3`),
+  `MishkaGervaz.Form.Web.Events.Helpers` (for `parse_typed_params/4`),
   and the sibling sub-handlers.
   """
 
@@ -40,6 +40,9 @@ defmodule MishkaGervaz.Form.Web.Events.ValidationHandler do
       The form holds changes (`dirty?`) while what it holds differs from what it held as its first
       change arrived (`state.start_values`), or a file waits on one of its uploads, so a change
       put back holds none.
+
+      The params are parsed with `keep_blank: true`, so a `:key_list` row Add just put in is still
+      drawn while it is filled; a save drops it if it is still blank.
       """
       @spec validate(State.t(), map(), Phoenix.LiveView.Socket.t()) ::
               Phoenix.LiveView.Socket.t()
@@ -74,7 +77,8 @@ defmodule MishkaGervaz.Form.Web.Events.ValidationHandler do
                 &MishkaGervaz.Form.Web.Events.Helpers.parse_typed_params(
                   state.static.fields,
                   &1,
-                  state
+                  state,
+                  keep_blank: true
                 )
               )
 
