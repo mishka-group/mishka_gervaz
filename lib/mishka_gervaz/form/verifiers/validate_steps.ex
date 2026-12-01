@@ -3,7 +3,7 @@ defmodule MishkaGervaz.Form.Verifiers.ValidateSteps do
   Validates the step configuration within the `layout` section of
   MishkaGervaz form DSL.
 
-  Five checks, in order:
+  Six checks, in order:
 
     1. Steps must be present when mode is `:wizard` or `:tabs`, and absent
        when mode is `:standard`.
@@ -12,6 +12,7 @@ defmodule MishkaGervaz.Form.Verifiers.ValidateSteps do
     3. Each step's `groups` reference an existing group.
     4. No group appears in more than one step.
     5. At most one step is marked as `summary: true`.
+    6. `free_next true` is given to a `:tabs` form only.
 
   See `MishkaGervaz.Form.Dsl.Layout`,
   `MishkaGervaz.Form.Entities.Step`,
@@ -37,6 +38,7 @@ defmodule MishkaGervaz.Form.Verifiers.ValidateSteps do
     navigation =
       Spark.Dsl.Transformer.get_option(dsl_state, @layout_path, :navigation, :sequential)
 
+    free_next = Spark.Dsl.Transformer.get_option(dsl_state, @layout_path, :free_next, false)
     steps = entities_of(dsl_state, @layout_path, Step)
     group_names = dsl_state |> entities_of(@groups_path, Group) |> Enum.map(& &1.name)
 
@@ -45,8 +47,20 @@ defmodule MishkaGervaz.Form.Verifiers.ValidateSteps do
          :ok <- validate_group_references(steps, group_names, module),
          :ok <- validate_no_duplicate_groups(steps, module),
          :ok <- validate_single_summary(steps, module),
+         :ok <- validate_free_next(free_next, mode, module),
          do: :ok
   end
+
+  defp validate_free_next(true, mode, module) when mode != :tabs do
+    dsl_error(
+      module,
+      @layout_path,
+      "`free_next true` is valid only with `:tabs` mode, whose tabs may open freely; " <>
+        "a `#{mode}` form has no free tabs. Remove it, or use `mode :tabs`."
+    )
+  end
+
+  defp validate_free_next(_free_next, _mode, _module), do: :ok
 
   defp validate_steps_presence([], mode, module) when mode in [:wizard, :tabs] do
     dsl_error(

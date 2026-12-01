@@ -70,6 +70,14 @@
   and title, say) and a footer bar with `assign_new/3` before `super/1`, keeping the stock ids,
   roles, `show_window/2`, `hide_window/2` and Escape handling
   (`MishkaGervaz.UIAdapters.Tailwind.window/1`)
+- A `:tabs` form whose tabs open freely draws Next with `free_next true` in its `layout`: it
+  stands beside the submit button on every tab but the last, opens the next tab and saves nothing.
+  The adapter's `step_navigation/1` draws it with `next_submits: false`, a plain button sending
+  `next_step`; a `free_next` on a form that is not `:tabs` is refused at compile time. A page that
+  mounts the form with `submit={:external}` and draws its own buttons, one bar in a window's
+  `:footer` with a note, Cancel, Next and its submit button say, opens the next tab with
+  `MishkaGervaz.Form.Web.Live.next_step/2` and draws Next while
+  `MishkaGervaz.Form.Web.Live.step_after/2` names a tab
 
 ### Bug fixes:
 

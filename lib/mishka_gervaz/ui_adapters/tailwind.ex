@@ -3387,6 +3387,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     * `:can_go_back` - draw Back, which sends `prev_step`
     * `:is_last_step` - draw no Next: the form's own submit button follows on the last step
     * `:can_advance` - Next is enabled
+    * `:next_submits` - `true` (the default): Next is the form's submit button. `false`: Next is a
+      plain button sending `next_step` to `:phx_target`, as free tabs draw it beside their own
+      submit button (`free_next true`), so it opens the next tab and saves nothing
     * `:prev_label`, `:next_label` - the buttons' labels, "Back" and "Next" by default
     * `:next_loading_label` - what Next reads while it runs, "Working…" by default; Back reads
       "Working…" too (see `working/1`)
@@ -3405,6 +3408,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:can_go_back, fn -> false end)
       |> assign_new(:can_advance, fn -> true end)
       |> assign_new(:is_last_step, fn -> false end)
+      |> assign_new(:next_submits, fn -> true end)
       |> assign_new(:prev_label, fn -> dgettext("mishka_gervaz", "Back") end)
       |> assign_new(:next_label, fn -> dgettext("mishka_gervaz", "Next") end)
       |> assign_new(:next_loading_label, fn -> dgettext("mishka_gervaz", "Working…") end)
@@ -3430,8 +3434,10 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
       <button
         :if={!@is_last_step}
-        type="submit"
+        type={if @next_submits, do: "submit", else: "button"}
         data-role="gervaz-step-next"
+        phx-click={!@next_submits && "next_step"}
+        phx-target={!@next_submits && @phx_target}
         disabled={!@can_advance}
         class={[primary_button_class(@can_advance), @working_class]}
       >
@@ -4865,7 +4871,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     * `:actions_at` - `:foot` (the default), the row pinned under the body, or `:head`, beside
       the close button
     * `:footer` - an optional slot pinned under the body, before the foot's actions. Its children
-      stand in one row, so a page can put a note and its buttons in one bar
+      stand in one row, so a page can put a note, Cancel, Next and its submit button in one bar
+      (see "A footer bar")
 
   ## The look of the head, body and foot
 
@@ -4890,6 +4897,22 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         |> assign_new(:footer_class, fn -> "flex flex-wrap items-center gap-2.5 bg-[#faf9f6] px-6 py-3.5" end)
         |> super()
       end
+
+  ## A footer bar
+
+  A form mounted with `submit={:external}` draws no submit row, and the page draws the bar in the
+  `:footer`: a note, Cancel, Next (`MishkaGervaz.Form.Web.Live.next_step/2`, shown while
+  `MishkaGervaz.Form.Web.Live.step_after/2` names a step) and a submit button that names the form
+  with its `form` attribute:
+
+      <:footer>
+        <p class="me-auto">A draft costs nothing.</p>
+        <button type="button" phx-click={close_js}>Cancel</button>
+        <button :if={Live.step_after(Post, @step)} type="button" phx-click={Live.next_step("post-form")}>
+          Next
+        </button>
+        <button type="submit" form="post-form-form">Create</button>
+      </:footer>
   """
   @impl true
   def drawer(assigns) do

@@ -254,6 +254,18 @@ defmodule MishkaGervaz.Form.Web.Events do
       else: {:noreply, socket}
   end
 
+  def do_handle(
+        "next_step",
+        _params,
+        %{static: %{layout_mode: :tabs, layout_navigation: :free}} = state,
+        socket
+      ) do
+    case StepHandler.find_next_step(state.static.steps, state.current_step) do
+      nil -> {:noreply, socket}
+      next -> {:noreply, step_handler(state).goto_step(state, next, socket)}
+    end
+  end
+
   def do_handle("next_step", _params, state, socket),
     do: {:noreply, next_step(%{}, state, socket)}
 

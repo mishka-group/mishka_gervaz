@@ -3027,6 +3027,7 @@ Form layout configuration including chrome (header/footer/notices).
 | [`columns`](#mishka_gervaz-form-layout-columns){: #mishka_gervaz-form-layout-columns } | `1 \| 2 \| 3 \| 4` | `1` | Number of grid columns (1-4). |
 | [`mode`](#mishka_gervaz-form-layout-mode){: #mishka_gervaz-form-layout-mode } | `:standard \| :wizard \| :tabs` | `:standard` | Form layout mode. |
 | [`navigation`](#mishka_gervaz-form-layout-navigation){: #mishka_gervaz-form-layout-navigation } | `:sequential \| :free` | `:sequential` | Step navigation strategy. `:sequential` enforces order, `:free` allows jumping. |
+| [`free_next`](#mishka_gervaz-form-layout-free_next){: #mishka_gervaz-form-layout-free_next } | `boolean` | `false` | A `:tabs` form whose tabs open freely (`navigation :free`, from the layout or the page's mount) draws Next in its submit row, beside the submit button, on every tab but the last: it opens the next tab and saves nothing. Without it a free tabs form draws no Next. A page that draws its own buttons, with `submit={:external}`, opens the next tab with `MishkaGervaz.Form.Web.Live.next_step/2`. Only a `:tabs` form takes it. |
 | [`persistence`](#mishka_gervaz-form-layout-persistence){: #mishka_gervaz-form-layout-persistence } | `:none \| :ets \| :client_token` | `:none` | Where to persist step data between navigations. |
 | [`responsive`](#mishka_gervaz-form-layout-responsive){: #mishka_gervaz-form-layout-responsive } | `boolean` | `true` | Enable responsive layout adjustments. |
 

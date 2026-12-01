@@ -54,7 +54,9 @@ defmodule MishkaGervaz.Form.Templates.Standard do
 
   A `:tabs` form draws its steps as tabs (`render_step_indicator/1`) and each step's container as
   the tab's panel, `"<id>-step-<name>"`. With `navigation :free` any tab opens and the submit row
-  holds the submit button on every tab, with no Back or Next; with `:sequential` the visited tabs
+  holds the submit button on every tab, with no Back or Next; with `free_next true` in the layout it
+  holds Next too, on every tab but the last, a plain button that opens the next tab
+  (`next_submits: false` to the adapter's `step_navigation`). With `:sequential` the visited tabs
   open, every tab once the record is saved, and the submit row is a wizard's.
 
   ## In a drawer, a sheet or a window
@@ -1398,7 +1400,8 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       |> assign(:show_cancel, show_cancel)
       |> assign(:submit_disabled, submit_disabled)
       |> assign(:cancel_disabled, cancel_disabled)
-      |> assign(:show_step_nav, stepwise?(assigns.static))
+      |> assign(:stepwise?, stepwise?(assigns.static))
+      |> assign(:free_next?, free_next?(assigns.static))
       |> assign(:last_step?, last_step?(assigns))
       |> assign(:first_step?, first_step?(assigns))
       |> assign(:alternatives, alternatives_for(assigns.static, state, submit_disabled))
@@ -1447,7 +1450,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         </button>
 
         <.dynamic_component
-          :if={@show_step_nav}
+          :if={@stepwise?}
           module={@ui}
           function={:step_navigation}
           can_go_back={not @first_step?}
@@ -1456,7 +1459,17 @@ defmodule MishkaGervaz.Form.Templates.Standard do
           phx_target={@myself}
         />
 
-        <span :if={@show_submit and (not @show_step_nav or @last_step?)} class="relative flex">
+        <.dynamic_component
+          :if={@free_next? and not @last_step?}
+          module={@ui}
+          function={:step_navigation}
+          can_go_back={false}
+          is_last_step={false}
+          next_submits={false}
+          phx_target={@myself}
+        />
+
+        <span :if={@show_submit and (not @stepwise? or @last_step?)} class="relative flex">
           <button
             type="submit"
             disabled={@submit_disabled}
@@ -1565,6 +1578,11 @@ defmodule MishkaGervaz.Form.Templates.Standard do
   defp stepwise?(%{layout_mode: :wizard}), do: true
   defp stepwise?(%{layout_mode: :tabs, layout_navigation: navigation}), do: navigation != :free
   defp stepwise?(_static), do: false
+
+  defp free_next?(%{layout_mode: :tabs, layout_navigation: :free, layout_free_next?: true}),
+    do: true
+
+  defp free_next?(_static), do: false
 
   defp alternatives_for(%{submit_alternatives: alternatives}, %{mode: :create}, false)
        when is_list(alternatives),
