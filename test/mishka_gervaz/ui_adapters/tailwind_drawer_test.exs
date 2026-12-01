@@ -434,6 +434,24 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
     end
   end
 
+  test "a window's radius_class replaces its corners, its width unchanged" do
+    stock = render(:window, %{}) |> attr("#edit-panel", "class") |> hd() |> String.split()
+    assert "sm:rounded-[18px]" in stock
+
+    doc = render(:window, %{radius_class: "rounded-t-[20px] sm:rounded-[20px]"})
+    classes = doc |> attr("#edit-panel", "class") |> hd() |> String.split()
+
+    assert "sm:rounded-[20px]" in classes
+    refute Enum.any?(classes, &String.contains?(&1, "rounded-[18px]"))
+    refute "rounded-t-[18px]" in classes
+    assert "sm:w-[min(560px,calc(100vw-48px))]" in classes
+  end
+
+  test "a drawer keeps its own corners by default" do
+    classes = render(:drawer, %{}) |> attr("#edit-panel", "class") |> hd() |> String.split()
+    assert "sm:rounded-s-[18px]" in classes
+  end
+
   test "a stock close button keeps its hero icon" do
     assert one(render(:window, %{}), "#edit-close .hero-x-mark") |> Enum.count() == 1
   end

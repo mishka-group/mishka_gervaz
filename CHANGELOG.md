@@ -85,6 +85,9 @@
 - A drawer, sheet or window takes `:close_class` for its close button, and draws the button's icon,
   `:close_icon` (`"hero-x-mark"`) with `:close_icon_class`, through the adapter's `icon/1`
   (`MishkaGervaz.UIAdapters.Tailwind.window/1`)
+- A drawer, sheet or window takes `:radius_class` for its corners, in place of the stock ones, so
+  an adapter rounds them its own way without forcing a class over them; `:class` still sets its
+  width (`MishkaGervaz.UIAdapters.Tailwind.window/1`)
 
 ### Bug fixes:
 

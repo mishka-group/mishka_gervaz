@@ -4899,6 +4899,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     * `:body_class` - the body's padding (`px-5 py-5`); its scrolling stays. Keep a top padding of
       `1.25rem` (`py-5` or `pt-5`): the body's focus point stands in it
     * `:footer_class` - the foot row
+    * `:radius_class` - the panel's corners, in place of the stock ones: a window's
+      `rounded-t-[18px] sm:rounded-[18px]`, a drawer's `rounded-t-[18px] sm:rounded-none
+      sm:rounded-s-[18px]`, a sheet's `rounded-t-[18px]` (`:class` sets its width)
     * `:close_class` - the close button, in the head or in the top corner of a window without one
       (`pointer-events-auto` stays on the corner's)
     * `:close_icon` - the close button's icon name, drawn through the `icon/1` of `:ui`
@@ -5069,6 +5072,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         "flex flex-wrap items-center justify-end gap-3 border-t border-[#f0efea] px-5 py-4"
       end)
       |> assign_new(:close_class, fn -> nil end)
+      |> assign_new(:radius_class, fn -> panel_radius(assigns.kind) end)
       |> assign_new(:close_icon, fn -> "hero-x-mark" end)
       |> assign_new(:close_icon_class, fn -> "size-5" end)
 
@@ -5113,11 +5117,12 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         phx-window-keydown={is_nil(@confirm_close) && @close_js}
         phx-key="escape"
         class={[
-          "fixed inset-x-0 bottom-0 flex max-h-[88vh] flex-col rounded-t-[18px] bg-white shadow-[0_-12px_40px_rgba(20,18,26,.18)]",
+          "fixed inset-x-0 bottom-0 flex max-h-[88vh] flex-col bg-white shadow-[0_-12px_40px_rgba(20,18,26,.18)]",
           @kind == :drawer &&
-            "sm:inset-y-0 sm:start-auto sm:end-0 sm:max-h-none sm:rounded-none sm:rounded-s-[18px] sm:shadow-[-12px_0_40px_rgba(20,18,26,.18)]",
+            "sm:inset-y-0 sm:start-auto sm:end-0 sm:max-h-none sm:shadow-[-12px_0_40px_rgba(20,18,26,.18)]",
           @kind == :window &&
-            "sm:inset-0 sm:m-auto sm:h-fit sm:max-h-[min(88vh,820px)] sm:rounded-[18px] sm:shadow-[0_30px_80px_rgba(23,22,26,0.32)]",
+            "sm:inset-0 sm:m-auto sm:h-fit sm:max-h-[min(88vh,820px)] sm:shadow-[0_30px_80px_rgba(23,22,26,0.32)]",
+          @radius_class,
           @class
         ]}
       >
@@ -5286,6 +5291,10 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     </div>
     """
   end
+
+  defp panel_radius(:drawer), do: "rounded-t-[18px] sm:rounded-none sm:rounded-s-[18px]"
+  defp panel_radius(:window), do: "rounded-t-[18px] sm:rounded-[18px]"
+  defp panel_radius(_sheet), do: "rounded-t-[18px]"
 
   defp panel_tone(tone) when tone in [:ok, :success], do: :ok
   defp panel_tone(tone) when tone in [:warn, :warning], do: :warn
