@@ -3122,6 +3122,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       form gives it from a field's `ui` `label_class` or its `theme` `label_class`. An adapter sets
       its own default with `assign_new(assigns, :label_class, fn -> ... end)` before `super/1`,
       and the rest of the wrapper stays the stock one
+    * `:error_class` - the classes of its error messages' box, given to `field_error/1` as its
+      `:class`; the form gives it from its `theme` `error_class`, and `nil` keeps `field_error/1`'s
   """
   @impl true
   def field_wrapper(assigns) do
@@ -3135,6 +3137,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:description, fn -> nil end)
       |> assign_new(:class, fn -> "flex flex-col gap-[7px]" end)
       |> assign_new(:label_class, fn -> "block text-[10.5px] font-bold text-[#8a877f]" end)
+      |> assign_new(:error_class, fn -> nil end)
 
     has_errors = assigns.errors != []
     assigns = assign(assigns, :has_errors, has_errors)
@@ -3153,7 +3156,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       <div class={[@has_errors && "rounded-[11px] ring-1 ring-[#f0dcd8]"]}>
         {render_slot(@inner_block)}
       </div>
-      <.field_error :if={@has_errors} errors={@errors} />
+      <.field_error :if={@has_errors} errors={@errors} {error_class(@error_class)} />
       <p
         :if={@description}
         data-role="gervaz-field-description"
@@ -3224,6 +3227,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     </fieldset>
     """
   end
+
+  defp error_class(nil), do: %{}
+  defp error_class(class), do: %{class: class}
 
   defp present(text) when text in [nil, ""], do: nil
   defp present(text), do: text

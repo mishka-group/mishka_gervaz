@@ -43,11 +43,12 @@ defmodule MishkaGervaz.Form.Dsl.Presentation do
   @theme_schema [
     form_class: [
       type: :string,
-      doc: "Form element CSS classes."
+      doc: "The classes of the `<form>` element. Falls back to the domain's `theme` `form_class`."
     ],
     field_class: [
       type: :string,
-      doc: "Default field CSS classes."
+      doc:
+        "The classes of every field's control (its input, select, toggle…), in place of the UI adapter's own; a field's `ui` `class` wins over it. Falls back to the domain's `theme` `field_class`."
     ],
     label_class: [
       type: :string,
@@ -56,7 +57,8 @@ defmodule MishkaGervaz.Form.Dsl.Presentation do
     ],
     error_class: [
       type: :string,
-      doc: "Error message CSS classes."
+      doc:
+        "The classes of the box of a field's error messages (the UI adapter's `field_error/1` `:class`). Falls back to the domain's `theme` `error_class`."
     ],
     extra: [
       type: :map,

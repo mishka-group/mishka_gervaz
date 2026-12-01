@@ -550,7 +550,8 @@ defmodule MishkaGervaz.Form.Entities.Field.Ui do
     ],
     class: [
       type: :string,
-      doc: "Field CSS classes."
+      doc:
+        "The classes of the field's control (its input, select, toggle…), in place of the `field_class` of the form's `presentation` `theme` and of the UI adapter's own."
     ],
     wrapper_class: [
       type: :string,

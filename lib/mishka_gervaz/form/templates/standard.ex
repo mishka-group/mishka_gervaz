@@ -202,6 +202,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
           <.form
             for={@state.form}
             id={@static.id <> "-form"}
+            class={get_in_map(@static, [:theme, :form_class])}
             phx-mounted={panel_focus_js(@static.id <> "-form")}
             phx-change="validate"
             phx-submit="save"
@@ -1059,6 +1060,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       |> assign_new(:label_id, fn -> nil end)
       |> assign_new(:drawn, fn -> opened(assigns) end)
       |> assign_new(:key_errors, fn -> %{} end)
+      |> assign_new(:error_class, fn -> nil end)
 
     ~H"""
     <div
@@ -1089,6 +1091,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
           module={@ui}
           function={:field_error}
           errors={Map.get(@key_errors, to_string(key.name))}
+          {(@error_class && %{class: @error_class}) || %{}}
         />
       </div>
     </div>
@@ -1830,17 +1833,27 @@ defmodule MishkaGervaz.Form.Templates.Standard do
     end
   end
 
-  # The classes a field's wrapper is given: its `ui` `wrapper_class` as the wrapper's, and its `ui`
-  # `label_class`, else the form's `theme` `label_class`, as its label's. Each is left out when not
-  # set, so the adapter's own default stands.
+  # The classes a field's wrapper is given: its `ui` `wrapper_class` as the wrapper's, its `ui`
+  # `label_class`, else the form's `theme` `label_class`, as its label's, and the `theme`
+  # `error_class` as its error messages'. Each is left out when not set, so the adapter's own
+  # default stands.
   defp wrapper_classes(field, static) do
     label_class =
       get_in_map(field, [:ui, :label_class]) || get_in_map(static, [:theme, :label_class])
 
-    [class: get_in_map(field, [:ui, :wrapper_class]), label_class: label_class]
+    [
+      class: get_in_map(field, [:ui, :wrapper_class]),
+      label_class: label_class,
+      error_class: get_in_map(static, [:theme, :error_class])
+    ]
     |> Enum.reject(fn {_key, value} -> is_nil(value) end)
     |> Map.new()
   end
+
+  # The classes of a field's control: its `ui` `class`, else the form's `theme` `field_class`;
+  # `nil` leaves the adapter's own.
+  defp control_class(field, static),
+    do: get_in_map(field, [:ui, :class]) || get_in_map(static, [:theme, :field_class])
 
   @grouped_controls [:string_list, :key_map, :key_list, :nested, :choice_cards, :segmented]
   @typed_types ~w(text email url tel number textarea)a
@@ -1944,6 +1957,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       |> put_present(:rows, get_in_map(field, [:ui, :rows]))
       |> put_present(:dir, get_in_map(field, [:ui, :extra, :dir]))
       |> put_present(:maxlength, Map.get(field, :max_length))
+      |> put_present(:class, control_class(field, assigns.static))
 
     case type do
       :password ->
@@ -2309,6 +2323,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
     |> assign(:input_name, form_field.name)
     |> assign(:input_id, form_field.id)
     |> assign(:key_errors, assigns[:key_errors] || %{})
+    |> assign(:error_class, get_in_map(assigns.static, [:theme, :error_class]))
     |> key_map_inputs()
   end
 

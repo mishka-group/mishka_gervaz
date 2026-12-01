@@ -242,6 +242,11 @@
   changeset, as a nested row's `:key_map` already did: a `:number` key to an integer or a float, a
   `:toggle` or `:checkbox` key to a boolean, a toggle left off dropped. Before, it saved them as the
   text the form posts (`"8080"`, `"true"`) (`MishkaGervaz.Form.Types.Field.KeyMap.parse_params/2`)
+- The `presentation` `theme` options that were declared and never drawn are drawn: `form_class` on
+  the `<form>`, `field_class` on every field's control in place of the UI adapter's classes, and
+  `error_class` on the box of a field's error messages (`field_error/1`'s `:class`, given through
+  `field_wrapper/1`'s new `:error_class`); a field's `ui` `class`, never drawn either, is its
+  control's and wins over `field_class`
 
 # Changelog for MishkaGervaz 0.0.13
 
