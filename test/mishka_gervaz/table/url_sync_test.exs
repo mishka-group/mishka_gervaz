@@ -5,7 +5,7 @@ defmodule MishkaGervaz.Table.UrlSyncTest do
   use ExUnit.Case, async: true
 
   alias MishkaGervaz.Table.Web.{State, UrlSync}
-  alias MishkaGervaz.Test.Resources.{Post, QSearchResource}
+  alias MishkaGervaz.Test.Resources.{ComplexTestResource, Post, QSearchResource}
 
   describe "encode/2 without prefix" do
     test "encodes filters without prefix" do
@@ -841,6 +841,19 @@ defmodule MishkaGervaz.Table.UrlSyncTest do
       result = UrlSync.apply_url_state(state, url_state)
 
       assert result.filter_values == %{status: "published", search: "elixir"}
+    end
+
+    test "a table state takes no URL page size its page size picker would not" do
+      state = State.init("test-id", ComplexTestResource, nil)
+      at = &%{filters: %{}, sort: [], page: 1, page_size: &1, search: nil, template: nil}
+
+      assert UrlSync.apply_url_state(state, at.(50)).current_page_size == 50
+      assert UrlSync.apply_url_state(state, at.(1_000_000)).current_page_size == 20
+
+      capped = %{state | static: %{state.static | max_page_size: 100, page_size_options: nil}}
+
+      assert UrlSync.apply_url_state(capped, at.(1_000_000)).current_page_size == 100
+      assert UrlSync.apply_url_state(capped, at.(30)).current_page_size == 30
     end
 
     test "applies sort to state" do

@@ -341,7 +341,8 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
   become the URL's filters, so a filter or search the URL no longer carries is dropped. A
   `MishkaGervaz.Table.Web.State` keeps each filter's `default` under them, as
   `MishkaGervaz.Table.Web.State.UrlSync` applies them. The sort, page and page size are taken when
-  the URL carries them.
+  the URL carries them. A table state takes the page size as its own page size picker would: no more
+  than its `max_page_size`, and its default page size for one its `page_size_options` do not offer.
   """
   @spec apply_url_state(map(), url_state()) :: map()
   def apply_url_state(state, url_state) do
@@ -735,6 +736,9 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
   defp maybe_apply_page(state, _), do: state
 
   @spec maybe_apply_page_size(map(), map()) :: map()
+  defp maybe_apply_page_size(%MishkaGervaz.Table.Web.State{} = state, url_state),
+    do: MishkaGervaz.Table.Web.State.UrlSync.apply_url_page_size(state, url_state)
+
   defp maybe_apply_page_size(state, %{page_size: size}) when is_integer(size) and size > 0 do
     %{state | current_page_size: size}
   end
