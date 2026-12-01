@@ -38,6 +38,19 @@ defmodule MishkaGervaz.UIAdapters.TailwindQuestionTest do
     assert attr(doc, "#ask-dialog #ask-focus", "phx-hook") == ["Phoenix.FocusWrap"]
   end
 
+  test "a long title or sentence with no space wraps inside the window instead of widening it" do
+    doc = render(%{title: String.duplicate("a", 300), body: String.duplicate("b", 300)})
+
+    for selector <- ["#ask-title", "#ask-body"] do
+      [class] = attr(doc, selector, "class")
+      classes = String.split(class)
+
+      assert "[overflow-wrap:anywhere]" in classes
+      assert "min-w-0" in classes
+      assert "break-words" in classes
+    end
+  end
+
   test "with an answer to type, the hook moves the focus to its field" do
     assert render(%{answer: "Lamp"}) |> attr("#ask", "data-focus") == ["#ask-answer"]
   end

@@ -5338,11 +5338,16 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           }
         </script>
         <.focus_wrap id={@id <> "-focus"}>
-          <h2 id={@id <> "-title"} class="text-[17px] font-semibold text-[#17161a]">{@title}</h2>
+          <h2
+            id={@id <> "-title"}
+            class="min-w-0 break-words text-[17px] font-semibold text-[#17161a] [overflow-wrap:anywhere]"
+          >
+            {@title}
+          </h2>
           <p
             :if={@body}
             id={@id <> "-body"}
-            class="mt-[7px] text-[12.5px] font-medium leading-[1.6] text-[#5c5a54]"
+            class="mt-[7px] min-w-0 break-words text-[12.5px] font-medium leading-[1.6] text-[#5c5a54] [overflow-wrap:anywhere]"
           >
             {@body}
           </p>
