@@ -554,6 +554,12 @@ defmodule MishkaGervaz.Test.DataLoader.ArchivableResource do
         end
       end
 
+      row_actions do
+        action :delete, type: :destroy
+        action :unarchive, type: :unarchive
+        action :permanent_destroy, type: :permanent_destroy
+      end
+
       pagination page_size: 10, type: :numbered
     end
   end

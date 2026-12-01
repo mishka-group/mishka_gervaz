@@ -84,7 +84,8 @@
 
 ### Bug fixes:
 
-- A table deletes a row only when it shows a `:destroy` row action, among its row actions or a dropdown's items: a `"delete"` or `"destroy"` event sent to any other table, by hand or through `row_action`, deletes nothing (`MishkaGervaz.Table.Web.Events`)
+- A table deletes a row only when it shows a `:destroy` row action, among its row actions or a dropdown's items: a `"delete"` or `"destroy"` event sent to any other table, by hand or through `row_action`, deletes nothing; `"unarchive"` and `"permanent_destroy"` likewise run only for a table that shows an `:unarchive` or a `:permanent_destroy` row action (`MishkaGervaz.Table.Web.Events`)
+- Enter in a table's filter form filters the rows as a change does and keeps every filter, where before the browser posted the form and reloaded the page without them (`MishkaGervaz.Table.Templates.Shared`, `MishkaGervaz.Table.Templates.MediaGallery`)
 - A page size read from the URL is held to what the table's own page size picker allows: no more than its `max_page_size`, and its default page size for one its `page_size_options` do not offer (`MishkaGervaz.Table.Web.UrlSync.apply_url_state/2`)
 - A long title or sentence with no space in the question window wraps inside the window instead of widening it (`MishkaGervaz.UIAdapters.Tailwind.question/1`)
 - A form holds changes only while a value differs from what it held before its first change,

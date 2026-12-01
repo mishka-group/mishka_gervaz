@@ -1839,6 +1839,18 @@ defmodule MishkaGervaz.Table.Web.EventsTest do
       assert flash!() =~ ~r/\AMove to trash failed: /
     end
 
+    test "a table that shows no restore or permanent delete row action runs neither event" do
+      socket = refused_socket([row_action(:delete, :destroy, nil, "Delete")])
+
+      for event <- ["unarchive", "permanent_destroy"],
+          params <- [%{"id" => item!().id}, %{"event" => event, "id" => item!().id}] do
+        sent = if Map.has_key?(params, "event"), do: "row_action", else: event
+        assert {:noreply, ^socket} = Events.handle(sent, params, socket)
+      end
+
+      refute_received {:put_flash, :error, _message}
+    end
+
     test "names the unarchive and permanent_destroy events by their row actions' labels" do
       socket =
         refused_socket([
