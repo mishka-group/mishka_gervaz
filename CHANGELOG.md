@@ -84,6 +84,9 @@
 
 ### Bug fixes:
 
+- A table deletes a row only when it shows a `:destroy` row action, among its row actions or a dropdown's items: a `"delete"` or `"destroy"` event sent to any other table, by hand or through `row_action`, deletes nothing (`MishkaGervaz.Table.Web.Events`)
+- A page size read from the URL is held to what the table's own page size picker allows: no more than its `max_page_size`, and its default page size for one its `page_size_options` do not offer (`MishkaGervaz.Table.Web.UrlSync.apply_url_state/2`)
+- A long title or sentence with no space in the question window wraps inside the window instead of widening it (`MishkaGervaz.UIAdapters.Tailwind.question/1`)
 - A form holds changes only while a value differs from what it held before its first change,
   whatever event got it there: a combobox's pick of the value it already holds, a list row or a
   key list row added and left empty, or a calendar's pick of the day the date already holds no longer tells a page
