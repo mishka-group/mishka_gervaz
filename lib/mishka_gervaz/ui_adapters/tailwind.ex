@@ -44,6 +44,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
   import MishkaGervaz.Helpers,
     only: [
+      dynamic_component: 1,
       normalize_options: 1,
       normalize_selected_values: 1,
       resolve_bulk_confirm: 2,
@@ -4836,7 +4837,11 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       its body `<id>-body`, the body's top `<id>-body-start` and its close button `<id>-close`
     * `:show` - open it as it is drawn
     * `:title` - the heading at its top
-    * `:icon` - a heroicon name drawn in a tile before the title, such as `"hero-receipt-percent"`
+    * `:icon` - an icon name drawn in a tile before the title, such as `"hero-receipt-percent"`,
+      through the `icon/1` of `:ui`
+    * `:ui` - the UI adapter whose `icon/1` draws `:icon`; this module when not given. An adapter
+      made with `use MishkaGervaz.Behaviours.UIAdapter` passes itself, so a name from its own icon
+      set is drawn in the tile
     * `:tone` - the tile's colours: `:info` (the default), `:ok`, `:warn`, `:danger` or `:mute`
     * `:sub` - a line under the title, such as the record's number and owner; the dialog is
       described by it
@@ -4859,7 +4864,32 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     * `:actions` - an optional slot of buttons; drawn in the foot unless `:actions_at` is `:head`
     * `:actions_at` - `:foot` (the default), the row pinned under the body, or `:head`, beside
       the close button
-    * `:footer` - an optional slot pinned under the body, before the foot's actions
+    * `:footer` - an optional slot pinned under the body, before the foot's actions. Its children
+      stand in one row, so a page can put a note and its buttons in one bar
+
+  ## The look of the head, body and foot
+
+  Each class below replaces the stock classes of one part, and every part keeps its ids, roles and
+  behaviour, so an adapter draws its own head without copying the panel:
+
+    * `:head_class` - the head row holding the tile, the title and the close button
+    * `:tile_class` - the tile's size and shape (`grid size-10 flex-none place-items-center
+      rounded-[12px]`); its colours still come from `:tone`
+    * `:icon_class` - the icon in the tile (`size-[18px]`)
+    * `:title_class` - the title
+    * `:sub_class` - the sub line
+    * `:body_class` - the body's padding (`px-5 py-5`); its scrolling stays. Keep a top padding of
+      `1.25rem` (`py-5` or `pt-5`): the body's focus point stands in it
+    * `:footer_class` - the foot row
+
+      def window(assigns) do
+        assigns
+        |> assign_new(:head_class, fn -> "flex flex-none items-start gap-[13px] px-6 pt-5 pb-3.5" end)
+        |> assign_new(:tile_class, fn -> "grid size-[42px] flex-none place-items-center rounded-[13px]" end)
+        |> assign_new(:title_class, fn -> "text-[19px] font-semibold text-[#17161a]" end)
+        |> assign_new(:footer_class, fn -> "flex flex-wrap items-center gap-2.5 bg-[#faf9f6] px-6 py-3.5" end)
+        |> super()
+      end
   """
   @impl true
   def drawer(assigns) do
@@ -4986,6 +5016,20 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:footer, fn -> [] end)
       |> assign_new(:actions, fn -> [] end)
       |> assign_new(:actions_at, fn -> :foot end)
+      |> assign_new(:ui, fn -> __MODULE__ end)
+      |> assign_new(:head_class, fn ->
+        "flex flex-none items-start justify-between gap-3 border-b border-[#f0efea] px-5 py-4"
+      end)
+      |> assign_new(:tile_class, fn ->
+        "grid size-10 flex-none place-items-center rounded-[12px]"
+      end)
+      |> assign_new(:icon_class, fn -> "size-[18px]" end)
+      |> assign_new(:title_class, fn -> "text-[15px] font-bold text-[#17161a]" end)
+      |> assign_new(:sub_class, fn -> "mt-0.5 text-[12px] font-medium text-[#6f6d68]" end)
+      |> assign_new(:body_class, fn -> "px-5 py-5" end)
+      |> assign_new(:footer_class, fn ->
+        "flex flex-wrap items-center justify-end gap-3 border-t border-[#f0efea] px-5 py-4"
+      end)
 
     assigns =
       assigns
@@ -5094,31 +5138,28 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         <div
           :if={@head?}
           data-role="gervaz-panel-head"
-          class="flex flex-none items-start justify-between gap-3 border-b border-[#f0efea] px-5 py-4"
+          class={@head_class}
         >
           <span
             :if={@icon}
             data-role="gervaz-panel-tile"
             data-tone={panel_tone(@tone)}
-            class={[
-              "grid size-10 flex-none place-items-center rounded-[12px]",
-              panel_tile_class(panel_tone(@tone))
-            ]}
+            class={[@tile_class, panel_tile_class(panel_tone(@tone))]}
           >
-            <.render_icon name={@icon} class="size-[18px]" />
+            <.dynamic_component module={@ui} function={:icon} name={@icon} class={@icon_class} />
           </span>
           <div class="min-w-0 flex-1 self-center">
             <h2
               :if={@title}
               id={@id <> "-title"}
-              class="text-[15px] font-bold text-[#17161a] [overflow-wrap:anywhere]"
+              class={[@title_class, "[overflow-wrap:anywhere]"]}
             >
               {@title}
             </h2>
             <p
               :if={@sub}
               id={@id <> "-sub"}
-              class="mt-0.5 text-[12px] font-medium text-[#6f6d68] [overflow-wrap:anywhere]"
+              class={[@sub_class, "[overflow-wrap:anywhere]"]}
             >
               {@sub}
             </p>
@@ -5158,7 +5199,10 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         <div
           id={@id <> "-body"}
           data-role="gervaz-panel-body"
-          class="min-h-0 flex-1 overflow-y-auto scroll-pt-24 scroll-pb-28 px-5 py-5 [border-bottom-left-radius:inherit] [border-bottom-right-radius:inherit]"
+          class={[
+            "min-h-0 flex-1 overflow-y-auto scroll-pt-24 scroll-pb-28 [border-bottom-left-radius:inherit] [border-bottom-right-radius:inherit]",
+            @body_class
+          ]}
         >
           <span
             id={@id <> "-body-start"}
@@ -5172,7 +5216,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           :if={@footer != [] or (@actions != [] and @actions_at != :head)}
           data-role="gervaz-panel-footer"
           class={[
-            "flex flex-none flex-wrap items-center justify-end gap-3 border-t border-[#f0efea] px-5 py-4 max-[640px]:[&>*]:min-h-[48px] max-[640px]:[&>*]:flex-1",
+            "flex-none [border-bottom-left-radius:inherit] [border-bottom-right-radius:inherit] max-[640px]:[&>*]:min-h-[48px] max-[640px]:[&>*]:flex-1",
+            @footer_class,
             working_inside_class()
           ]}
         >

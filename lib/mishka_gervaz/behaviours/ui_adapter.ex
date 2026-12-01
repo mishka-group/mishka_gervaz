@@ -42,6 +42,13 @@ defmodule MishkaGervaz.Behaviours.UIAdapter do
           components: MyAppWeb.Components.Custom
       end
 
+  ## Panels
+
+  The `drawer/1`, `sheet/1` and `window/1` this macro sets up pass the adapter itself to the
+  fallback's as `:ui`, so the icon in a panel's head is drawn by the adapter's own `icon/1`: an
+  adapter that overrides `icon/1` for its own icon set has its names drawn in its panels' heads too.
+  An adapter that overrides a panel and calls `super/1` keeps that.
+
   ## DSL usage
 
       presentation do
@@ -263,9 +270,7 @@ defmodule MishkaGervaz.Behaviours.UIAdapter do
 
     default_delegates =
       for func <- @component_functions do
-        quote do
-          defdelegate unquote(func)(assigns), to: unquote(fallback)
-        end
+        delegate(func, fallback)
       end
 
     component_overrides =
@@ -300,6 +305,23 @@ defmodule MishkaGervaz.Behaviours.UIAdapter do
       defoverridable unquote(Enum.map(@component_functions, &{&1, 1}))
 
       unquote_splicing(component_overrides)
+    end
+  end
+
+  @panel_functions [:drawer, :sheet, :window]
+
+  # A drawer, a sheet or a window draws its head's icon through the adapter's own `icon/1`: the
+  # adapter passes itself as `:ui`, unless an adapter that falls back to it passed itself first.
+  defp delegate(func, fallback) when func in @panel_functions do
+    quote do
+      def unquote(func)(assigns),
+        do: unquote(fallback).unquote(func)(Map.put_new(assigns, :ui, __MODULE__))
+    end
+  end
+
+  defp delegate(func, fallback) do
+    quote do
+      defdelegate unquote(func)(assigns), to: unquote(fallback)
     end
   end
 end

@@ -338,6 +338,81 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
     assert attr(doc, "#edit", "data-role") == ["gervaz-window"]
   end
 
+  defmodule GlyphAdapter do
+    @moduledoc false
+    use MishkaGervaz.Behaviours.UIAdapter
+
+    def icon(assigns) do
+      ~H"""
+      <svg data-glyph={@name} class={@class}></svg>
+      """
+    end
+  end
+
+  defp render_with(adapter, fun, assigns) do
+    assigns =
+      Map.merge(
+        %{__changed__: nil, id: "edit", inner_block: body(), title: "Edit product"},
+        assigns
+      )
+
+    adapter
+    |> apply(fun, [assigns])
+    |> rendered_to_string()
+    |> LazyHTML.from_fragment()
+  end
+
+  for fun <- [:drawer, :sheet, :window] do
+    test "an adapter's #{fun} draws its head's icon with the adapter's own icon/1" do
+      doc = render_with(GlyphAdapter, unquote(fun), %{icon: "flow"})
+
+      assert attr(doc, ~s|[data-role="gervaz-panel-tile"] svg|, "data-glyph") == ["flow"]
+      assert attr(doc, ~s|[data-role="gervaz-panel-tile"] svg|, "class") == ["size-[18px]"]
+    end
+  end
+
+  test "the stock window draws a hero icon name as before" do
+    doc = render(:window, %{icon: "hero-bolt"})
+
+    assert one(doc, ~s|[data-role="gervaz-panel-tile"] .hero-bolt|) |> Enum.count() == 1
+  end
+
+  test "a window's head, tile, icon, title, sub line, body and foot take their own classes" do
+    doc =
+      render_with(GlyphAdapter, :window, %{
+        icon: "flow",
+        sub: "Saved as a draft",
+        footer: actions_slot(),
+        head_class: "flex gap-[13px] px-6",
+        tile_class: "grid size-[42px] rounded-[13px]",
+        icon_class: "size-[19px]",
+        title_class: "text-[19px] font-semibold",
+        sub_class: "text-[12.5px]",
+        body_class: "px-6 py-5",
+        footer_class: "flex gap-2.5 bg-[#faf9f6] px-6"
+      })
+
+    classes = fn selector -> doc |> attr(selector, "class") |> hd() |> String.split() end
+
+    assert "gap-[13px]" in classes.(~s|[data-role="gervaz-panel-head"]|)
+    refute "border-b" in classes.(~s|[data-role="gervaz-panel-head"]|)
+    assert "size-[42px]" in classes.(~s|[data-role="gervaz-panel-tile"]|)
+    assert "bg-[#f2f1fc]" in classes.(~s|[data-role="gervaz-panel-tile"]|)
+    assert classes.(~s|[data-role="gervaz-panel-tile"] svg|) == ["size-[19px]"]
+    assert "text-[19px]" in classes.("#edit-title")
+    assert "text-[12.5px]" in classes.("#edit-sub")
+    assert "px-6" in classes.("#edit-body")
+    assert "overflow-y-auto" in classes.("#edit-body")
+    assert "bg-[#faf9f6]" in classes.(~s|[data-role="gervaz-panel-footer"]|)
+    refute "justify-end" in classes.(~s|[data-role="gervaz-panel-footer"]|)
+
+    for id <- ~w(edit-panel edit-title edit-sub edit-body edit-close) do
+      assert one(doc, "#" <> id) |> Enum.count() == 1
+    end
+
+    assert attr(doc, "#edit-panel", "aria-labelledby") == ["edit-title"]
+  end
+
   test "a window's class replaces its width" do
     [class] = attr(render(:window, %{class: "sm:w-[720px]"}), "#edit-panel", "class")
 

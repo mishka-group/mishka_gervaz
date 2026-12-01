@@ -62,6 +62,14 @@
   open list reads with no option: `ui do empty_text "No categories yet" end`, or
   `fn -> gettext(...) end`, translated as its placeholder is, "No records found" when not set. The
   adapter's `search_select/1`, `multi_select/1` and `load_more_select/1` take it as `:empty_text`
+- A drawer, sheet or window draws its head's `:icon` through the UI adapter's own `icon/1`, given
+  as `:ui`, so an adapter with its own icon set has its names drawn in the tile; an adapter made
+  with `use MishkaGervaz.Behaviours.UIAdapter` passes itself. Its head, tile, icon, title, sub
+  line, body and foot take `:head_class`, `:tile_class`, `:icon_class`, `:title_class`,
+  `:sub_class`, `:body_class` and `:footer_class`, so an adapter draws its own head (a larger tile
+  and title, say) and a footer bar with `assign_new/3` before `super/1`, keeping the stock ids,
+  roles, `show_window/2`, `hide_window/2` and Escape handling
+  (`MishkaGervaz.UIAdapters.Tailwind.window/1`)
 
 ### Bug fixes:
 
