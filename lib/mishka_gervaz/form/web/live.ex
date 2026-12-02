@@ -188,7 +188,9 @@ defmodule MishkaGervaz.Form.Web.Live do
   ## Unsaved changes
 
   The form's wrapper, `"<id>-form-wrapper"`, carries `data-dirty="true"` while the form holds
-  changes. A page that wants to know, to ask before it closes the form's window, mounts the form
+  changes: while a value differs from what it held before its first change, or a file waits in
+  one of its uploads, whatever event got it there. A click that picks the value a field already
+  holds, or adds a list row and leaves it empty, holds none. A page that wants to know, to ask before it closes the form's window, mounts the form
   with `notify_dirty={true}` and keeps what it is told:
 
       def handle_info({:form_dirty, "post-form", dirty?}, socket),
@@ -762,6 +764,7 @@ defmodule MishkaGervaz.Form.Web.Live do
 
     new_socket =
       handled_socket
+      |> settle_dirty(socket.assigns[:form_state])
       |> announce_dirty(dirty?(socket))
       |> announce_failed(failed_saves(socket))
       |> focus_failed(failed_saves(socket))
@@ -826,7 +829,8 @@ defmodule MishkaGervaz.Form.Web.Live do
   # is read again on the next open and never offers what the page took out.
   defp emptied_relations(%State{static: %{fields: fields}, relation_options: options}, values) do
     emptied =
-      for %{type: :relation, name: name, mode: mode} <- fields,
+      for %{type: type, name: name, mode: mode} <- fields,
+          type == :relation or type == :select,
           mode in [:search, :search_multi, :load_more],
           Map.has_key?(values, name) and Map.get(values, name) in [nil, "", []],
           do: name
@@ -864,6 +868,28 @@ defmodule MishkaGervaz.Form.Web.Live do
 
   defp dirty?(%{assigns: %{form_state: %State{dirty?: dirty?}}}), do: dirty? == true
   defp dirty?(_socket), do: false
+
+  # An event that says the form holds changes is held to what the form holds: a pick of the value a
+  # field already had, a row added and left empty, or a calendar's pick of the day it already held
+  # changes no value, so it holds none. What the form holds (`State.Helpers.held_values/1`) is compared with
+  # what it held before its first change (`start_values`, else what it held before this event);
+  # a file waiting in an upload is a change too.
+  defp settle_dirty(
+         %{assigns: %{form_state: %State{dirty?: true} = state}} = socket,
+         %State{} = before
+       ) do
+    case State.Helpers.held_values(state) do
+      nil ->
+        socket
+
+      held ->
+        start = state.start_values || before.start_values || State.Helpers.held_values(before)
+        dirty? = held != start or UploadHelpers.pending?(state, socket.assigns)
+        assign(socket, :form_state, State.update(state, dirty?: dirty?, start_values: start))
+    end
+  end
+
+  defp settle_dirty(socket, _before), do: socket
 
   # A form mounted with `notify_dirty` tells its page each time it comes to hold changes, or holds
   # none any more.

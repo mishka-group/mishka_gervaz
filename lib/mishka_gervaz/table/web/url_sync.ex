@@ -131,7 +131,10 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
   string is kept as `:query`, the params by name. The table applies each URL once: handed the one
   it took last again, as when the page renders it for a reason of its own, it keeps its state; its
   own write coming back is the very URL it wrote (`same_url?/2`). A `url_state` without `:query`
-  is applied whenever it differs from the table's state.
+  is applied whenever it differs from the table's state. A page that hands no `url_state` at all
+  (one that mounts the table with `url_sync={false}` and nothing of its URL) keeps the table's
+  state each time it renders the table again: the rows shown stay and nothing is read, so a row
+  that arrives over realtime meanwhile is never dropped for a read that began before it was written.
 
   A page or page size that is not a positive whole number (`0`, `-2`, `two`, `1.5`) reads as
   missing: page 1, and the table's own page size. A page of any size is kept here; the table opens
@@ -341,7 +344,8 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
   become the URL's filters, so a filter or search the URL no longer carries is dropped. A
   `MishkaGervaz.Table.Web.State` keeps each filter's `default` under them, as
   `MishkaGervaz.Table.Web.State.UrlSync` applies them. The sort, page and page size are taken when
-  the URL carries them.
+  the URL carries them. A table state takes the page size as its own page size picker would: no more
+  than its `max_page_size`, and its default page size for one its `page_size_options` do not offer.
   """
   @spec apply_url_state(map(), url_state()) :: map()
   def apply_url_state(state, url_state) do
@@ -735,6 +739,9 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
   defp maybe_apply_page(state, _), do: state
 
   @spec maybe_apply_page_size(map(), map()) :: map()
+  defp maybe_apply_page_size(%MishkaGervaz.Table.Web.State{} = state, url_state),
+    do: MishkaGervaz.Table.Web.State.UrlSync.apply_url_page_size(state, url_state)
+
   defp maybe_apply_page_size(state, %{page_size: size}) when is_integer(size) and size > 0 do
     %{state | current_page_size: size}
   end

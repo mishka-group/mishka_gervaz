@@ -504,6 +504,44 @@ defmodule MishkaGervaz.Form.Web.DataLoader.RelationLoaderTest do
                RelationLoader.resolve_selected(field, picked(nil), ["blog:post"])
     end
 
+    test "a paged field shows page_size options a page, a group split across pages" do
+      grouped = [
+        {"Blog", [{"Post", "blog:post"}, {"Tag", "blog:tag"}, {"Feed", "blog:feed"}]},
+        {"Docs", [{"Page", "docs:page"}]}
+      ]
+
+      field = %{language_field() | options: fn _state -> grouped end} |> Map.put(:page_size, 2)
+
+      assert {:ok, [{"Blog", [{"Post", "blog:post"}, {"Tag", "blog:tag"}]}] = first, true} =
+               RelationLoader.load_options(field, picked(nil))
+
+      assert {:ok,
+              [{"Blog", [{"Feed", "blog:feed"}]}, {"Docs", [{"Page", "docs:page"}]}] = second,
+              false} = RelationLoader.load_options(field, picked(nil), page: 2)
+
+      assert MishkaGervaz.Form.Web.DataLoader.RelationLoader.append_page(first, second) == grouped
+    end
+
+    test "a paged field with no page_size shows 15 options, a static one shows them all" do
+      many = for n <- 1..20, do: {"L#{n}", "l#{n}"}
+      field = %{language_field() | options: many}
+
+      assert {:ok, shown, true} = RelationLoader.load_options(field, picked(nil))
+      assert length(shown) == 15
+      assert {:ok, rest, false} = RelationLoader.search_options(field, picked(nil), "l", page: 2)
+      assert length(rest) == 5
+
+      assert {:ok, ^many, false} =
+               RelationLoader.load_options(%{field | mode: :static}, picked(nil))
+    end
+
+    test "a bare value a function gives is its own label" do
+      field = %{language_field() | options: fn _state -> ["USD", :eur] end}
+
+      assert {:ok, [{"USD", "USD"}, {"eur", :eur}], false} =
+               RelationLoader.load_options(field, picked(nil))
+    end
+
     test "a zero-arity function still works, and a list is its own options" do
       zero = %{language_field() | options: fn -> [{"EN", "en"}] end}
       assert {:ok, [{"EN", "en"}], false} = RelationLoader.load_options(zero, picked(nil))

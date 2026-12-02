@@ -1202,8 +1202,8 @@ defmodule MishkaGervaz.Helpers do
   @doc """
   Merges the values the form state holds for the fields the server sets into a params map.
 
-  For each relation field with a value in `state.field_values`, places the
-  value at the string-keyed slot in `params`. The sentinel `"__nil__"` is
+  For each relation field, and each `:select` in `:search` mode, with a value in
+  `state.field_values`, places the value at the string-keyed slot in `params`. The sentinel `"__nil__"` is
   rewritten to a real `nil` so AshPhoenix can clear the relation. Empty
   string and `nil` values are ignored.
 
@@ -1221,6 +1221,9 @@ defmodule MishkaGervaz.Helpers do
       picked(acc, field, Map.fetch(state.field_values, field.name))
     end)
   end
+
+  defp picked(params, %{type: :select, mode: :search} = field, value),
+    do: picked(params, %{field | type: :relation}, value)
 
   defp picked(params, %{type: :relation, name: name}, {:ok, "__nil__"}),
     do: Map.put(params, to_string(name), nil)

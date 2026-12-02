@@ -1072,6 +1072,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       |> assign_new(:drawn, fn -> opened(assigns) end)
       |> assign_new(:key_errors, fn -> %{} end)
       |> assign_new(:error_class, fn -> nil end)
+      |> assign_new(:picker, fn -> nil end)
 
     ~H"""
     <div
@@ -1095,7 +1096,8 @@ defmodule MishkaGervaz.Form.Templates.Standard do
           "#{@input_name}[#{key.name}]",
           "#{@input_id}_#{key.name}",
           Map.get(@held, to_string(key.name), Map.get(@held, key.name)),
-          @drawn
+          @drawn,
+          @picker
         )}
         <.dynamic_component
           :if={Map.get(@key_errors, to_string(key.name), []) != []}
@@ -1120,6 +1122,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       |> assign_new(:label_id, fn -> nil end)
       |> assign_new(:row_label, fn -> nil end)
       |> assign_new(:drawn, fn -> opened(assigns) end)
+      |> assign_new(:picker, fn -> nil end)
 
     ~H"""
     <div class="space-y-[9px]" role={@label_id && "group"} aria-labelledby={@label_id}>
@@ -1153,6 +1156,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
           input_name={"#{@input_name}[#{index}]"}
           input_id={"#{@input_id}_#{index}"}
           drawn={"#{@drawn}-#{length(@rows)}"}
+          picker={@picker && %{@picker | path: "#{@picker.path}.#{index}"}}
         />
       </div>
 
@@ -1201,6 +1205,58 @@ defmodule MishkaGervaz.Form.Templates.Standard do
     }
 
   defp row_event(_no_owner, _which, _index), do: %{}
+
+  # A `:select` key in `:search` mode of a top-level key map or key list row, drawn as the search
+  # picker: `picker` names its place (`field`, or `field.index` for a row) for
+  # `MishkaGervaz.Form.Web.Events.KeyPickerHandler`, and carries the open list the form state keeps
+  # for that place in `relation_options`. Its hidden input posts the value under the row's own name.
+  defp key_map_input(
+         ui,
+         %{type: :select, mode: :search} = key,
+         name,
+         id,
+         value,
+         _drawn,
+         %{} = picker
+       ) do
+    path = "#{picker.path}.#{key.name}"
+    data = Map.get(picker.lists, path, %{})
+    options = MishkaGervaz.Form.Web.Events.KeyPickerHandler.options(key)
+    current = if value in [nil, ""], do: "", else: to_string(value)
+
+    picked =
+      options
+      |> MishkaGervaz.Form.Web.DataLoader.RelationLoader.flat_options()
+      |> Enum.filter(fn {_label, option} -> to_string(option) == current end)
+
+    %{
+      __changed__: nil,
+      module: ui,
+      function: :search_select,
+      name: name,
+      filter_name: path,
+      table_id: picker.form_id,
+      id: id,
+      value: current,
+      options: Map.get(data, :options, []),
+      selected_options: picked,
+      placeholder: translate_text(key.placeholder) || dgettext("mishka_gervaz", "Search..."),
+      has_more?: Map.get(data, :has_more?, false),
+      loading?: false,
+      dropdown_open?: Map.get(data, :dropdown_open?, false) and not picker.readonly?,
+      disabled: picker.readonly?,
+      search_term: Map.get(data, :search_term),
+      drawn: Map.get(data, :drawn, 0),
+      search_event: nil,
+      min_chars: 1,
+      clearable: not key.required and not picker.readonly?,
+      myself: picker.target
+    }
+    |> dynamic_component()
+  end
+
+  defp key_map_input(ui, key, name, id, value, drawn, _picker),
+    do: key_map_input(ui, key, name, id, value, drawn)
 
   # Renders one key's control through the adapter, from an assigns map built here.
   defp key_map_input(ui, key, name, id, value, drawn) do
@@ -2012,6 +2068,9 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         |> assign(:required, required?(field))
         |> dynamic_component()
 
+      :select when field.mode == :search ->
+        picker_input(ui, field, form_field, assigns)
+
       :select ->
         options = resolve_field_options(field, assigns.state)
 
@@ -2102,22 +2161,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         |> dynamic_component()
 
       :relation ->
-        alias MishkaGervaz.Form.Types.Field.Relation, as: RelationType
-
-        rel_data = Map.get(assigns.state.relation_options, field.name, %{})
-        current_value = Phoenix.HTML.Form.input_value(assigns.state.form, field.name)
-        readonly = evaluate_readonly(field, assigns.state)
-
-        state_assigns = %{
-          form_field: form_field,
-          form_id: assigns.static.id,
-          myself: assigns[:myself],
-          field_values: assigns.state.field_values,
-          current_value: current_value,
-          readonly: readonly
-        }
-
-        RelationType.render_input(field, rel_data, state_assigns, ui)
+        picker_input(ui, field, form_field, assigns)
 
       :search_select ->
         options = Map.get(assigns.state.relation_options, field.name, %{})
@@ -2159,6 +2203,22 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       _ ->
         render_own_type(base, field)
     end
+  end
+
+  # A `:relation`, or a `:select` in `:search` mode, drawn by `Field.Relation.render_input/4` from
+  # what the form state keeps of its list in `relation_options`.
+  defp picker_input(ui, field, form_field, assigns) do
+    state_assigns = %{
+      form_field: form_field,
+      form_id: assigns.static.id,
+      myself: assigns[:myself],
+      field_values: assigns.state.field_values,
+      current_value: Phoenix.HTML.Form.input_value(assigns.state.form, field.name),
+      readonly: evaluate_readonly(field, assigns.state)
+    }
+
+    rel_data = Map.get(assigns.state.relation_options, field.name, %{})
+    MishkaGervaz.Form.Types.Field.Relation.render_input(field, rel_data, state_assigns, ui)
   end
 
   # A `:multi_select` draws one checkbox per option, each named `name[]`, so a save sends the ticked
@@ -2335,7 +2395,19 @@ defmodule MishkaGervaz.Form.Templates.Standard do
     |> assign(:input_id, form_field.id)
     |> assign(:key_errors, assigns[:key_errors] || %{})
     |> assign(:error_class, get_in_map(assigns.static, [:theme, :error_class]))
+    |> assign(:picker, key_picker(field, assigns))
     |> key_map_inputs()
+  end
+
+  # What a top-level key map or key list hands its `:search` keys (`key_map_input/7`).
+  defp key_picker(field, assigns) do
+    %{
+      path: to_string(field.name),
+      lists: assigns.state.relation_options || %{},
+      form_id: assigns.static.id,
+      target: assigns[:myself],
+      readonly?: evaluate_readonly(field, assigns.state)
+    }
   end
 
   # Draws a top-level `:key_list` field over an `{:array, :map}` column: one row of controls per
@@ -2360,6 +2432,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
     |> assign(:input_name, form_field.name)
     |> assign(:input_id, form_field.id)
     |> assign(:target, assigns[:myself])
+    |> assign(:picker, key_picker(field, assigns))
     |> key_list_rows()
   end
 

@@ -5,7 +5,10 @@ defmodule MishkaGervaz.Table.Web.Events do
   This module centralizes event handling for:
   - Sorting
   - Filtering
-  - Row actions (delete, edit, custom events, the row drawer's `open_drawer` and `close_drawer`)
+  - Row actions (delete, edit, custom events, the row drawer's `open_drawer` and `close_drawer`).
+    A `"delete"` (or `"destroy"`), `"unarchive"` or `"permanent_destroy"` runs only for a table
+    that shows a row action of that type (`:destroy`, `:unarchive`, `:permanent_destroy`), among
+    its row actions or a dropdown's items; any other table answers it with nothing.
   - The question window a row or bulk action's `confirm` asks (`ask`, `question_typed`,
     `question_confirm`, `question_cancel`; see `MishkaGervaz.Question`)
   - Bulk actions
@@ -491,23 +494,10 @@ defmodule MishkaGervaz.Table.Web.Events do
     |> change_page_size(state, socket)
   end
 
-  def do_handle("delete", %{"id" => id} = params, state, socket) do
-    id = sanitize(state, id)
-    record = get_record(state, id, state.archive_status)
-
-    if halted_before_action?(state, :before_row_action, :delete, [record, state]) do
-      {:noreply, socket}
-    else
-      case run_hook(state, :before_delete, [record, state]) do
-        {:halt, {:error, _reason}} ->
-          {:noreply, socket}
-
-        {:halt, {:confirm, _message}} ->
-          do_delete(state, record, socket, params)
-
-        _ ->
-          do_delete(state, record, socket, params)
-      end
+  def do_handle("delete", %{"id" => _id} = params, state, socket) do
+    case shows_row_action?(state, :destroy) do
+      true -> delete_row(params, state, socket)
+      false -> {:noreply, socket}
     end
   end
 
@@ -515,87 +505,17 @@ defmodule MishkaGervaz.Table.Web.Events do
     do_handle("delete", params, state, socket)
   end
 
-  def do_handle("unarchive", %{"id" => id} = params, state, socket) do
-    id = sanitize(state, id)
-    record = get_record(state, id, :archived)
-
-    if halted_before_action?(state, :before_row_action, :unarchive, [record, state]) do
-      {:noreply, socket}
-    else
-      result = unarchive_record(state, record)
-      run_action_hook(state, :after_row_action, :unarchive, [result, state])
-
-      case result do
-        {:ok, updated} ->
-          socket =
-            apply_action_hook_socket(
-              state,
-              :on_row_action_success,
-              :unarchive,
-              [updated, state],
-              socket
-            )
-
-          {:noreply,
-           socket
-           |> Phoenix.LiveView.stream_delete(state.static.stream_name, record)
-           |> leave_list(record, :unarchive)}
-
-        {:error, reason} ->
-          error =
-            Errors.Action.Failed.exception(
-              resource: state.static.resource,
-              action: :unarchive,
-              label: row_action_label(state, params, :unarchive),
-              reason: reason,
-              record_id: id
-            )
-
-          socket = report_row_error(state, :unarchive, reason, error, socket)
-          {:noreply, socket}
-      end
+  def do_handle("unarchive", %{"id" => _id} = params, state, socket) do
+    case shows_row_action?(state, :unarchive) do
+      true -> unarchive_row(params, state, socket)
+      false -> {:noreply, socket}
     end
   end
 
-  def do_handle("permanent_destroy", %{"id" => id} = params, state, socket) do
-    id = sanitize(state, id)
-    record = get_record(state, id, :archived)
-
-    if halted_before_action?(state, :before_row_action, :permanent_destroy, [record, state]) do
-      {:noreply, socket}
-    else
-      result = permanent_destroy_record(state, record)
-      run_action_hook(state, :after_row_action, :permanent_destroy, [result, state])
-
-      case result do
-        {:ok, destroyed} ->
-          socket =
-            apply_action_hook_socket(
-              state,
-              :on_row_action_success,
-              :permanent_destroy,
-              [destroyed, state],
-              socket
-            )
-
-          {:noreply,
-           socket
-           |> Phoenix.LiveView.stream_delete(state.static.stream_name, record)
-           |> leave_list(record, :permanent_destroy)}
-
-        {:error, reason} ->
-          error =
-            Errors.Action.Failed.exception(
-              resource: state.static.resource,
-              action: :permanent_destroy,
-              label: row_action_label(state, params, :permanent_destroy),
-              reason: reason,
-              record_id: id
-            )
-
-          socket = report_row_error(state, :permanent_destroy, reason, error, socket)
-          {:noreply, socket}
-      end
+  def do_handle("permanent_destroy", %{"id" => _id} = params, state, socket) do
+    case shows_row_action?(state, :permanent_destroy) do
+      true -> permanent_destroy_row(params, state, socket)
+      false -> {:noreply, socket}
     end
   end
 
@@ -1085,6 +1005,116 @@ defmodule MishkaGervaz.Table.Web.Events do
   end
 
   defp clicked_row_action(_entities, _name, _type), do: nil
+
+  # A table runs a delete, a restore or a permanent delete only when it shows a row action of that
+  # type, among its row actions or a dropdown's items: the event sent to any other table is answered
+  # with nothing.
+  defp shows_row_action?(state, type),
+    do: state |> row_action_entities() |> Enum.any?(&(Map.get(&1, :type) == type))
+
+  defp delete_row(%{"id" => id} = params, state, socket) do
+    id = sanitize(state, id)
+    record = get_record(state, id, state.archive_status)
+
+    if halted_before_action?(state, :before_row_action, :delete, [record, state]) do
+      {:noreply, socket}
+    else
+      case run_hook(state, :before_delete, [record, state]) do
+        {:halt, {:error, _reason}} ->
+          {:noreply, socket}
+
+        {:halt, {:confirm, _message}} ->
+          do_delete(state, record, socket, params)
+
+        _ ->
+          do_delete(state, record, socket, params)
+      end
+    end
+  end
+
+  defp unarchive_row(%{"id" => id} = params, state, socket) do
+    id = sanitize(state, id)
+    record = get_record(state, id, :archived)
+
+    if halted_before_action?(state, :before_row_action, :unarchive, [record, state]) do
+      {:noreply, socket}
+    else
+      result = unarchive_record(state, record)
+      run_action_hook(state, :after_row_action, :unarchive, [result, state])
+
+      case result do
+        {:ok, updated} ->
+          socket =
+            apply_action_hook_socket(
+              state,
+              :on_row_action_success,
+              :unarchive,
+              [updated, state],
+              socket
+            )
+
+          {:noreply,
+           socket
+           |> Phoenix.LiveView.stream_delete(state.static.stream_name, record)
+           |> leave_list(record, :unarchive)}
+
+        {:error, reason} ->
+          error =
+            Errors.Action.Failed.exception(
+              resource: state.static.resource,
+              action: :unarchive,
+              label: row_action_label(state, params, :unarchive),
+              reason: reason,
+              record_id: id
+            )
+
+          socket = report_row_error(state, :unarchive, reason, error, socket)
+          {:noreply, socket}
+      end
+    end
+  end
+
+  defp permanent_destroy_row(%{"id" => id} = params, state, socket) do
+    id = sanitize(state, id)
+    record = get_record(state, id, :archived)
+
+    if halted_before_action?(state, :before_row_action, :permanent_destroy, [record, state]) do
+      {:noreply, socket}
+    else
+      result = permanent_destroy_record(state, record)
+      run_action_hook(state, :after_row_action, :permanent_destroy, [result, state])
+
+      case result do
+        {:ok, destroyed} ->
+          socket =
+            apply_action_hook_socket(
+              state,
+              :on_row_action_success,
+              :permanent_destroy,
+              [destroyed, state],
+              socket
+            )
+
+          {:noreply,
+           socket
+           |> Phoenix.LiveView.stream_delete(state.static.stream_name, record)
+           |> leave_list(record, :permanent_destroy)}
+
+        {:error, reason} ->
+          error =
+            Errors.Action.Failed.exception(
+              resource: state.static.resource,
+              action: :permanent_destroy,
+              label: row_action_label(state, params, :permanent_destroy),
+              reason: reason,
+              record_id: id
+            )
+
+          socket = report_row_error(state, :permanent_destroy, reason, error, socket)
+          {:noreply, socket}
+      end
+    end
+  end
 
   defp row_action_entities(%{static: static}) do
     items =

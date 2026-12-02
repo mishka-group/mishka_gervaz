@@ -58,6 +58,7 @@ defmodule MishkaGervaz.Test.Web.Router do
 
     live "/items", MishkaGervaz.Test.Web.TablePageLive, :writes_url
     live "/items/fixed", MishkaGervaz.Test.Web.TablePageLive, :keeps_url
+    live "/items/bare", MishkaGervaz.Test.Web.TablePageLive, :bare
     live "/feed", MishkaGervaz.Test.Web.TablePageLive, :feed
     live "/plain", MishkaGervaz.Test.Web.TablePageLive, :plain
     live "/offset", MishkaGervaz.Test.Web.TablePageLive, :offset

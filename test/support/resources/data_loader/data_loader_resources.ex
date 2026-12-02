@@ -60,6 +60,10 @@ defmodule MishkaGervaz.Test.DataLoader.BasicResource do
         end
       end
 
+      row_actions do
+        action :delete, type: :destroy
+      end
+
       pagination page_size: 5, type: :numbered
     end
   end
@@ -548,6 +552,12 @@ defmodule MishkaGervaz.Test.DataLoader.ArchivableResource do
         filter :search, :text do
           fields [:name]
         end
+      end
+
+      row_actions do
+        action :delete, type: :destroy
+        action :unarchive, type: :unarchive
+        action :permanent_destroy, type: :permanent_destroy
       end
 
       pagination page_size: 10, type: :numbered

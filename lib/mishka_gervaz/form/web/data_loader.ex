@@ -133,7 +133,11 @@ defmodule MishkaGervaz.Form.Web.DataLoader do
         case record_mod.new_for_create(state, tenant: tenant, actor: actor) do
           {:ok, form} ->
             form = DataLoaderHelpers.run_on_init_hook(state, form)
-            field_values = DataLoaderHelpers.extract_defaults_to_field_values(state)
+
+            field_values =
+              state
+              |> DataLoaderHelpers.extract_defaults_to_field_values()
+              |> DataLoaderHelpers.put_search_values(state, form)
 
             state =
               State.update(state,
@@ -245,7 +249,11 @@ defmodule MishkaGervaz.Form.Web.DataLoader do
         state = socket.assigns.form_state
         form = DataLoaderHelpers.run_on_init_hook(state, form)
         existing_files = DataLoaderHelpers.extract_existing_files(state, form)
-        field_values = DataLoaderHelpers.extract_dependency_values(state, form)
+
+        field_values =
+          state
+          |> DataLoaderHelpers.extract_dependency_values(form)
+          |> DataLoaderHelpers.put_search_values(state, form)
 
         state =
           State.update(state,

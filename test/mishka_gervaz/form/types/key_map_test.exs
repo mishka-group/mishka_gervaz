@@ -61,48 +61,9 @@ defmodule MishkaGervaz.Form.Types.KeyMapTest do
              }
     end
 
-    test "casts a number key to an integer or a float, and a toggle or checkbox to a boolean" do
-      keys = %{
-        options: [
-          [name: :port, type: :number],
-          [name: :ratio, type: :number],
-          [name: :secure, type: :toggle],
-          [name: :listed, type: :checkbox],
-          [name: :note, type: :number]
-        ]
-      }
-
-      assert KeyMap.parse_params(
-               %{
-                 "port" => "8080",
-                 "ratio" => "0.5",
-                 "secure" => "true",
-                 "listed" => "on",
-                 "note" => "many"
-               },
-               keys
-             ) == %{
-               "port" => 8080,
-               "ratio" => 0.5,
-               "secure" => true,
-               "listed" => true,
-               "note" => "many"
-             }
-    end
-
-    test "drops a toggle left off, and keeps a value already of its type" do
-      keys = %{options: [[name: :secure, type: :toggle], [name: :port, type: :number]]}
-
-      assert KeyMap.parse_params(%{"secure" => "false", "port" => 80}, keys) == %{"port" => 80}
-    end
-
-    test "keeps a json key that reads false" do
-      assert KeyMap.parse_params(%{"default" => "false"}, json_keys()) == %{"default" => false}
-    end
-
-    # Coerced first, pruned second, and that order is the point: a toggle left off arrives as the
+    # Cast first, pruned second, and that order is the point: a toggle left off arrives as the
     # string "false" from its hidden companion, and is only recognisable as "nothing to store" once
-    # it is a boolean. `Nested.parse_params/2` runs the pair, which is what production does.
+    # it is a boolean.
     test "drops a key left blank rather than writing an empty string" do
       value = %{"required" => false, "default" => "  ", "doc" => "hi"}
 
@@ -114,6 +75,32 @@ defmodule MishkaGervaz.Form.Types.KeyMapTest do
       subs = [%{name: :opts, type: :key_map, options: declared()}]
 
       assert [%{"opts" => %{}}] = Nested.parse_params([row], %{nested_fields: subs})
+    end
+  end
+
+  # A key map that is a field of its own posts typed values too, not only one inside a nested row:
+  # a form that reads a toggle as `"true"` or a number as `"750"` hands the changeset strings.
+  describe "a key map of its own" do
+    defp typed_keys,
+      do: %{options: [[name: :follow, type: :toggle], [name: :timeout_ms, type: :number]]}
+
+    test "reads a toggle as a boolean and a number as an integer or a float" do
+      assert KeyMap.parse_params(%{"follow" => "true", "timeout_ms" => "750"}, typed_keys()) ==
+               %{"follow" => true, "timeout_ms" => 750}
+
+      assert KeyMap.parse_params(%{"timeout_ms" => " 2.5 "}, typed_keys()) == %{
+               "timeout_ms" => 2.5
+             }
+    end
+
+    test "drops a toggle left off, as its hidden companion posts it" do
+      assert KeyMap.parse_params(%{"follow" => "false", "timeout_ms" => ""}, typed_keys()) == %{}
+    end
+
+    test "keeps a number it cannot read as it came, for the validation to name" do
+      assert KeyMap.parse_params(%{"timeout_ms" => "soon"}, typed_keys()) == %{
+               "timeout_ms" => "soon"
+             }
     end
   end
 

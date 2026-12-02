@@ -353,6 +353,9 @@ defmodule MishkaGervaz.Table.Web.Live do
 
           {state, true}
 
+        is_nil(url_state) ->
+          {existing_state, false}
+
         url_sync_pending? or UrlSync.matches_state?(url_state, existing_state) ->
           path_params = url_state[:path_params] || %{}
 

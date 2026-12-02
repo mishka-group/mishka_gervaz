@@ -9,11 +9,18 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandler do
   - `search` - Search options by term (debounced)
   - `focus` - Open dropdown and load initial options
   - `close_dropdown` - Close dropdown on click-away; the search box is drawn anew (`:drawn`), so
-    text typed into it and not picked is dropped and the box shows what the field holds
+    text typed into it and not picked is dropped and the box shows what the field holds. A shut
+    list changes nothing: the click-away fires on every click outside the select, and a redraw
+    there would close a native `<select>` of the same form that the click just opened
   - `select` - Single select (for :search mode)
   - `toggle` - Toggle selection (for :search_multi mode)
-  - `clear` - Clear all selections
-  - `load_more` - Load next page of options
+  - `clear` - Clear all selections; the search box keeps its place (`:drawn` is kept), so the
+    clear button of a search select can hand the focus back to it
+  - `load_more` - Load next page of options; a group the page before ended in goes on under the
+    one heading
+
+  A `:select` in `:search` mode (`MishkaGervaz.Form.Types.Field.Select.search?/1`) is handled here
+  as a relation in `:search` mode with no resource.
 
   ## Customization
 
@@ -143,8 +150,9 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandler do
   end
 
   def do_handle("close_dropdown", params, state, socket) do
-    with {:ok, field_atom, _field} <- get_field(params, state) do
-      current_opts = get_current_opts(state, field_atom)
+    with {:ok, field_atom, _field} <- get_field(params, state),
+         current_opts = get_current_opts(state, field_atom),
+         true <- Map.get(current_opts, :dropdown_open?, false) do
       selected_options = Map.get(current_opts, :selected_options, [])
 
       relation_options =
@@ -255,7 +263,8 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandler do
           has_more?: false,
           page: 1,
           selected_options: [],
-          dropdown_open?: false
+          dropdown_open?: false,
+          drawn: Map.get(get_current_opts(state, field_atom), :drawn, 0)
         })
 
       state =
@@ -293,7 +302,12 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandler do
         {:ok, options, has_more?} ->
           selected_options = Map.get(current_opts, :selected_options, [])
           filtered_new = reject_selected(selected_options, options)
-          merged = Map.get(current_opts, :options, []) ++ filtered_new
+
+          merged =
+            DataLoader.RelationLoader.append_page(
+              Map.get(current_opts, :options, []),
+              filtered_new
+            )
 
           socket =
             update_relation_state(

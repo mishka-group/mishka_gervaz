@@ -17,6 +17,7 @@ defmodule MishkaGervaz.Form.Web.Events.DependentPickersTest do
   @moduletag :capture_log
 
   import MishkaGervaz.Test.FormWebHelpers, only: [build_socket: 1]
+  import Phoenix.LiveViewTest, only: [render_component: 2]
 
   alias MishkaGervaz.Form.Web.{DataLoader, Events, Live, State}
   alias MishkaGervaz.Form.Web.DataLoader.RecordLoader
@@ -429,7 +430,7 @@ defmodule MishkaGervaz.Form.Web.Events.DependentPickersTest do
               options.version_id.selected_options} ==
                {[{"North", ctx.north.id}], [{"W1", ctx.w1.id}], [{"V1", ctx.v1.id}]}
 
-      assert options.workspace_id.options == []
+      refute Map.get(options.workspace_id, :dropdown_open?, false)
     end
 
     test "text typed into a search picker and left with a click away is dropped: the box shows what it holds",
@@ -452,11 +453,13 @@ defmodule MishkaGervaz.Form.Web.Events.DependentPickersTest do
       assert shown == "W1"
       assert box != typed, "the box is drawn anew, so the browser drops the typed text"
 
-      {:noreply, socket} =
+      # The list is shut now: a click away changes nothing, so the form is not drawn again (a
+      # redraw there closes a native select of the same form the click just opened).
+      {:noreply, again} =
         Events.handle("relation_close_dropdown", %{"filter" => "workspace_id"}, socket)
 
-      assert {"W1", other} = typed_box(socket)
-      assert other != box
+      assert again.assigns.form_state == socket.assigns.form_state
+      assert {"W1", ^box} = typed_box(again)
     end
   end
 
@@ -560,6 +563,37 @@ defmodule MishkaGervaz.Form.Web.Events.DependentPickersTest do
         refute Map.has_key?(field_values, :workspace_id), "#{event} left the workspace"
         refute Map.has_key?(field_values, :version_id), "#{event} left the version"
       end
+    end
+  end
+
+  describe "the clear button of a search picker" do
+    defp clear_button(socket, field) do
+      (&MishkaGervaz.Form.Web.Renderer.render/1)
+      |> render_component(%{form_state: socket.assigns.form_state})
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("#search-select-picker-entry-#{field} [data-role=gervaz-search-clear]")
+    end
+
+    test "is drawn while a field that is not required holds a pick, and sends the clear", ctx do
+      socket = create_form()
+      assert Enum.empty?(clear_button(socket, :region_id))
+
+      button = socket |> select(:region_id, ctx.north) |> clear_button(:region_id)
+
+      assert LazyHTML.attribute(button, "aria-label") == ["Clear"]
+      assert LazyHTML.attribute(button, "phx-click") == ["relation_clear"]
+      assert LazyHTML.attribute(button, "phx-value-filter") == ["region_id"]
+    end
+
+    test "is never drawn on a required field", ctx do
+      socket =
+        create_form()
+        |> select(:region_id, ctx.north)
+        |> select(:workspace_id, ctx.w1)
+        |> select(:version_id, ctx.v1)
+
+      assert socket.assigns.form_state.field_values[:version_id] == ctx.v1.id
+      assert Enum.empty?(clear_button(socket, :version_id))
     end
   end
 end

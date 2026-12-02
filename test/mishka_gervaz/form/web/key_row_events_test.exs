@@ -13,6 +13,7 @@ defmodule MishkaGervaz.Form.Web.KeyRowEventsTest do
   use ExUnit.Case, async: true
 
   import MishkaGervaz.Test.FormWebHelpers
+  import Phoenix.LiveViewTest, only: [render_component: 2]
 
   alias MishkaGervaz.Form.Types.Field.KeyList
   alias MishkaGervaz.Form.Web.Events
@@ -247,6 +248,80 @@ defmodule MishkaGervaz.Form.Web.KeyRowEventsTest do
         Map.new(Ash.Resource.Info.attributes(ConstrainedMapForm), &{&1.name, &1})
 
       MishkaGervaz.Form.Web.State.FieldBuilder.Default.build_field_config(field, attributes, %{})
+    end
+  end
+
+  # A row Add put in is blank until it is filled, and every keystroke on the way there is a validate.
+  # The row stays drawn through those, so the person filling it keeps their place; only a save drops
+  # it, and only if it is still blank then.
+  describe "a blank top-level key list row while the form is open" do
+    @user %{id: "user-1", role: :admin, site_id: nil}
+
+    defp creating do
+      socket = %Phoenix.LiveView.Socket{
+        assigns: %{__changed__: %{}, flash: %{}},
+        transport_pid: self()
+      }
+
+      {:ok, socket} =
+        MishkaGervaz.Form.Web.Live.update(
+          %{id: "constrained-map", resource: ConstrainedMapForm, current_user: @user},
+          socket
+        )
+
+      socket
+    end
+
+    defp send_event(socket, event, params) do
+      {:noreply, socket} = Events.handle(event, params, socket)
+      socket
+    end
+
+    defp drawn_rows(socket) do
+      render_component(&MishkaGervaz.Form.Web.Renderer.render/1, %{
+        form_state: socket.assigns.form_state
+      })
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query(~s(input[name^="form[links]["][name$="[platform]"]))
+      |> Enum.count()
+    end
+
+    test "stays drawn through a validate" do
+      socket = send_event(creating(), "add_nested", %{"field" => "links"})
+      assert drawn_rows(socket) == 1
+
+      blank = %{
+        "title" => "t",
+        "links" => %{"_empty" => "1", "0" => %{"platform" => "", "url" => ""}}
+      }
+
+      socket = send_event(socket, "validate", %{"form" => blank})
+
+      assert drawn_rows(socket) == 1
+    end
+
+    test "and a save stores only the rows that were filled" do
+      posted = %{
+        "title" => "blank row left at save",
+        "links" => %{
+          "_empty" => "1",
+          "0" => %{"platform" => "github", "url" => "https://gh"},
+          "1" => %{"platform" => "", "url" => ""}
+        }
+      }
+
+      creating()
+      |> send_event("add_nested", %{"field" => "links"})
+      |> send_event("add_nested", %{"field" => "links"})
+      |> send_event("validate", %{"form" => posted})
+      |> send_event("save", %{"form" => posted})
+
+      assert [saved] =
+               ConstrainedMapForm
+               |> Ash.read!()
+               |> Enum.filter(&(&1.title == "blank row left at save"))
+
+      assert saved.links == [%{"platform" => "github", "url" => "https://gh"}]
     end
   end
 end

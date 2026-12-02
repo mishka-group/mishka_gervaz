@@ -71,6 +71,7 @@ defmodule MishkaGervaz.Form.Web.Events do
     StepHandler,
     UploadHandler,
     RelationHandler,
+    KeyPickerHandler,
     HookRunner
   }
 
@@ -162,36 +163,15 @@ defmodule MishkaGervaz.Form.Web.Events do
   @doc false
   @spec do_handle(String.t(), map(), State.t(), Phoenix.LiveView.Socket.t()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
-  def do_handle("validate", params, state, socket) do
-    params =
-      params
-      |> sanitize_params(state.static.fields, state)
-      |> strip_empty_list_values()
-      |> decode_constrained_map_params(state.static.fields)
-
-    target = Map.get(params, "_target")
-
-    {params, forced_errors} =
-      case run_hook(state, :on_validate, [params, state]) do
-        {result, errors} when is_map(result) and is_map(errors) -> {result, errors}
-        result when is_map(result) -> {result, nil}
-        _ -> {params, nil}
-      end
-
-    state = clear_list_field_values(state)
-    {state, picked} = put_select_picks(state, params)
-
-    socket =
-      validation_handler(state).validate(state, params, socket, forced_errors, target)
-
-    new_socket =
-      socket
-      |> reload_dependents_of(picked)
-      |> search_typed(target, params)
-      |> clear_fixed_tabs()
-
-    {:noreply, new_socket}
+  def do_handle("validate", %{"_target" => ["_search_" <> name]} = params, state, socket)
+      when is_binary(name) do
+    case KeyPickerHandler.place(name, state) do
+      nil -> validate(params, state, socket)
+      place -> KeyPickerHandler.handle("search", params, place, state, socket)
+    end
   end
+
+  def do_handle("validate", params, state, socket), do: validate(params, state, socket)
 
   def do_handle("save", params, state, socket) do
     cond do
@@ -380,17 +360,19 @@ defmodule MishkaGervaz.Form.Web.Events do
     end
   end
 
-  def do_handle("relation_" <> action, params, state, socket)
-      when action in ["select", "toggle", "clear"] do
-    if settable_field?(params["filter"] || params["field"], state) do
-      relation_handler(state).handle(action, params, state, socket)
-    else
-      {:noreply, socket}
-    end
-  end
-
   def do_handle("relation_" <> action, params, state, socket) do
-    relation_handler(state).handle(action, params, state, socket)
+    filter = params["filter"] || params["field"]
+
+    cond do
+      place = KeyPickerHandler.place(filter, state) ->
+        KeyPickerHandler.handle(action, params, place, state, socket)
+
+      action in ["select", "toggle", "clear"] and not settable_field?(filter, state) ->
+        {:noreply, socket}
+
+      true ->
+        relation_handler(state).handle(action, params, state, socket)
+    end
   end
 
   def do_handle("upload_complete", %{"key" => upload_key}, state, socket) do
@@ -991,6 +973,39 @@ defmodule MishkaGervaz.Form.Web.Events do
 
   defp to_failed_step(socket, _state), do: socket
 
+  # The form's own change: the params sanitized and validated, a select's pick put into
+  # `field_values`, and the search box that sent it searched.
+  defp validate(params, state, socket) do
+    params =
+      params
+      |> sanitize_params(state.static.fields, state)
+      |> strip_empty_list_values()
+      |> decode_constrained_map_params(state.static.fields)
+
+    target = Map.get(params, "_target")
+
+    {params, forced_errors} =
+      case run_hook(state, :on_validate, [params, state]) do
+        {result, errors} when is_map(result) and is_map(errors) -> {result, errors}
+        result when is_map(result) -> {result, nil}
+        _ -> {params, nil}
+      end
+
+    state = clear_list_field_values(state)
+    {state, picked} = put_select_picks(state, params)
+
+    socket =
+      validation_handler(state).validate(state, params, socket, forced_errors, target)
+
+    new_socket =
+      socket
+      |> reload_dependents_of(picked)
+      |> search_typed(target, params)
+      |> clear_fixed_tabs()
+
+    {:noreply, new_socket}
+  end
+
   # A change sent from a relation picker's search box searches its list for the text in it, so
   # text that enters the box without a key press, pasted or filled in, narrows the list too.
   defp search_typed(socket, ["_search_" <> name], params) do
@@ -1014,8 +1029,9 @@ defmodule MishkaGervaz.Form.Web.Events do
 
   defp search_typed(socket, _target, _params), do: socket
 
-  defp searched_relation?(%{type: :relation, mode: mode, name: name}, typed)
-       when mode in [:search, :search_multi],
+  defp searched_relation?(%{type: type, mode: mode, name: name}, typed)
+       when (type == :relation and mode in [:search, :search_multi]) or
+              (type == :select and mode == :search),
        do: to_string(name) == typed
 
   defp searched_relation?(_field, _typed), do: false

@@ -202,6 +202,7 @@ defmodule MishkaGervaz.Table.Templates.Shared do
       <form
         id={"#{@static.stream_name}-filter"}
         phx-change="filter"
+        phx-submit="filter"
         phx-target={@myself}
         class="contents"
       >
@@ -429,6 +430,7 @@ defmodule MishkaGervaz.Table.Templates.Shared do
       :if={@filters != [] or @state.supports_archive}
       id={"#{@static.stream_name}-filter"}
       phx-change="filter"
+      phx-submit="filter"
       phx-target={@myself}
       class="space-y-[16px]"
     >
@@ -502,6 +504,7 @@ defmodule MishkaGervaz.Table.Templates.Shared do
           :if={@filters != []}
           id={"#{@static.stream_name}-filter"}
           phx-change="filter"
+          phx-submit="filter"
           phx-target={@myself}
           class="space-y-4 mt-4"
         >
@@ -579,6 +582,7 @@ defmodule MishkaGervaz.Table.Templates.Shared do
         :if={@filters != []}
         id={"#{@static.stream_name}-filter"}
         phx-change="filter"
+        phx-submit="filter"
         phx-target={@myself}
         class="contents"
       >

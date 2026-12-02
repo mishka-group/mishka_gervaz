@@ -741,6 +741,25 @@ defmodule MishkaGervaz.Table.Web.EventsTest do
       assert {:error, %Ash.Error.Invalid{}} = result
     end
 
+    test "a table that shows no :destroy row action deletes nothing, however the event is sent" do
+      [record | _] = create_test_data(BasicResource, 3)
+
+      socket =
+        BasicResource
+        |> init_loaded_state(master_user(), row_actions: [%{name: :show, type: :event}])
+        |> create_socket()
+
+      for {event, params} <- [
+            {"delete", %{"id" => record.id}},
+            {"destroy", %{"id" => record.id}},
+            {"row_action", %{"event" => "delete", "id" => record.id}}
+          ] do
+        assert {:noreply, ^socket} = Events.handle(event, params, socket)
+      end
+
+      assert {:ok, _kept} = Ash.get(BasicResource, record.id)
+    end
+
     test "sanitizes record id" do
       [record | _] = create_test_data(BasicResource, 3)
 
@@ -1818,6 +1837,18 @@ defmodule MishkaGervaz.Table.Web.EventsTest do
       Events.handle("delete", %{"id" => item!().id}, socket)
 
       assert flash!() =~ ~r/\AMove to trash failed: /
+    end
+
+    test "a table that shows no restore or permanent delete row action runs neither event" do
+      socket = refused_socket([row_action(:delete, :destroy, nil, "Delete")])
+
+      for event <- ["unarchive", "permanent_destroy"],
+          params <- [%{"id" => item!().id}, %{"event" => event, "id" => item!().id}] do
+        sent = if Map.has_key?(params, "event"), do: "row_action", else: event
+        assert {:noreply, ^socket} = Events.handle(sent, params, socket)
+      end
+
+      refute_received {:put_flash, :error, _message}
     end
 
     test "names the unarchive and permanent_destroy events by their row actions' labels" do

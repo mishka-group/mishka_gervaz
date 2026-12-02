@@ -623,6 +623,12 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   `:search_event` is the event a keyup sends, `"relation_search"` by default. A form passes `nil`:
   its search box sits inside the form, whose change searches for whatever enters the box, typed,
   pasted or filled in, so a keyup would search a second time.
+
+  `:clearable` (`false` by default) draws a clear button (×) at the end of the box while a value is
+  picked, the box is not disabled and nothing is loading: it sends `relation_clear` with the
+  `filter`, and the hook empties the box and moves the focus back to it. It reads "Clear" to a
+  screen reader and is as tall as the box, 44 px wide on a touch screen. A form passes it for a
+  field that is not required.
   """
   @impl true
   def search_select(assigns) do
@@ -672,10 +678,13 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:id, fn -> nil end)
       |> assign_new(:drawn, fn -> nil end)
       |> assign_new(:search_event, fn -> "relation_search" end)
+      |> assign_new(:clearable, fn -> false end)
       |> assign(:empty_text, empty_text(assigns))
 
     assigns =
-      assign(assigns, :listbox, "search-select-#{assigns.table_id}-#{assigns.filter_name}-list")
+      assigns
+      |> assign(:listbox, "search-select-#{assigns.table_id}-#{assigns.filter_name}-list")
+      |> assign(:clear?, assigns.clearable and current_value != "" and not disabled)
 
     ~H"""
     <div
@@ -707,6 +716,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           class={[
             @class,
             @icon && "ps-9 [unicode-bidi:plaintext]",
+            @clear? && "pe-9 pointer-coarse:pe-11",
             "w-full",
             @disabled && disabled_class()
           ]}
@@ -727,6 +737,18 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           :if={@loading? && !@disabled}
           class="absolute end-3 top-1/2 -translate-y-1/2 w-4 h-4 border-2 border-[#ecebe6] border-t-[#5b57d6] rounded-full animate-spin"
         />
+        <button
+          :if={@clear? && !@loading?}
+          type="button"
+          data-role="gervaz-search-clear"
+          aria-label={dgettext("mishka_gervaz", "Clear")}
+          class="absolute inset-y-0 end-0 grid w-9 place-items-center rounded-e-[11px] text-[#a8a5a0] transition-colors hover:text-[#1b1a18] focus-visible:text-[#1b1a18] pointer-coarse:w-11"
+          phx-click="relation_clear"
+          phx-target={@myself}
+          phx-value-filter={@filter_name}
+        >
+          <.render_icon name="hero-x-mark" class="size-4" />
+        </button>
       </div>
 
       <input type="hidden" name={@name} value={@current_value} />
@@ -879,6 +901,14 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
           this.el.addEventListener("click", show);
           this.listen();
+
+          this.el.addEventListener("click", (e) => {
+            if (!e.target.closest?.("[data-role=gervaz-search-clear]")) return;
+            const input = this.el.querySelector("input[role=combobox]");
+            if (!input) return;
+            input.value = "";
+            input.focus();
+          });
 
           this.el.addEventListener("click", (e) => {
             const pick = e.target.closest?.("[role=option]");
@@ -4841,9 +4871,11 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   It is drawn hidden and opens through `show_drawer/2`: render it with `show` (as
   `:if={@open?} show`, so it opens as it is drawn), or keep it rendered and run
   `show_drawer(id)` from a click. The close button and the backdrop run `hide_drawer/2` after
-  `:on_close`; Escape closes it too, unless `:confirm_close` is given. While a list of a select in
-  its body is open (`search_select/1`, `multi_select/1`), Escape closes only that list, wherever the
-  focus is (see `search_select/1`).
+  `:on_close`; Escape closes it too, unless `:confirm_close` is given, and first sends what the
+  focused field holds, so typing still waiting on its `phx-debounce` reaches the server before the
+  close does (a `Phoenix.LiveView.JS` blur on the field, which keeps the focus). While a list of a
+  select in its body is open (`search_select/1`, `multi_select/1`), Escape closes only that list,
+  wherever the focus is (see `search_select/1`).
 
   Opening it focuses the first field in its body, so what the reader types goes there at once; a
   body with no field takes the focus at its own top (`<id>-body-start`). An element in the body
@@ -4878,8 +4910,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     * `:confirm_close` - a question the close button and the backdrop ask first through
       `data-confirm`, such as "Discard your changes?" while the form in it holds changes (see
       `MishkaGervaz.Form.Web.Live`'s `notify_dirty`); `nil` closes at once
-    * `:request_close` - a `Phoenix.LiveView.JS` the close button, the backdrop and Escape run
-      instead of closing, such as `JS.push("close_editor")`, for a page that decides on the server
+    * `:request_close` - a `Phoenix.LiveView.JS`, or the name of an event to push, the close
+      button, the backdrop and Escape run instead of closing, such as `JS.push("close_editor")` or
+      `"close_editor"`, for a page that decides on the server
       whether the panel closes (it may ask "Discard your changes?" first) and then closes it with
       `hide_drawer/2` or takes it away; `nil` (the default) closes at once
     * `:class` - replaces the panel's width classes (`sm:w-[min(520px,100vw)]`)
@@ -5129,7 +5162,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         aria-modal="true"
         aria-labelledby={@title && @id <> "-title"}
         aria-describedby={@sub && @id <> "-sub"}
-        phx-window-keydown={is_nil(@confirm_close) && @close_js}
+        phx-window-keydown={is_nil(@confirm_close) && escape_js(@close_js, @id)}
         phx-key="escape"
         class={[
           "fixed inset-x-0 bottom-0 flex max-h-[88vh] flex-col bg-white shadow-[0_-12px_40px_rgba(20,18,26,.18)]",
@@ -5141,36 +5174,6 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           @class
         ]}
       >
-        <%!-- Escape closes the panel through the server, which asks first when a form in it holds
-        changes. A field's typing waits out its debounce before the server hears it, so an Escape
-        pressed right after typing would reach the server first and close as if nothing was typed.
-        On Escape this hook sends what the focused field holds (its blur flushes the debounce) and
-        gives it the focus back, before LiveView's window binding sends the close. --%>
-        <span
-          :if={is_nil(@confirm_close) and not is_nil(@close_js)}
-          id={@id <> "-flush"}
-          hidden
-          phx-hook=".PanelEscapeFlush"
-        ></span>
-        <script :type={Phoenix.LiveView.ColocatedHook} name=".PanelEscapeFlush">
-          export default {
-            mounted() {
-              this.escape = (e) => {
-                const panel = this.el.parentElement;
-                const field = document.activeElement;
-                if (e.key !== "Escape" || e.isComposing || panel.getClientRects().length === 0) return;
-                if (!field || !panel.contains(field) || !field.matches("input, textarea, select")) return;
-                field.blur();
-                field.focus();
-              };
-
-              window.addEventListener("keydown", this.escape, true);
-            },
-            destroyed() {
-              window.removeEventListener("keydown", this.escape, true);
-            }
-          }
-        </script>
         <div
           :if={@kind != :drawer}
           aria-hidden="true"
@@ -5331,6 +5334,17 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   defp open_js(:sheet, id), do: show_sheet(id)
   defp open_js(:window, id), do: show_window(id)
 
+  # Escape sends the panel's focused field first, then runs the close. A field's typing waits out
+  # its debounce before the server hears it, and a blur sends it at once, so the server knows the
+  # form holds changes when the close asks it. The blur is an event only, so the focus stays.
+  defp escape_js(event, id) when is_binary(event), do: escape_js(JS.push(event), id)
+
+  defp escape_js(%JS{} = close_js, id) do
+    "blur"
+    |> JS.dispatch(to: "#" <> id <> "-panel :is(input, textarea, select):focus", bubbles: false)
+    |> JS.concat(close_js)
+  end
+
   defp close_js(:drawer, on_close, id), do: hide_drawer(on_close, id)
   defp close_js(:sheet, on_close, id), do: hide_sheet(on_close, id)
   defp close_js(:window, on_close, id), do: hide_window(on_close, id)
@@ -5441,11 +5455,16 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           }
         </script>
         <.focus_wrap id={@id <> "-focus"}>
-          <h2 id={@id <> "-title"} class="text-[17px] font-semibold text-[#17161a]">{@title}</h2>
+          <h2
+            id={@id <> "-title"}
+            class="min-w-0 break-words text-[17px] font-semibold text-[#17161a] [overflow-wrap:anywhere]"
+          >
+            {@title}
+          </h2>
           <p
             :if={@body}
             id={@id <> "-body"}
-            class="mt-[7px] text-[12.5px] font-medium leading-[1.6] text-[#5c5a54]"
+            class="mt-[7px] min-w-0 break-words text-[12.5px] font-medium leading-[1.6] text-[#5c5a54] [overflow-wrap:anywhere]"
           >
             {@body}
           </p>

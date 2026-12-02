@@ -31,6 +31,9 @@ defmodule MishkaGervaz.Form.Types.Field.Nested do
   | `:key_map`            | each declared key cast, then blanks dropped                  |
   | `:key_list`           | each row cast and pruned, then empty rows dropped            |
 
+  A config that holds `keep_blank: true`, as a validate passes it, keeps a `:key_list` sub-field's
+  empty rows, so a row just added stays drawn while it is filled; a save drops them.
+
   Anything it cannot make sense of is left exactly as it came, and a value that is already the
   right type passes through untouched.
 
@@ -49,7 +52,7 @@ defmodule MishkaGervaz.Form.Types.Field.Nested do
   def parse_params(value, config) do
     case declarations(config) do
       [] -> value
-      declared -> coerce_rows(value, declared)
+      declared -> coerce_rows(value, keep_blank(declared, config))
     end
   end
 
@@ -78,6 +81,11 @@ defmodule MishkaGervaz.Form.Types.Field.Nested do
 
   defp coerce_row(row, _declared), do: row
 
+  @doc false
+  # A key map reads its toggle, checkbox and number keys with the same casts.
+  @spec cast_value(term(), map()) :: term()
+  def cast_value(value, sub), do: coerce(value, sub)
+
   # Casts a checkbox or toggle sub-field to a boolean. An absent key stays absent.
   defp coerce(value, %{type: type}) when type in [:checkbox, :toggle] do
     cond do
@@ -98,27 +106,21 @@ defmodule MishkaGervaz.Form.Types.Field.Nested do
     end
   end
 
-  # Casts a key map sub-field: each declared key is cast, then blanks are dropped.
+  # A key map sub-field: `KeyMap.parse_params/2` casts each declared key, then drops blanks.
   defp coerce(value, %{type: :key_map} = sub) when is_map(value) and not is_struct(value) do
     keys = MishkaGervaz.Form.Types.Field.KeyMap.keys(sub)
 
-    value
-    |> coerce_row(keys)
-    |> MishkaGervaz.Form.Types.Field.KeyMap.parse_params(%{keys: keys})
+    MishkaGervaz.Form.Types.Field.KeyMap.parse_params(value, %{keys: keys})
   end
 
-  # Casts a key list sub-field row by row, dropping rows left empty.
+  # Casts a key list sub-field row by row, dropping rows left empty unless a validate keeps them.
   defp coerce(value, %{type: :key_list} = sub) do
     keys = MishkaGervaz.Form.Types.Field.KeyMap.keys(sub)
 
     value
     |> MishkaGervaz.Form.Types.Field.KeyList.rows()
-    |> Enum.map(fn row ->
-      row
-      |> coerce_row(keys)
-      |> MishkaGervaz.Form.Types.Field.KeyMap.parse_params(%{keys: keys})
-    end)
-    |> Enum.reject(&(map_size(&1) == 0))
+    |> Enum.map(&MishkaGervaz.Form.Types.Field.KeyMap.parse_params(&1, %{keys: keys}))
+    |> MishkaGervaz.Form.Types.Field.KeyList.drop_blank(sub)
   end
 
   defp coerce(value, _sub), do: value
@@ -141,10 +143,10 @@ defmodule MishkaGervaz.Form.Types.Field.Nested do
     end
   end
 
-  @doc false
-  @spec cast_value(term(), map()) :: term()
-  def cast_value(value, %{type: type} = sub) when type in [:checkbox, :toggle, :number],
-    do: coerce(value, sub)
+  defp keep_blank(declared, %{keep_blank: true}),
+    do: Enum.map(declared, &Map.put(&1, :keep_blank, true))
+
+  defp keep_blank(declared, _config), do: declared
 
   defp declarations(config) when is_map(config), do: Map.get(config, :nested_fields, []) || []
   defp declarations(_config), do: []
