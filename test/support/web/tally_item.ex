@@ -65,7 +65,7 @@ defmodule MishkaGervaz.Test.Web.TallyItem do
   @moduledoc """
   The resource of `MishkaGervaz.Test.Web.TablePageLive`'s `/tally` table: a numbered list sorted by
   title, with a `:search` text filter on the title synced to the URL. Its realtime follows its own
-  changes under `tally_item:*` and, with `also`, the marks of
+  changes under `tally_item:*`, `tally_item:changed` among them, and, with `also`, the marks of
   `MishkaGervaz.Test.Web.TallyMark`, each of which reads the row of its `item_id` again if shown,
   and the badges of `MishkaGervaz.Test.Web.TallyBadge` with `slide_in true`, each of which reads
   the row of its `item_id` whether shown or not.
@@ -99,6 +99,7 @@ defmodule MishkaGervaz.Test.Web.TallyItem do
       realtime do
         prefix "tally_item"
         pubsub MishkaGervaz.Test.PubSub
+        events ["created", "updated", "destroyed", "changed"]
 
         also MishkaGervaz.Test.Web.TallyMark,
           rows: fn notification -> notification.data.item_id end

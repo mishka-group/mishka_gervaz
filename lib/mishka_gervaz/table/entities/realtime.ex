@@ -12,6 +12,7 @@ defmodule MishkaGervaz.Table.Entities.Realtime do
           enabled: boolean(),
           pubsub: module() | nil,
           prefix: String.t() | nil,
+          events: [String.t()],
           visible: (any(), any() -> boolean()) | nil,
           also: [MishkaGervaz.Table.Entities.Realtime.Also.t()],
           __spark_metadata__: map() | nil
@@ -20,6 +21,7 @@ defmodule MishkaGervaz.Table.Entities.Realtime do
   defstruct enabled: true,
             pubsub: nil,
             prefix: nil,
+            events: ["created", "updated", "destroyed"],
             visible: nil,
             also: [],
             __spark_metadata__: nil

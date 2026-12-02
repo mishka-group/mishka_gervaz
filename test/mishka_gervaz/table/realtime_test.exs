@@ -95,6 +95,34 @@ defmodule MishkaGervaz.Table.RealtimeTest do
              2
   end
 
+  test "a table subscribes to its own event names too, and a broadcast on one reads its row" do
+    item = Ash.create!(TallyItem, %{title: "a first"})
+    view = open()
+
+    changed = Ash.Seed.update!(item, %{title: "a changed elsewhere"})
+
+    Endpoint.broadcast("tally_item:changed", "changed", %Ash.Notifier.Notification{
+      resource: TallyItem,
+      action: Ash.Resource.Info.action(TallyItem, :update),
+      data: changed
+    })
+
+    settle(view)
+
+    assert has_element?(view, row(item), "a changed elsewhere")
+    assert heard?(view, 0)
+  end
+
+  describe "topics/3" do
+    test "a prefix's topics are its events, for every site and the user's own" do
+      assert Realtime.topics("automation:wait", %{site_id: "site-1"}, ["changed"]) ==
+               ["automation:wait:changed", "automation:wait:site-1:changed"]
+
+      assert Realtime.topics("post", nil) ==
+               ["post:created", "post:updated", "post:destroyed"]
+    end
+  end
+
   describe "forward/1" do
     setup do
       :ok = Realtime.follow("items", MishkaGervaz.Test.PubSub, ["tally_item"], [TallyItem], nil)

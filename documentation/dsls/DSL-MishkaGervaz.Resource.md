@@ -1958,6 +1958,7 @@ PubSub configuration for live updates.
 | [`enabled`](#mishka_gervaz-table-realtime-enabled){: #mishka_gervaz-table-realtime-enabled } | `boolean` | `true` | Enable realtime updates. |
 | [`pubsub`](#mishka_gervaz-table-realtime-pubsub){: #mishka_gervaz-table-realtime-pubsub } | `module` |  | PubSub module. |
 | [`prefix`](#mishka_gervaz-table-realtime-prefix){: #mishka_gervaz-table-realtime-prefix } | `String.t` |  | Topic prefix (e.g., "component" -> "component:created"). |
+| [`events`](#mishka_gervaz-table-realtime-events){: #mishka_gervaz-table-realtime-events } | `list(String.t)` | `["created", "updated", "destroyed"]` | The event names of the topics the table subscribes to, `prefix:<event>` and `prefix:<site_id>:<event>`, for a resource that publishes under words of its own (`publish_all :update, [:site_id, "changed"]`). |
 | [`visible`](#mishka_gervaz-table-realtime-visible){: #mishka_gervaz-table-realtime-visible } | `(any, any -> any)` |  | Function `fn record, user -> boolean` for filtering updates. |
 
 

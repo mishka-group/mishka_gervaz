@@ -958,12 +958,13 @@ defmodule MishkaGervaz.Table.Web.Live do
     realtime = Map.get(config, :realtime) || %{}
     pubsub = Map.get(realtime, :pubsub)
     prefix = Map.get(realtime, :prefix)
+    events = Map.get(realtime, :events) || Realtime.events()
 
     if Map.get(realtime, :enabled, false) and not is_nil(pubsub) do
       also = followed(state)
 
       prefixes =
-        [prefix | Enum.map(also, &followed_prefix/1)]
+        [prefix && {prefix, events} | Enum.map(also, &followed_prefix/1)]
         |> Enum.reject(&is_nil/1)
         |> Enum.uniq()
 

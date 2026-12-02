@@ -1,6 +1,7 @@
 # Changelog for MishkaGervaz 0.0.14
 
 ### Features:
+- A table's `realtime` takes `events`, the event names of the topics it subscribes to (`prefix:<event>` and `prefix:<site_id>:<event>`), for a resource that publishes under words of its own such as `publish_all :update, [:site_id, "changed"]`; the three Ash ones stay the default (`MishkaGervaz.Table.Realtime.topics/3`)
 - A page chooses the steps of a wizard or tabs form it mounts: `navigation` (`:sequential` or
   `:free`) in place of the resource's, so one resource is drawn as steps in order while a record is
   made and as free tabs once it exists; `step`, the step the form opens on, from a URL say, with the

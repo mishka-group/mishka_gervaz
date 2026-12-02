@@ -14,6 +14,17 @@ defmodule MishkaGervaz.Table.Dsl.Realtime do
         pubsub MyApp.Endpoint
       end
 
+  ## Event names of its own
+
+  A table subscribes to `prefix:created|updated|destroyed`. A resource that publishes under words
+  of its own (`publish_all :update, [:site_id, "changed"]`) names them with `events`; a broadcast
+  on one carries the Ash notification as any other does, and reads its row the same way.
+
+      realtime do
+        prefix "automation:wait"
+        events ["changed"]
+      end
+
   ## Following other resources
 
   A table whose rows show something of another resource, an order count on a customer row say,
@@ -78,6 +89,12 @@ defmodule MishkaGervaz.Table.Dsl.Realtime do
     prefix: [
       type: :string,
       doc: "Topic prefix (e.g., \"component\" -> \"component:created\")."
+    ],
+    events: [
+      type: {:list, :string},
+      default: ["created", "updated", "destroyed"],
+      doc:
+        "The event names of the topics the table subscribes to, `prefix:<event>` and `prefix:<site_id>:<event>`, for a resource that publishes under words of its own (`publish_all :update, [:site_id, \"changed\"]`)."
     ],
     visible: [
       type: {:fun, 2},

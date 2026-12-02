@@ -42,6 +42,17 @@ defmodule MishkaGervaz.DSL.RealtimeTest do
       assert rows.(%{data: %{item_id: "item-1"}}) == "item-1"
     end
 
+    test "a table's events are its own words, the three Ash ones unless it names others" do
+      assert ResourceInfo.table_config(Post).realtime.events == [
+               "created",
+               "updated",
+               "destroyed"
+             ]
+
+      assert ResourceInfo.table_config(MishkaGervaz.Test.Web.TallyItem).realtime.events ==
+               ["created", "updated", "destroyed", "changed"]
+    end
+
     test "is empty for a table that follows no other resource" do
       assert ResourceInfo.table_config(Post).realtime.also == []
     end
