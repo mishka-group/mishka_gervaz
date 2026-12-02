@@ -106,8 +106,11 @@ defmodule MishkaGervaz.Form.Types.Field.KeyMap do
   A key left blank is omitted from the stored map rather than written as `""`, and a toggle left
   off is omitted rather than written as `false`, so "not set" stays distinct from "set to nothing".
 
-  Values are cast to their declared type before they reach the changeset; see
-  `MishkaGervaz.Form.Types.Field.Nested`.
+  Each key is cast to its declared type before blanks are dropped, as a nested row's sub-fields
+  are (`MishkaGervaz.Form.Types.Field.Nested`): a `:toggle` or `:checkbox` key is a boolean, a
+  `:number` key an integer or a float, and a `:json` key the value its JSON spells. So a key map
+  posts `%{"timeout_ms" => 750, "follow" => true}`, whether it is a field of its own or a nested
+  row's.
 
   See `MishkaGervaz.Form.Behaviours.FieldType`, `MishkaGervaz.Form.Types.Field`, and
   `MishkaGervaz.Form.Types.Field.KeyList` for the repeating version.
@@ -125,9 +128,11 @@ defmodule MishkaGervaz.Form.Types.Field.KeyMap do
   def parse_params(value, config) when is_map(value) and not is_struct(value) do
     for key <- keys(config),
         raw = Map.get(value, to_string(key.name), Map.get(value, key.name)),
-        not blank?(raw),
+        not is_nil(raw),
+        cast = cast(raw, key),
+        not blank?(cast),
         into: %{},
-        do: {to_string(key.name), cast(raw, key)}
+        do: {to_string(key.name), cast}
   end
 
   def parse_params(value, _config), do: value
@@ -204,6 +209,13 @@ defmodule MishkaGervaz.Form.Types.Field.KeyMap do
   # A `:json` key is read as the `:json` field type reads its text (`MishkaGervaz.Form.Types.Field.Json`):
   # JSON becomes the value it spells, and text that is not JSON is kept as it came.
   defp cast(raw, %{type: :json}), do: MishkaGervaz.Form.Types.Field.Json.parse_params(raw, %{})
+
+  # A toggle, a checkbox or a number is read as a nested row reads it
+  # (`MishkaGervaz.Form.Types.Field.Nested`), so a key map posts `true` and `750`, not `"true"` and
+  # `"750"`, and a toggle left off is `false` and dropped.
+  defp cast(raw, %{type: type} = key) when type in [:checkbox, :toggle, :number],
+    do: MishkaGervaz.Form.Types.Field.Nested.cast_value(raw, key)
+
   defp cast(raw, _key), do: raw
 
   defp blank?(nil), do: true

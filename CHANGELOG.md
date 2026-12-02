@@ -242,6 +242,9 @@
   buttons until the body is scrolled (`MishkaGervaz.UIAdapters.Tailwind.search_select/1`,
   `multi_select/1`, `load_more_select/1`)
 
+### Fixes:
+- A key map that is a field of its own posts its toggles, checkboxes and numbers typed, as one inside a nested row does: `%{"follow" => true, "timeout_ms" => 750}`, not `"true"` and `"750"`, and a toggle left off is dropped instead of stored as `"false"`
+
 # Changelog for MishkaGervaz 0.0.13
 
 ### Features:

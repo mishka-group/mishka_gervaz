@@ -81,6 +81,11 @@ defmodule MishkaGervaz.Form.Types.Field.Nested do
 
   defp coerce_row(row, _declared), do: row
 
+  @doc false
+  # A key map reads its toggle, checkbox and number keys with the same casts.
+  @spec cast_value(term(), map()) :: term()
+  def cast_value(value, sub), do: coerce(value, sub)
+
   # Casts a checkbox or toggle sub-field to a boolean. An absent key stays absent.
   defp coerce(value, %{type: type}) when type in [:checkbox, :toggle] do
     cond do
@@ -101,13 +106,11 @@ defmodule MishkaGervaz.Form.Types.Field.Nested do
     end
   end
 
-  # Casts a key map sub-field: each declared key is cast, then blanks are dropped.
+  # A key map sub-field: `KeyMap.parse_params/2` casts each declared key, then drops blanks.
   defp coerce(value, %{type: :key_map} = sub) when is_map(value) and not is_struct(value) do
     keys = MishkaGervaz.Form.Types.Field.KeyMap.keys(sub)
 
-    value
-    |> coerce_row(keys)
-    |> MishkaGervaz.Form.Types.Field.KeyMap.parse_params(%{keys: keys})
+    MishkaGervaz.Form.Types.Field.KeyMap.parse_params(value, %{keys: keys})
   end
 
   # Casts a key list sub-field row by row, dropping rows left empty unless a validate keeps them.
@@ -116,11 +119,7 @@ defmodule MishkaGervaz.Form.Types.Field.Nested do
 
     value
     |> MishkaGervaz.Form.Types.Field.KeyList.rows()
-    |> Enum.map(fn row ->
-      row
-      |> coerce_row(keys)
-      |> MishkaGervaz.Form.Types.Field.KeyMap.parse_params(%{keys: keys})
-    end)
+    |> Enum.map(&MishkaGervaz.Form.Types.Field.KeyMap.parse_params(&1, %{keys: keys}))
     |> MishkaGervaz.Form.Types.Field.KeyList.drop_blank(sub)
   end
 
