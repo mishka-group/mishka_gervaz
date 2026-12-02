@@ -248,9 +248,11 @@ defmodule MishkaGervaz.Table.Web.RealtimeAlsoLiveTest do
 
     for topic <- [
           "tally_item:created",
+          "tally_item:changed",
           "tally_mark:created",
           "tally_mark:destroyed",
-          "tally_badge:updated"
+          "tally_badge:updated",
+          "tally_badge:changed"
         ] do
       assert [{pid, _meta}] = Registry.lookup(MishkaGervaz.Test.PubSub, topic)
       assert pid == view.pid

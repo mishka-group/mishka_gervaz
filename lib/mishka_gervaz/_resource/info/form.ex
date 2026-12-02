@@ -231,6 +231,12 @@ defmodule MishkaGervaz.Resource.Info.Form do
   def navigation(resource), do: map_get(layout(resource), :navigation, :sequential)
 
   @doc """
+  Whether a `:tabs` form with free tabs draws Next (`layout do free_next true end`).
+  """
+  @spec free_next?(module()) :: boolean()
+  def free_next?(resource), do: map_get(layout(resource), :free_next, false) == true
+
+  @doc """
   Get the persistence strategy for a resource form.
 
   Returns `:none`, `:ets`, or `:client_token`.

@@ -267,7 +267,7 @@ defmodule MishkaGervaz.Form.Transformers.BuildRuntimeConfig do
     domain_layout = domain_defaults[:layout]
 
     values =
-      [:columns, :mode, :navigation, :persistence, :responsive]
+      [:columns, :mode, :navigation, :free_next, :persistence, :responsive]
       |> Map.new(&{&1, get_opt(dsl_state, path, &1)})
 
     layout_entities = get_entities(dsl_state, path)
@@ -286,6 +286,7 @@ defmodule MishkaGervaz.Form.Transformers.BuildRuntimeConfig do
         mode: default_if_nil(values.mode, :standard),
         navigation:
           values.navigation || (domain_layout && domain_layout[:navigation]) || :sequential,
+        free_next: values.free_next == true,
         persistence:
           values.persistence || (domain_layout && domain_layout[:persistence]) || :none,
         responsive:

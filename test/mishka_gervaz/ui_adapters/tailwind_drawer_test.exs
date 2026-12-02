@@ -338,6 +338,141 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
     assert attr(doc, "#edit", "data-role") == ["gervaz-window"]
   end
 
+  defmodule GlyphAdapter do
+    @moduledoc false
+    use MishkaGervaz.Behaviours.UIAdapter
+
+    def icon(assigns) do
+      ~H"""
+      <svg data-glyph={@name} class={@class}></svg>
+      """
+    end
+  end
+
+  defp render_with(adapter, fun, assigns) do
+    assigns =
+      Map.merge(
+        %{__changed__: nil, id: "edit", inner_block: body(), title: "Edit product"},
+        assigns
+      )
+
+    adapter
+    |> apply(fun, [assigns])
+    |> rendered_to_string()
+    |> LazyHTML.from_fragment()
+  end
+
+  for fun <- [:drawer, :sheet, :window] do
+    test "an adapter's #{fun} draws its head's icon with the adapter's own icon/1" do
+      doc = render_with(GlyphAdapter, unquote(fun), %{icon: "flow"})
+
+      assert attr(doc, ~s|[data-role="gervaz-panel-tile"] svg|, "data-glyph") == ["flow"]
+      assert attr(doc, ~s|[data-role="gervaz-panel-tile"] svg|, "class") == ["size-[18px]"]
+    end
+  end
+
+  test "the stock window draws a hero icon name as before" do
+    doc = render(:window, %{icon: "hero-bolt"})
+
+    assert one(doc, ~s|[data-role="gervaz-panel-tile"] .hero-bolt|) |> Enum.count() == 1
+  end
+
+  test "a window's head, tile, icon, title, sub line, body and foot take their own classes" do
+    doc =
+      render_with(GlyphAdapter, :window, %{
+        icon: "flow",
+        sub: "Saved as a draft",
+        footer: actions_slot(),
+        head_class: "flex gap-[13px] px-6",
+        tile_class: "grid size-[42px] rounded-[13px]",
+        icon_class: "size-[19px]",
+        title_class: "text-[19px] font-semibold",
+        sub_class: "text-[12.5px]",
+        body_class: "px-6 py-5",
+        footer_class: "flex gap-2.5 bg-[#faf9f6] px-6"
+      })
+
+    classes = fn selector -> doc |> attr(selector, "class") |> hd() |> String.split() end
+
+    assert "gap-[13px]" in classes.(~s|[data-role="gervaz-panel-head"]|)
+    refute "border-b" in classes.(~s|[data-role="gervaz-panel-head"]|)
+    assert "size-[42px]" in classes.(~s|[data-role="gervaz-panel-tile"]|)
+    assert "bg-[#f2f1fc]" in classes.(~s|[data-role="gervaz-panel-tile"]|)
+    assert classes.(~s|[data-role="gervaz-panel-tile"] svg|) == ["size-[19px]"]
+    assert "text-[19px]" in classes.("#edit-title")
+    assert "text-[12.5px]" in classes.("#edit-sub")
+    assert "px-6" in classes.("#edit-body")
+    assert "overflow-y-auto" in classes.("#edit-body")
+    assert "bg-[#faf9f6]" in classes.(~s|[data-role="gervaz-panel-footer"]|)
+    refute "justify-end" in classes.(~s|[data-role="gervaz-panel-footer"]|)
+
+    for id <- ~w(edit-panel edit-title edit-sub edit-body edit-close) do
+      assert one(doc, "#" <> id) |> Enum.count() == 1
+    end
+
+    assert attr(doc, "#edit-panel", "aria-labelledby") == ["edit-title"]
+  end
+
+  for title <- ["Edit product", nil] do
+    test "a window's close button takes its class and draws its icon with the adapter's icon/1 (title #{inspect(title)})" do
+      doc =
+        render_with(GlyphAdapter, :window, %{
+          title: unquote(title),
+          close_class: "grid size-[34px] rounded-[10px] border",
+          close_icon: "x",
+          close_icon_class: "size-[15px]"
+        })
+
+      classes = doc |> attr("#edit-close", "class") |> hd() |> String.split()
+
+      assert "size-[34px]" in classes
+      refute "size-8" in classes
+      refute "size-11" in classes
+      assert attr(doc, "#edit-close svg", "data-glyph") == ["x"]
+      assert attr(doc, "#edit-close svg", "class") == ["size-[15px]"]
+      assert attr(doc, "#edit-close", "aria-label") == ["Close"]
+    end
+  end
+
+  test "a window's radius_class replaces its corners, its width unchanged" do
+    stock = render(:window, %{}) |> attr("#edit-panel", "class") |> hd() |> String.split()
+    assert "sm:rounded-[18px]" in stock
+
+    doc = render(:window, %{radius_class: "rounded-t-[20px] sm:rounded-[20px]"})
+    classes = doc |> attr("#edit-panel", "class") |> hd() |> String.split()
+
+    assert "sm:rounded-[20px]" in classes
+    refute Enum.any?(classes, &String.contains?(&1, "rounded-[18px]"))
+    refute "rounded-t-[18px]" in classes
+    assert "sm:w-[min(560px,calc(100vw-48px))]" in classes
+  end
+
+  test "a drawer keeps its own corners by default" do
+    classes = render(:drawer, %{}) |> attr("#edit-panel", "class") |> hd() |> String.split()
+    assert "sm:rounded-s-[18px]" in classes
+  end
+
+  test "a foot fills the row on a phone unless footer_fill is false" do
+    foot = fn assigns ->
+      render(:window, Map.put(assigns, :footer, actions_slot()))
+      |> attr(~s|[data-role="gervaz-panel-footer"]|, "class")
+      |> hd()
+      |> String.split()
+    end
+
+    assert "max-[640px]:[&>*]:flex-1" in foot.(%{})
+    assert "max-[640px]:[&>*]:min-h-[48px]" in foot.(%{})
+
+    kept = foot.(%{footer_fill: false})
+    refute "max-[640px]:[&>*]:flex-1" in kept
+    refute "max-[640px]:[&>*]:min-h-[48px]" in kept
+    assert "flex-none" in kept
+  end
+
+  test "a stock close button keeps its hero icon" do
+    assert one(render(:window, %{}), "#edit-close .hero-x-mark") |> Enum.count() == 1
+  end
+
   test "a window's class replaces its width" do
     [class] = attr(render(:window, %{class: "sm:w-[720px]"}), "#edit-panel", "class")
 

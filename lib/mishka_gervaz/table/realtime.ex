@@ -4,7 +4,8 @@ defmodule MishkaGervaz.Table.Realtime do
   `handle_info/2` for them.
 
   Each `MishkaGervaz.Table.Web.Live` with `realtime` subscribes the page's process to its topics
-  (`prefix:created|updated|destroyed`, and `prefix:<site_id>:...` for a user with a site), its own
+  (`prefix:created|updated|destroyed`, or the `events` it names, and `prefix:<site_id>:...` for a
+  user with a site), its own
   and those of the resources it follows with `also`, and notes itself in the process. A page puts
   the forwarder on its socket once:
 
@@ -35,6 +36,11 @@ defmodule MishkaGervaz.Table.Realtime do
 
   @tables :mishka_gervaz_realtime_tables
   @topics :mishka_gervaz_topics
+  @events ["created", "updated", "destroyed"]
+
+  @doc "The event names a table subscribes to unless its `realtime` names its own `events`."
+  @spec events() :: [String.t()]
+  def events, do: @events
 
   @typedoc "What a table follows: its topic prefixes and the resources of its notifications."
   @type followed :: %{prefixes: [String.t()], resources: [module()]}
@@ -86,15 +92,32 @@ defmodule MishkaGervaz.Table.Realtime do
   @doc """
   Subscribes the page's process to the topics of `prefixes` for `user`, each topic once however
   many tables follow it, and notes the table `table_id` as following them and `resources`, for
-  `forward/1`. The table calls it as it first connects.
+  `forward/1`. A prefix is a string, whose topics are `events/0`'s, or `{prefix, events}`. The
+  table calls it as it first connects.
   """
-  @spec follow(String.t(), module(), [String.t()], [module()], map() | nil) :: :ok
+  @spec follow(
+          String.t(),
+          module(),
+          [String.t() | {String.t(), [String.t()]}],
+          [module()],
+          map() | nil
+        ) ::
+          :ok
   def follow(table_id, pubsub, prefixes, resources, user) do
     prefixes
-    |> Enum.flat_map(&topics(&1, user))
+    |> Enum.flat_map(fn
+      {prefix, events} -> topics(prefix, user, events)
+      prefix -> topics(prefix, user)
+    end)
     |> Enum.each(&subscribe_once(pubsub, &1))
 
-    followed = %{prefixes: prefixes, resources: Enum.uniq(resources)}
+    names =
+      Enum.map(prefixes, fn
+        {prefix, _events} -> prefix
+        prefix -> prefix
+      end)
+
+    followed = %{prefixes: Enum.uniq(names), resources: Enum.uniq(resources)}
     Process.put(@tables, Map.put(tables(), table_id, followed))
     :ok
   end
@@ -106,18 +129,19 @@ defmodule MishkaGervaz.Table.Realtime do
   def tables, do: Process.get(@tables, %{})
 
   @doc """
-  The topics a table with `prefix` subscribes to for `user`: `prefix:created|updated|destroyed`,
-  and with them `prefix:<site_id>:...` for a user with a site.
+  The topics a table with `prefix` subscribes to for `user`: `prefix:<event>` for each of `events`
+  (`created`, `updated` and `destroyed` unless given), and with them `prefix:<site_id>:<event>`
+  for a user with a site.
   """
-  @spec topics(String.t(), map() | nil) :: [String.t()]
-  def topics(prefix, user) do
+  @spec topics(String.t(), map() | nil, [String.t()]) :: [String.t()]
+  def topics(prefix, user, events \\ @events) do
     scopes =
       case MishkaGervaz.Helpers.user_tenant(user) do
         site_id when is_binary(site_id) -> [prefix, "#{prefix}:#{site_id}"]
         _no_site -> [prefix]
       end
 
-    for scope <- scopes, event <- ["created", "updated", "destroyed"], do: "#{scope}:#{event}"
+    for scope <- scopes, event <- events, do: "#{scope}:#{event}"
   end
 
   defp heard(message, socket, halt?) do

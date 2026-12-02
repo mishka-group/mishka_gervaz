@@ -1958,6 +1958,7 @@ PubSub configuration for live updates.
 | [`enabled`](#mishka_gervaz-table-realtime-enabled){: #mishka_gervaz-table-realtime-enabled } | `boolean` | `true` | Enable realtime updates. |
 | [`pubsub`](#mishka_gervaz-table-realtime-pubsub){: #mishka_gervaz-table-realtime-pubsub } | `module` |  | PubSub module. |
 | [`prefix`](#mishka_gervaz-table-realtime-prefix){: #mishka_gervaz-table-realtime-prefix } | `String.t` |  | Topic prefix (e.g., "component" -> "component:created"). |
+| [`events`](#mishka_gervaz-table-realtime-events){: #mishka_gervaz-table-realtime-events } | `list(String.t)` | `["created", "updated", "destroyed"]` | The event names of the topics the table subscribes to, `prefix:<event>` and `prefix:<site_id>:<event>`, for a resource that publishes under words of its own (`publish_all :update, [:site_id, "changed"]`). |
 | [`visible`](#mishka_gervaz-table-realtime-visible){: #mishka_gervaz-table-realtime-visible } | `(any, any -> any)` |  | Function `fn record, user -> boolean` for filtering updates. |
 
 
@@ -1984,6 +1985,7 @@ Another resource whose notifications read some of the table's rows again.
 |------|------|---------|------|
 | [`rows`](#mishka_gervaz-table-realtime-also-rows){: #mishka_gervaz-table-realtime-also-rows .spark-required} | `(any -> any)` |  | Function `fn notification -> ids end` naming the table's rows to read again: an id, a list of ids, or `nil` for none. |
 | [`prefix`](#mishka_gervaz-table-realtime-also-prefix){: #mishka_gervaz-table-realtime-also-prefix } | `String.t` |  | Topic prefix the other resource publishes under (default: its `pub_sub` prefix). |
+| [`events`](#mishka_gervaz-table-realtime-also-events){: #mishka_gervaz-table-realtime-also-events } | `list(String.t)` | `["created", "updated", "destroyed"]` | The event names of the other resource's topics the table subscribes to. |
 | [`slide_in`](#mishka_gervaz-table-realtime-also-slide_in){: #mishka_gervaz-table-realtime-also-slide_in } | `boolean` | `false` | Read the rows `rows` names that the table does not show too: each the table's read returns slides in first, highlighted as a created row is, and one it does not return stays out. |
 
 
@@ -2608,7 +2610,7 @@ Define a form field.
 | [`nested_fields`](#mishka_gervaz-form-fields-field-nested_fields){: #mishka_gervaz-form-fields-field-nested_fields } | `list(any)` | `[]` | Fields for nested/embedded forms. |
 | [`add_label`](#mishka_gervaz-form-fields-field-add_label){: #mishka_gervaz-form-fields-field-add_label } | `String.t \| (-> any)` |  | Label for add button in array/nested/string_list fields. String or `fn -> gettext(...) end`. |
 | [`remove_label`](#mishka_gervaz-form-fields-field-remove_label){: #mishka_gervaz-form-fields-field-remove_label } | `String.t \| (-> any)` |  | Label for remove button in array/nested/string_list fields. String or `fn -> gettext(...) end`. |
-| [`row_label`](#mishka_gervaz-form-fields-field-row_label){: #mishka_gervaz-form-fields-field-row_label } | `atom \| (any -> any) \| (any, any -> any)` |  | What the head of each row of a `:key_list` field reads, in place of the row's number. A key's name, `row_label :currency`, reads that key's value, so a list of amounts shows "USD" and "EUR" rather than "1" and "2". Or `fn row -> label end`, or `fn row, index -> label end` with the row's index from 0; the row arrives with string keys, whether it was posted or read off a saved record. A row whose label is `nil` or blank, a row just added, reads "New" until its key is chosen; every row reads its number when `row_label` is not set. The label also names the row's group for a screen reader. See `MishkaGervaz.Form.Types.Field.KeyList.row_label/3`. |
+| [`row_label`](#mishka_gervaz-form-fields-field-row_label){: #mishka_gervaz-form-fields-field-row_label } | `atom \| (any -> any) \| (any, any -> any)` |  | What the head of each row of a `:key_list` or `:nested` field reads, in place of the row's number (a `:nested` row otherwise reads the field's name and number). A key's name, `row_label :currency`, reads that key's value, so a list of amounts shows "USD" and "EUR" rather than "1" and "2". Or `fn row -> label end`, or `fn row, index -> label end` with the row's index from 0; the row arrives with string keys, whether it was posted or read off a saved record. A row whose label is `nil` or blank, a row just added, reads "New" until its key is chosen; every row reads its number when `row_label` is not set. The label also names the row's group for a screen reader. See `MishkaGervaz.Form.Types.Field.KeyList.row_label/3`. |
 | [`visible`](#mishka_gervaz-form-fields-field-visible){: #mishka_gervaz-form-fields-field-visible } | `boolean \| (any -> any)` | `true` | Static or dynamic visibility. `fn state -> boolean() end`. |
 | [`restricted`](#mishka_gervaz-form-fields-field-restricted){: #mishka_gervaz-form-fields-field-restricted } | `boolean \| (any -> any)` | `false` | Restrict to master users with `true`, or decide with `fn state -> boolean() end`, whose `true` restricts it for every user, masters included, and whose `false` allows it for every user. |
 
@@ -2632,8 +2634,9 @@ UI/presentation configuration for the field.
 | [`description`](#mishka_gervaz-form-fields-field-ui-description){: #mishka_gervaz-form-fields-field-ui-description } | `String.t \| (-> any) \| (any -> any)` |  | Help text below the field, drawn under any field type. String, `fn -> gettext(...) end` for i18n, or `fn state -> text end` given the form state each time the field is drawn, so the help can name what the mount's `defaults` hold (`"Up to $12.00."`). |
 | [`note`](#mishka_gervaz-form-fields-field-ui-note){: #mishka_gervaz-form-fields-field-ui-note } | `String.t \| (-> any)` |  | Text beside a `:toggle` or `:checkbox` field's control, inside its label, so a click on it flips the control: what switching it on does. String or `fn -> gettext(...) end`. |
 | [`icon`](#mishka_gervaz-form-fields-field-ui-icon){: #mishka_gervaz-form-fields-field-ui-icon } | `String.t` |  | Icon name (e.g. hero icon). |
-| [`class`](#mishka_gervaz-form-fields-field-ui-class){: #mishka_gervaz-form-fields-field-ui-class } | `String.t` |  | Field CSS classes. |
-| [`wrapper_class`](#mishka_gervaz-form-fields-field-ui-wrapper_class){: #mishka_gervaz-form-fields-field-ui-wrapper_class } | `String.t` |  | Wrapper element CSS classes. |
+| [`class`](#mishka_gervaz-form-fields-field-ui-class){: #mishka_gervaz-form-fields-field-ui-class } | `String.t` |  | The classes of the field's control (its input, select, toggle…), in place of the `field_class` of the form's `presentation` `theme` and of the UI adapter's own. |
+| [`wrapper_class`](#mishka_gervaz-form-fields-field-ui-wrapper_class){: #mishka_gervaz-form-fields-field-ui-wrapper_class } | `String.t` |  | The classes of the field's wrapper, the box holding its label, control, errors and help, in place of the UI adapter's own (`field_wrapper/1`'s `:class`). |
+| [`label_class`](#mishka_gervaz-form-fields-field-ui-label_class){: #mishka_gervaz-form-fields-field-ui-label_class } | `String.t` |  | The classes of the field's label, in place of the `label_class` of the form's `presentation` `theme` and of the UI adapter's own. The rest of the field's wrapper is unchanged. |
 | [`debounce`](#mishka_gervaz-form-fields-field-ui-debounce){: #mishka_gervaz-form-fields-field-ui-debounce } | `integer` |  | Debounce milliseconds for validation. |
 | [`span`](#mishka_gervaz-form-fields-field-ui-span){: #mishka_gervaz-form-fields-field-ui-span } | `pos_integer` |  | Grid column span (1-4). |
 | [`rows`](#mishka_gervaz-form-fields-field-ui-rows){: #mishka_gervaz-form-fields-field-ui-rows } | `integer` |  | Number of rows for textarea. |
@@ -2886,8 +2889,9 @@ UI/presentation configuration for the field.
 | [`description`](#mishka_gervaz-form-fields-auto_fields-override-ui-description){: #mishka_gervaz-form-fields-auto_fields-override-ui-description } | `String.t \| (-> any) \| (any -> any)` |  | Help text below the field, drawn under any field type. String, `fn -> gettext(...) end` for i18n, or `fn state -> text end` given the form state each time the field is drawn, so the help can name what the mount's `defaults` hold (`"Up to $12.00."`). |
 | [`note`](#mishka_gervaz-form-fields-auto_fields-override-ui-note){: #mishka_gervaz-form-fields-auto_fields-override-ui-note } | `String.t \| (-> any)` |  | Text beside a `:toggle` or `:checkbox` field's control, inside its label, so a click on it flips the control: what switching it on does. String or `fn -> gettext(...) end`. |
 | [`icon`](#mishka_gervaz-form-fields-auto_fields-override-ui-icon){: #mishka_gervaz-form-fields-auto_fields-override-ui-icon } | `String.t` |  | Icon name (e.g. hero icon). |
-| [`class`](#mishka_gervaz-form-fields-auto_fields-override-ui-class){: #mishka_gervaz-form-fields-auto_fields-override-ui-class } | `String.t` |  | Field CSS classes. |
-| [`wrapper_class`](#mishka_gervaz-form-fields-auto_fields-override-ui-wrapper_class){: #mishka_gervaz-form-fields-auto_fields-override-ui-wrapper_class } | `String.t` |  | Wrapper element CSS classes. |
+| [`class`](#mishka_gervaz-form-fields-auto_fields-override-ui-class){: #mishka_gervaz-form-fields-auto_fields-override-ui-class } | `String.t` |  | The classes of the field's control (its input, select, toggle…), in place of the `field_class` of the form's `presentation` `theme` and of the UI adapter's own. |
+| [`wrapper_class`](#mishka_gervaz-form-fields-auto_fields-override-ui-wrapper_class){: #mishka_gervaz-form-fields-auto_fields-override-ui-wrapper_class } | `String.t` |  | The classes of the field's wrapper, the box holding its label, control, errors and help, in place of the UI adapter's own (`field_wrapper/1`'s `:class`). |
+| [`label_class`](#mishka_gervaz-form-fields-auto_fields-override-ui-label_class){: #mishka_gervaz-form-fields-auto_fields-override-ui-label_class } | `String.t` |  | The classes of the field's label, in place of the `label_class` of the form's `presentation` `theme` and of the UI adapter's own. The rest of the field's wrapper is unchanged. |
 | [`debounce`](#mishka_gervaz-form-fields-auto_fields-override-ui-debounce){: #mishka_gervaz-form-fields-auto_fields-override-ui-debounce } | `integer` |  | Debounce milliseconds for validation. |
 | [`span`](#mishka_gervaz-form-fields-auto_fields-override-ui-span){: #mishka_gervaz-form-fields-auto_fields-override-ui-span } | `pos_integer` |  | Grid column span (1-4). |
 | [`rows`](#mishka_gervaz-form-fields-auto_fields-override-ui-rows){: #mishka_gervaz-form-fields-auto_fields-override-ui-rows } | `integer` |  | Number of rows for textarea. |
@@ -3027,6 +3031,7 @@ Form layout configuration including chrome (header/footer/notices).
 | [`columns`](#mishka_gervaz-form-layout-columns){: #mishka_gervaz-form-layout-columns } | `1 \| 2 \| 3 \| 4` | `1` | Number of grid columns (1-4). |
 | [`mode`](#mishka_gervaz-form-layout-mode){: #mishka_gervaz-form-layout-mode } | `:standard \| :wizard \| :tabs` | `:standard` | Form layout mode. |
 | [`navigation`](#mishka_gervaz-form-layout-navigation){: #mishka_gervaz-form-layout-navigation } | `:sequential \| :free` | `:sequential` | Step navigation strategy. `:sequential` enforces order, `:free` allows jumping. |
+| [`free_next`](#mishka_gervaz-form-layout-free_next){: #mishka_gervaz-form-layout-free_next } | `boolean` | `false` | A `:tabs` form whose tabs open freely (`navigation :free`, from the layout or the page's mount) draws Next in its submit row, beside the submit button, on every tab but the last: it opens the next tab and saves nothing. Without it a free tabs form draws no Next. A page that draws its own buttons, with `submit={:external}`, opens the next tab with `MishkaGervaz.Form.Web.Live.next_step/2`. Only a `:tabs` form takes it. |
 | [`persistence`](#mishka_gervaz-form-layout-persistence){: #mishka_gervaz-form-layout-persistence } | `:none \| :ets \| :client_token` | `:none` | Where to persist step data between navigations. |
 | [`responsive`](#mishka_gervaz-form-layout-responsive){: #mishka_gervaz-form-layout-responsive } | `boolean` | `true` | Enable responsive layout adjustments. |
 
@@ -3349,10 +3354,10 @@ Theme configuration.
 
 | Name | Type | Default | Docs |
 |------|------|---------|------|
-| [`form_class`](#mishka_gervaz-form-presentation-theme-form_class){: #mishka_gervaz-form-presentation-theme-form_class } | `String.t` |  | Form element CSS classes. |
-| [`field_class`](#mishka_gervaz-form-presentation-theme-field_class){: #mishka_gervaz-form-presentation-theme-field_class } | `String.t` |  | Default field CSS classes. |
-| [`label_class`](#mishka_gervaz-form-presentation-theme-label_class){: #mishka_gervaz-form-presentation-theme-label_class } | `String.t` |  | Default label CSS classes. |
-| [`error_class`](#mishka_gervaz-form-presentation-theme-error_class){: #mishka_gervaz-form-presentation-theme-error_class } | `String.t` |  | Error message CSS classes. |
+| [`form_class`](#mishka_gervaz-form-presentation-theme-form_class){: #mishka_gervaz-form-presentation-theme-form_class } | `String.t` |  | The classes of the `<form>` element. Falls back to the domain's `theme` `form_class`. |
+| [`field_class`](#mishka_gervaz-form-presentation-theme-field_class){: #mishka_gervaz-form-presentation-theme-field_class } | `String.t` |  | The classes of every field's control (its input, select, toggle…), in place of the UI adapter's own; a field's `ui` `class` wins over it. Falls back to the domain's `theme` `field_class`. |
+| [`label_class`](#mishka_gervaz-form-presentation-theme-label_class){: #mishka_gervaz-form-presentation-theme-label_class } | `String.t` |  | The classes of every field's label, in place of the UI adapter's own (`field_wrapper/1`'s `:label_class`); a field's `ui` `label_class` wins over it. Falls back to the domain's `theme` `label_class`. |
+| [`error_class`](#mishka_gervaz-form-presentation-theme-error_class){: #mishka_gervaz-form-presentation-theme-error_class } | `String.t` |  | The classes of the box of a field's error messages (the UI adapter's `field_error/1` `:class`). Falls back to the domain's `theme` `error_class`. |
 | [`extra`](#mishka_gervaz-form-presentation-theme-extra){: #mishka_gervaz-form-presentation-theme-extra } | `map` | `%{}` | Template-specific theming options. |
 
 

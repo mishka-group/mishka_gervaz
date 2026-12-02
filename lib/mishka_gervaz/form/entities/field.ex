@@ -398,8 +398,8 @@ defmodule MishkaGervaz.Form.Entities.Field do
                 row_label: [
                   type: {:or, [:atom, {:fun, 1}, {:fun, 2}]},
                   doc: """
-                  What the head of each row of a `:key_list` field reads, in place of the row's
-                  number. A key's name, `row_label :currency`, reads that key's value, so a list of
+                  What the head of each row of a `:key_list` or `:nested` field reads, in place of
+                  the row's number (a `:nested` row otherwise reads the field's name and number). A key's name, `row_label :currency`, reads that key's value, so a list of
                   amounts shows "USD" and "EUR" rather than "1" and "2". Or `fn row -> label end`, or
                   `fn row, index -> label end` with the row's index from 0; the row arrives with
                   string keys, whether it was posted or read off a saved record. A row whose label
@@ -498,6 +498,7 @@ defmodule MishkaGervaz.Form.Entities.Field.Ui do
           icon: String.t() | nil,
           class: String.t() | nil,
           wrapper_class: String.t() | nil,
+          label_class: String.t() | nil,
           debounce: integer() | nil,
           span: pos_integer() | nil,
           rows: integer() | nil,
@@ -522,6 +523,7 @@ defmodule MishkaGervaz.Form.Entities.Field.Ui do
             icon: nil,
             class: nil,
             wrapper_class: nil,
+            label_class: nil,
             debounce: nil,
             span: nil,
             rows: nil,
@@ -562,11 +564,18 @@ defmodule MishkaGervaz.Form.Entities.Field.Ui do
     ],
     class: [
       type: :string,
-      doc: "Field CSS classes."
+      doc:
+        "The classes of the field's control (its input, select, toggle…), in place of the `field_class` of the form's `presentation` `theme` and of the UI adapter's own."
     ],
     wrapper_class: [
       type: :string,
-      doc: "Wrapper element CSS classes."
+      doc:
+        "The classes of the field's wrapper, the box holding its label, control, errors and help, in place of the UI adapter's own (`field_wrapper/1`'s `:class`)."
+    ],
+    label_class: [
+      type: :string,
+      doc:
+        "The classes of the field's label, in place of the `label_class` of the form's `presentation` `theme` and of the UI adapter's own. The rest of the field's wrapper is unchanged."
     ],
     debounce: [
       type: :integer,

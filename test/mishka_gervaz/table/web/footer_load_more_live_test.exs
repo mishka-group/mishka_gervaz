@@ -16,6 +16,7 @@ defmodule MishkaGervaz.Table.Web.FooterLoadMoreLiveTest do
   alias MishkaGervaz.Test.Web.{Branch, LedgerItem}
 
   @endpoint MishkaGervaz.Test.Web.Endpoint
+  @await 5_000
   @footer ~s|#items [data-role="gervaz-table-footer"]|
   @button ~s|#items [data-role="gervaz-table-footer"] [data-role="gervaz-load-more"]|
 
@@ -36,7 +37,7 @@ defmodule MishkaGervaz.Table.Web.FooterLoadMoreLiveTest do
 
   defp open do
     {:ok, view, _html} = live(build_conn(), "/ledger")
-    render_async(view)
+    render_async(view, @await)
     view
   end
 
@@ -62,13 +63,13 @@ defmodule MishkaGervaz.Table.Web.FooterLoadMoreLiveTest do
     assert shown(view) == 2
 
     view |> element(@button) |> render_click()
-    render_async(view)
+    render_async(view, @await)
 
     assert shown(view) == 4
     assert has_element?(view, "#counts", "4 of 5")
 
     view |> element(@button) |> render_click()
-    render_async(view)
+    render_async(view, @await)
 
     assert shown(view) == 5
     refute has_element?(view, @button)
@@ -79,7 +80,7 @@ defmodule MishkaGervaz.Table.Web.FooterLoadMoreLiveTest do
     view = open()
 
     view |> element("#older") |> render_click()
-    render_async(view)
+    render_async(view, @await)
 
     assert shown(view) == 4
   end

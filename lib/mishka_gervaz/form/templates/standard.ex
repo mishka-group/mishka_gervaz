@@ -54,7 +54,9 @@ defmodule MishkaGervaz.Form.Templates.Standard do
 
   A `:tabs` form draws its steps as tabs (`render_step_indicator/1`) and each step's container as
   the tab's panel, `"<id>-step-<name>"`. With `navigation :free` any tab opens and the submit row
-  holds the submit button on every tab, with no Back or Next; with `:sequential` the visited tabs
+  holds the submit button on every tab, with no Back or Next; with `free_next true` in the layout it
+  holds Next too, on every tab but the last, a plain button that opens the next tab
+  (`next_submits: false` to the adapter's `step_navigation`). With `:sequential` the visited tabs
   open, every tab once the record is saved, and the submit row is a wizard's.
 
   ## In a drawer, a sheet or a window
@@ -200,6 +202,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
           <.form
             for={@state.form}
             id={@static.id <> "-form"}
+            class={get_in_map(@static, [:theme, :form_class])}
             phx-mounted={panel_focus_js(@static.id <> "-form")}
             phx-change="validate"
             phx-submit="save"
@@ -333,21 +336,68 @@ defmodule MishkaGervaz.Form.Templates.Standard do
     form = assigns.state.form
     label = get_ui_label(field)
 
-    errors =
+    {key_errors, errors} =
       assigns.state.errors
       |> Map.get(field.name, [])
-      |> Enum.map(&MishkaGervaz.Errors.label_message(&1, label))
+      |> Enum.split_with(&match?({_key, _message}, &1))
+
+    {key_errors, errors} = place_key_errors(field, key_errors, errors, assigns.state)
 
     assigns =
       assigns
       |> assign(:field_config, field)
       |> assign(:form_field, form[field.name])
       |> assign(:label, label)
-      |> assign(:errors, errors)
+      |> assign(:errors, Enum.map(errors, &MishkaGervaz.Errors.label_message(&1, label)))
+      |> assign(:key_errors, key_errors)
       |> assign(:ui, assigns.static.ui_adapter)
 
     render_field_by_type(assigns)
   end
+
+  # An error on one key of a map field (`{key, message}`, see
+  # `MishkaGervaz.Form.Web.Events.SubmitHandler.format_form_errors/1`) is drawn under that key's
+  # input in a `:key_map` field, joined to the key's label, and handed to a field type of its own
+  # that draws its keys as `:key_errors`. Any other field shows it with its own errors, joined to
+  # the key's name.
+  defp place_key_errors(%{type: type} = field, key_errors, errors, state)
+       when type == :key_map or (is_atom(type) and not is_nil(type)) do
+    if keyed?(type),
+      do: {placed_key_errors(field, key_errors, state), errors},
+      else: {%{}, errors ++ named_key_errors(key_errors)}
+  end
+
+  defp place_key_errors(_field, key_errors, errors, _state),
+    do: {%{}, errors ++ named_key_errors(key_errors)}
+
+  # A `:key_map`, and a field type of its own whose `key_errors?/0` says it draws each key's errors.
+  defp keyed?(:key_map), do: true
+
+  defp keyed?(type),
+    do: MishkaGervaz.Helpers.exports?(type, :key_errors?, 0) and type.key_errors?() == true
+
+  defp placed_key_errors(field, key_errors, state) do
+    labels =
+      Map.new(MishkaGervaz.Form.Types.Field.KeyMap.keys(field, state), fn key ->
+        {to_string(key.name),
+         translate_text(key.label || MishkaGervaz.Helpers.humanize(key.name))}
+      end)
+
+    Enum.reduce(key_errors, %{}, fn {key, message}, acc ->
+      name = to_string(key)
+      labelled = MishkaGervaz.Errors.label_message(message, labels[name] || humanize_key(key))
+      Map.update(acc, name, [labelled], &(&1 ++ [labelled]))
+    end)
+  end
+
+  defp named_key_errors(key_errors) do
+    Enum.map(key_errors, fn {key, message} ->
+      MishkaGervaz.Errors.label_message(message, humanize_key(key))
+    end)
+  end
+
+  defp humanize_key(key),
+    do: key |> to_string() |> String.replace("_", " ") |> String.capitalize()
 
   @doc """
   One group through the UI adapter's `field_group`, or nothing when none of its fields is shown.
@@ -1020,6 +1070,8 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       assigns
       |> assign_new(:label_id, fn -> nil end)
       |> assign_new(:drawn, fn -> opened(assigns) end)
+      |> assign_new(:key_errors, fn -> %{} end)
+      |> assign_new(:error_class, fn -> nil end)
       |> assign_new(:picker, fn -> nil end)
 
     ~H"""
@@ -1047,6 +1099,13 @@ defmodule MishkaGervaz.Form.Templates.Standard do
           @drawn,
           @picker
         )}
+        <.dynamic_component
+          :if={Map.get(@key_errors, to_string(key.name), []) != []}
+          module={@ui}
+          function={:field_error}
+          errors={Map.get(@key_errors, to_string(key.name))}
+          {(@error_class && %{class: @error_class}) || %{}}
+        />
       </div>
     </div>
     """
@@ -1454,7 +1513,8 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       |> assign(:show_cancel, show_cancel)
       |> assign(:submit_disabled, submit_disabled)
       |> assign(:cancel_disabled, cancel_disabled)
-      |> assign(:show_step_nav, stepwise?(assigns.static))
+      |> assign(:stepwise?, stepwise?(assigns.static))
+      |> assign(:free_next?, free_next?(assigns.static))
       |> assign(:last_step?, last_step?(assigns))
       |> assign(:first_step?, first_step?(assigns))
       |> assign(:alternatives, alternatives_for(assigns.static, state, submit_disabled))
@@ -1503,7 +1563,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         </button>
 
         <.dynamic_component
-          :if={@show_step_nav}
+          :if={@stepwise?}
           module={@ui}
           function={:step_navigation}
           can_go_back={not @first_step?}
@@ -1512,7 +1572,17 @@ defmodule MishkaGervaz.Form.Templates.Standard do
           phx_target={@myself}
         />
 
-        <span :if={@show_submit and (not @show_step_nav or @last_step?)} class="relative flex">
+        <.dynamic_component
+          :if={@free_next? and not @last_step?}
+          module={@ui}
+          function={:step_navigation}
+          can_go_back={false}
+          is_last_step={false}
+          next_submits={false}
+          phx_target={@myself}
+        />
+
+        <span :if={@show_submit and (not @stepwise? or @last_step?)} class="relative flex">
           <button
             type="submit"
             disabled={@submit_disabled}
@@ -1621,6 +1691,11 @@ defmodule MishkaGervaz.Form.Templates.Standard do
   defp stepwise?(%{layout_mode: :wizard}), do: true
   defp stepwise?(%{layout_mode: :tabs, layout_navigation: navigation}), do: navigation != :free
   defp stepwise?(_static), do: false
+
+  defp free_next?(%{layout_mode: :tabs, layout_navigation: :free, layout_free_next?: true}),
+    do: true
+
+  defp free_next?(_static), do: false
 
   defp alternatives_for(%{submit_alternatives: alternatives}, %{mode: :create}, false)
        when is_list(alternatives),
@@ -1743,7 +1818,11 @@ defmodule MishkaGervaz.Form.Templates.Standard do
     form_field = assigns.form_field
     label = assigns.label
     errors = assigns.errors
-    assigns = assign(assigns, :label_id, form_field.id <> "-label")
+
+    assigns =
+      assigns
+      |> assign(:label_id, form_field.id <> "-label")
+      |> assign(:wrapper_classes, wrapper_classes(field, assigns.static))
 
     if field_disabled?(field, assigns.state) do
       is_loading = relation_loading?(field, assigns.state)
@@ -1770,6 +1849,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         description={@wrapper_description}
         errors={@wrapper_errors}
         required={@wrapper_required}
+        {@wrapper_classes}
       >
         <div
           :if={@is_loading}
@@ -1812,12 +1892,35 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         description={@wrapper_description}
         errors={@wrapper_errors}
         required={@wrapper_required}
+        {@wrapper_classes}
       >
         {@rendered_input}
       </.dynamic_component>
       """
     end
   end
+
+  # The classes a field's wrapper is given: its `ui` `wrapper_class` as the wrapper's, its `ui`
+  # `label_class`, else the form's `theme` `label_class`, as its label's, and the `theme`
+  # `error_class` as its error messages'. Each is left out when not set, so the adapter's own
+  # default stands.
+  defp wrapper_classes(field, static) do
+    label_class =
+      get_in_map(field, [:ui, :label_class]) || get_in_map(static, [:theme, :label_class])
+
+    [
+      class: get_in_map(field, [:ui, :wrapper_class]),
+      label_class: label_class,
+      error_class: get_in_map(static, [:theme, :error_class])
+    ]
+    |> Enum.reject(fn {_key, value} -> is_nil(value) end)
+    |> Map.new()
+  end
+
+  # The classes of a field's control: its `ui` `class`, else the form's `theme` `field_class`;
+  # `nil` leaves the adapter's own.
+  defp control_class(field, static),
+    do: get_in_map(field, [:ui, :class]) || get_in_map(static, [:theme, :field_class])
 
   @grouped_controls [:string_list, :key_map, :key_list, :nested, :choice_cards, :segmented]
   @typed_types ~w(text email url tel number textarea)a
@@ -1921,6 +2024,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       |> put_present(:rows, get_in_map(field, [:ui, :rows]))
       |> put_present(:dir, get_in_map(field, [:ui, :extra, :dir]))
       |> put_present(:maxlength, Map.get(field, :max_length))
+      |> put_present(:class, control_class(field, assigns.static))
 
     case type do
       :password ->
@@ -2289,6 +2393,8 @@ defmodule MishkaGervaz.Form.Templates.Standard do
     |> assign(:held, ((is_map(held) and not is_struct(held)) && held) || %{})
     |> assign(:input_name, form_field.name)
     |> assign(:input_id, form_field.id)
+    |> assign(:key_errors, assigns[:key_errors] || %{})
+    |> assign(:error_class, get_in_map(assigns.static, [:theme, :error_class]))
     |> assign(:picker, key_picker(field, assigns))
     |> key_map_inputs()
   end
@@ -2398,8 +2504,17 @@ defmodule MishkaGervaz.Form.Templates.Standard do
     """
   end
 
-  defp entry_title(name, :array, index), do: "#{entry_name(name)} #{index + 1}"
-  defp entry_title(name, _mode, _index), do: entry_name(name)
+  # A row's head: the field's `row_label`, given the row and its index, when it has one; else the
+  # field's name and, for a list, the row's number.
+  defp entry_title(%{row_label: row_label}, _mode, index, row) when not is_nil(row_label),
+    do: MishkaGervaz.Form.Types.Field.KeyList.row_label(row_label, entry_row(row), index)
+
+  defp entry_title(%{name: name}, :array, index, _row), do: "#{entry_name(name)} #{index + 1}"
+  defp entry_title(%{name: name}, _mode, _index, _row), do: entry_name(name)
+
+  defp entry_row(%Phoenix.HTML.Form{} = form), do: form.params || %{}
+  defp entry_row(%{} = row), do: row
+  defp entry_row(_row), do: %{}
 
   defp entry_name(name), do: translate_text(Phoenix.Naming.humanize(name))
 
@@ -2430,7 +2545,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
     <div class="space-y-[10px]" role={@label_id && "group"} aria-labelledby={@label_id}>
       <.inputs_for :let={nested_form} field={@state.form[@nested_field.name]}>
         <.nested_card
-          title={entry_title(@nested_field.name, @nested_mode, nested_form.index)}
+          title={entry_title(@nested_field, @nested_mode, nested_form.index, nested_form)}
           removable={@removable?}
           remove_label={@remove_label}
           path={nested_form.name}
@@ -2479,7 +2594,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
     <div class="space-y-[10px]" role={@label_id && "group"} aria-labelledby={@label_id}>
       <.nested_card
         :for={{idx, entry, errors} <- @entries}
-        title={entry_title(@nested_field.name, :array, idx)}
+        title={entry_title(@nested_field, :array, idx, entry)}
         removable={@removable?}
         remove_label={@remove_label}
         field={to_string(@nested_field.name)}

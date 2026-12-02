@@ -194,6 +194,7 @@ defmodule MishkaGervaz.Table.Transformers.BuildRuntimeConfig do
           enabled: default_if_nil(defaults[:enabled], false),
           pubsub: defaults[:pubsub],
           prefix: nil,
+          events: MishkaGervaz.Table.Realtime.events(),
           visible: nil,
           also: []
         }
@@ -203,8 +204,13 @@ defmodule MishkaGervaz.Table.Transformers.BuildRuntimeConfig do
           enabled: default_if_nil(entity.enabled, default_if_nil(defaults[:enabled], true)),
           pubsub: entity.pubsub || defaults[:pubsub],
           prefix: entity.prefix,
+          events: entity.events || MishkaGervaz.Table.Realtime.events(),
           visible: entity.visible,
-          also: Enum.map(entity.also || [], &Map.take(&1, [:resource, :rows, :prefix, :slide_in]))
+          also:
+            Enum.map(
+              entity.also || [],
+              &Map.take(&1, [:resource, :rows, :prefix, :slide_in, :events])
+            )
         }
     end
   end

@@ -34,12 +34,29 @@ defmodule MishkaGervaz.DSL.RealtimeTest do
                  resource: MishkaGervaz.Test.Web.TallyMark,
                  rows: rows,
                  prefix: nil,
-                 slide_in: false
+                 slide_in: false,
+                 events: ["created", "updated", "destroyed"]
                },
-               %{resource: MishkaGervaz.Test.Web.TallyBadge, prefix: nil, slide_in: true}
+               %{
+                 resource: MishkaGervaz.Test.Web.TallyBadge,
+                 prefix: nil,
+                 slide_in: true,
+                 events: ["created", "updated", "destroyed", "changed"]
+               }
              ] = config.realtime.also
 
       assert rows.(%{data: %{item_id: "item-1"}}) == "item-1"
+    end
+
+    test "a table's events are its own words, the three Ash ones unless it names others" do
+      assert ResourceInfo.table_config(Post).realtime.events == [
+               "created",
+               "updated",
+               "destroyed"
+             ]
+
+      assert ResourceInfo.table_config(MishkaGervaz.Test.Web.TallyItem).realtime.events ==
+               ["created", "updated", "destroyed", "changed"]
     end
 
     test "is empty for a table that follows no other resource" do

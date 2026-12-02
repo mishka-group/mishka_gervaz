@@ -164,6 +164,7 @@ defmodule MishkaGervaz.Form.Web.State do
       :notices,
       submit_visible?: true,
       submit_external?: false,
+      layout_free_next?: false,
       submit_alternatives: []
     ]
 
@@ -190,6 +191,7 @@ defmodule MishkaGervaz.Form.Web.State do
             layout_mode: :standard | :wizard | :tabs,
             layout_columns: 1 | 2 | 3 | 4,
             layout_navigation: :sequential | :free,
+            layout_free_next?: boolean(),
             header: map() | nil,
             footer: map() | nil,
             notices: list(map()),
@@ -379,6 +381,13 @@ defmodule MishkaGervaz.Form.Web.State do
       do: nav
 
     def get_layout_navigation(_config), do: :sequential
+
+    @doc """
+    Whether free tabs draw Next (`free_next true` in the form's `layout`).
+    """
+    @spec get_layout_free_next(map()) :: boolean()
+    def get_layout_free_next(%{layout: %{free_next: true}}), do: true
+    def get_layout_free_next(_config), do: false
 
     @doc """
     The `uploads do upload … end` entries declared on the resource, or `[]`.
@@ -909,6 +918,7 @@ defmodule MishkaGervaz.Form.Web.State do
           layout_mode: StateHelpers.get_layout_mode(config),
           layout_columns: StateHelpers.get_layout_columns(config),
           layout_navigation: StateHelpers.get_layout_navigation(config),
+          layout_free_next?: StateHelpers.get_layout_free_next(config),
           header: StateHelpers.get_header(config),
           footer: StateHelpers.get_footer(config),
           notices: StateHelpers.get_notices(config)

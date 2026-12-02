@@ -65,6 +65,8 @@ defmodule MishkaGervaz.Form.Web.Live do
   - `step` - the step a wizard or tabs form opens on. See "Steps the page chooses".
   - `notify_step` - `true` sends the page `{:form_step, id, step}` each time a wizard or tabs form
     moves to another step. See "Steps the page chooses".
+  - `submit` - `:external` draws no submit row, for a page that draws its own buttons, in a
+    window's footer say. See "Buttons the page draws".
   - `notify_busy` - `true` sends the page `{:form_busy, id, action}` for each save (`:submit`) or
     Next (`:next_step`) the form does not run because it is reading its record again. See "Opening
     a form again".
@@ -160,6 +162,28 @@ defmodule MishkaGervaz.Form.Web.Live do
 
       def handle_info({:form_step, "post-form", step}, socket),
         do: {:noreply, push_patch(socket, to: ~p"/posts/\#{socket.assigns.post_id}?step=\#{step}")}
+
+  ## Buttons the page draws
+
+  A form mounted with `submit={:external}` draws no submit row. The page draws its buttons where
+  it wants them, such as one bar in the footer of the UI adapter's `window/1` holding a note,
+  Cancel, Next and the save. The save is a submit button naming the form, `"<id>-form"`, with its
+  `form` attribute. Next of a `:tabs` form with `navigation :free` is `next_step/2`, which opens the
+  next tab and saves nothing; `step_after/2` names that tab, `nil` on the last one, so Next is drawn
+  only while there is one. The page learns the tab the form is on with `notify_step={true}`:
+
+      <:footer>
+        <p class="me-auto">A draft costs nothing.</p>
+        <button :if={Live.step_after(MyApp.Post, @step)} type="button" phx-click={Live.next_step("post-form")}>
+          Next
+        </button>
+        <button type="submit" form="post-form-form">Create</button>
+      </:footer>
+
+      def handle_info({:form_step, "post-form", step}, socket),
+        do: {:noreply, assign(socket, :step, step)}
+
+  A form that draws its own submit row draws this Next too when its layout says `free_next true`.
 
   ## Unsaved changes
 
@@ -345,6 +369,30 @@ defmodule MishkaGervaz.Form.Web.Live do
   @spec put_values(String.t(), map()) :: :ok
   def put_values(id, values) when is_binary(id) and is_map(values),
     do: send_update(__MODULE__, id: id, put_values: values)
+
+  @doc """
+  The JS command that opens the next tab of the `:tabs` form with this component `id` whose tabs
+  open freely, saving nothing; on the last tab it does nothing. For a Next the page draws itself,
+  see "Buttons the page draws". It pushes the form's `next_step` event to `"<id>-form-wrapper"`.
+  """
+  @spec next_step(JS.t(), String.t()) :: JS.t()
+  def next_step(js \\ %JS{}, id) when is_binary(id),
+    do: JS.push(js, "next_step", target: "#" <> id <> "-form-wrapper")
+
+  @doc """
+  The name of the step after `step` in the form of `resource`, the first step's when `step` is
+  `nil`, as a form that has not told the page its step yet is on its first; `nil` on the last step.
+  `step` may be its name's string, as a URL carries it.
+  """
+  @spec step_after(module(), atom() | String.t() | nil) :: atom() | nil
+  def step_after(resource, step) do
+    names = resource |> Info.steps() |> Enum.map(& &1.name)
+    shown = Enum.find(names, List.first(names), &(to_string(&1) == to_string(step)))
+
+    names
+    |> Enum.drop_while(&(&1 != shown))
+    |> Enum.at(1)
+  end
 
   @impl true
   def mount(socket) do

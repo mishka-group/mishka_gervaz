@@ -271,4 +271,27 @@ defmodule MishkaGervaz.Form.Templates.StandardNestedRenderTest do
       assert html =~ ~s|name="form[slots][0][attrs][_empty]"|
     end
   end
+
+  describe "a nested row's head" do
+    defp rows_form do
+      ConstrainedMapForm
+      |> AshPhoenix.Form.for_create(:create, forms: [auto?: false])
+      |> AshPhoenix.Form.validate(%{"title" => "t", "slots" => %{"0" => %{"name" => "inner"}}})
+      |> to_form([])
+    end
+
+    test "reads the field's row_label, given the row and its index" do
+      field =
+        ConstrainedMapForm
+        |> FormInfo.field(:slots)
+        |> Map.put(:row_label, fn row, index -> "Slot #{index + 1}: #{row["name"]}" end)
+
+      assert render_form(field, rows_form()) =~ "Slot 1: inner"
+    end
+
+    test "reads the field's name and the row's number without one" do
+      html = render_form(FormInfo.field(ConstrainedMapForm, :slots), rows_form())
+      assert html =~ "Slots 1"
+    end
+  end
 end

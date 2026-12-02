@@ -106,5 +106,25 @@ defmodule MishkaGervaz.Form.Behaviours.FieldType do
   """
   @callback default_ui() :: map()
 
-  @optional_callbacks [validate: 2, parse_params: 2, sanitize: 2, default_ui: 0]
+  @doc """
+  `true` when `render/2` draws one input per key of a map, as a `:key_map` does, and draws each
+  key's errors under it.
+
+  An error the action adds on one key, worded as Ash words an error inside a map
+  (`field: :url, path: [:settings]`, or `field: "url"`), then reaches `render/2` in
+  `assigns.key_errors`, a map from the key's name as a string to its messages, each joined to the
+  key's label from `options` (`MishkaGervaz.Form.Types.Field.KeyMap.keys/2`), and is not drawn
+  under the whole field. A type that leaves it out, or returns `false`, has such errors drawn
+  under the whole field, each joined to its key's name. Draw one with the adapter's `field_error`:
+
+      <MishkaGervaz.Helpers.dynamic_component
+        :if={@key_errors[row.name]}
+        module={@module}
+        function={:field_error}
+        errors={@key_errors[row.name]}
+      />
+  """
+  @callback key_errors?() :: boolean()
+
+  @optional_callbacks [validate: 2, parse_params: 2, sanitize: 2, default_ui: 0, key_errors?: 0]
 end

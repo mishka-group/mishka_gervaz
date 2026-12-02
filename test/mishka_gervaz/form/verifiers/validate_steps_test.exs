@@ -399,4 +399,59 @@ defmodule MishkaGervaz.Form.Verifiers.ValidateStepsTest do
       assert output =~ "Spark.Error.DslError"
     end
   end
+
+  describe "negative: free_next outside tabs mode" do
+    test "emits DslError" do
+      unique_id = System.unique_integer([:positive])
+
+      code = """
+      defmodule MishkaGervaz.Test.WizardFreeNext#{unique_id} do
+        use Ash.Resource,
+          domain: MishkaGervaz.Test.Domain,
+          extensions: [MishkaGervaz.Resource],
+          data_layer: Ash.DataLayer.Ets
+
+        attributes do
+          uuid_primary_key :id
+          attribute :title, :string, allow_nil?: false, public?: true
+        end
+
+        actions do
+          defaults [:read, :destroy, create: :*, update: :*]
+        end
+
+        mishka_gervaz do
+          form do
+            fields do
+              field :title, :text
+            end
+
+            groups do
+              group :main do
+                fields [:title]
+              end
+            end
+
+            layout do
+              mode :wizard
+              free_next true
+
+              step :first do
+                groups [:main]
+              end
+            end
+          end
+        end
+      end
+      """
+
+      output =
+        ExUnit.CaptureIO.capture_io(:stderr, fn ->
+          Code.compile_string(code)
+        end)
+
+      assert output =~ "`free_next true` is valid only with `:tabs` mode"
+      assert output =~ "Spark.Error.DslError"
+    end
+  end
 end

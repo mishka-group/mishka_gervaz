@@ -101,6 +101,22 @@ defmodule MishkaGervaz.Form.Types.Field.KeyMap do
   map or a list is shown as JSON, and what is typed is read as JSON when it is JSON (`{}`, `[1]`,
   `5`, `true`) and kept as text when it is not (`medium`).
 
+  ## An error on one key
+
+  An error the action adds on one key, worded as Ash words an error inside a map, on the key with
+  the map as its path, is drawn under that key's own input, joined to the key's label ("Address
+  must start with http"), while typing with `live_errors true` and after a refused save:
+
+      Ash.Changeset.add_error(changeset,
+        Ash.Error.Changes.InvalidAttribute.exception(
+          field: :url,
+          path: [:settings],
+          message: "must start with http"
+        )
+      )
+
+  An error on the field itself (`field: :settings`) is drawn under the whole field.
+
   ## Blank keys are dropped
 
   A key left blank is omitted from the stored map rather than written as `""`, and a toggle left

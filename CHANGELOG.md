@@ -1,6 +1,7 @@
 # Changelog for MishkaGervaz 0.0.14
 
 ### Features:
+- A table's `realtime` takes `events`, the event names of the topics it subscribes to (`prefix:<event>` and `prefix:<site_id>:<event>`), for a resource that publishes under words of its own such as `publish_all :update, [:site_id, "changed"]`, and each `also` takes its own `events` the same way; the three Ash ones stay the default (`MishkaGervaz.Table.Realtime.topics/3`)
 - Inside Mishka CMS, MishkaGervaz needs no Gettext config: with no `:gettext_backend` of its own, it
   translates through `MishkaCmsCore.Gettext` once the site names its catalog with
   `config :mishka_cms_core, :gettext_backend`, and through `MishkaGervaz.Gettext` outside Mishka CMS
@@ -66,6 +67,39 @@
   open list reads with no option: `ui do empty_text "No categories yet" end`, or
   `fn -> gettext(...) end`, translated as its placeholder is, "No records found" when not set. The
   adapter's `search_select/1`, `multi_select/1` and `load_more_select/1` take it as `:empty_text`
+- A drawer, sheet or window draws its head's `:icon` through the UI adapter's own `icon/1`, given
+  as `:ui`, so an adapter with its own icon set has its names drawn in the tile; an adapter made
+  with `use MishkaGervaz.Behaviours.UIAdapter` passes itself. Its head, tile, icon, title, sub
+  line, body and foot take `:head_class`, `:tile_class`, `:icon_class`, `:title_class`,
+  `:sub_class`, `:body_class` and `:footer_class`, so an adapter draws its own head (a larger tile
+  and title, say) and a footer bar with `assign_new/3` before `super/1`, keeping the stock ids,
+  roles, `show_window/2`, `hide_window/2` and Escape handling
+  (`MishkaGervaz.UIAdapters.Tailwind.window/1`)
+- A `:tabs` form whose tabs open freely draws Next with `free_next true` in its `layout`: it
+  stands beside the submit button on every tab but the last, opens the next tab and saves nothing.
+  The adapter's `step_navigation/1` draws it with `next_submits: false`, a plain button sending
+  `next_step`; a `free_next` on a form that is not `:tabs` is refused at compile time. A page that
+  mounts the form with `submit={:external}` and draws its own buttons, one bar in a window's
+  `:footer` with a note, Cancel, Next and its submit button say, opens the next tab with
+  `MishkaGervaz.Form.Web.Live.next_step/2` and draws Next while
+  `MishkaGervaz.Form.Web.Live.step_after/2` names a tab
+- A field's label takes its own classes without the rest of its wrapper changing: a field's `ui`
+  `label_class`, else the `label_class` of the form's (or the domain's) `presentation` `theme`,
+  which was declared and never drawn, else the UI adapter's own. The adapter's `field_wrapper/1`
+  takes `:label_class`, so an adapter sets its own label with `assign_new/3` before `super/1`
+- A drawer, sheet or window takes `:close_class` for its close button, and draws the button's icon,
+  `:close_icon` (`"hero-x-mark"`) with `:close_icon_class`, through the adapter's `icon/1`
+  (`MishkaGervaz.UIAdapters.Tailwind.window/1`)
+- A drawer, sheet or window takes `:radius_class` for its corners, in place of the stock ones, so
+  an adapter rounds them its own way without forcing a class over them; `:class` still sets its
+  width (`MishkaGervaz.UIAdapters.Tailwind.window/1`)
+- A drawer, sheet or window takes `footer_fill: false` to leave its foot's children as drawn on a
+  phone; by default, as before, below 640px each grows to share the row and stands at least 48px
+  tall (`MishkaGervaz.UIAdapters.Tailwind.window/1`)
+- The tabs of a `:tabs` form take `:tab_class` for their shape and type, the current tab's
+  underline colour kept (`MishkaGervaz.UIAdapters.Tailwind.step_indicator/1`), and a field's help
+  text takes `:description_class` (`MishkaGervaz.UIAdapters.Tailwind.field_wrapper/1`); an adapter
+  sets each with `assign_new/3` before `super/1`
 - A `:select` field with `mode :search` is drawn and works as a relation's search picker over its
   own `options`, a list or a function as a native select takes, for a list too long for a native
   select such as countries or currencies: the same `search_select/1` and `.SearchSelect` hook, a
@@ -241,6 +275,26 @@
   Save; a `:search_multi` field's new chip is scrolled into view too, instead of sitting under those
   buttons until the body is scrolled (`MishkaGervaz.UIAdapters.Tailwind.search_select/1`,
   `multi_select/1`, `load_more_select/1`)
+- The tab strip of a `:tabs` form draws its line as an inset shadow at its own bottom and its tabs
+  no longer reach a pixel below it, so the strip no longer scrolls up and down and shows no stray
+  scrollbar beside its tabs; the current tab's underline still covers the line
+  (`MishkaGervaz.UIAdapters.Tailwind.step_indicator/1`)
+- A form field's `ui` `wrapper_class`, declared and documented but never drawn, is given to the UI
+  adapter's `field_wrapper/1` as the wrapper's `:class`, in place of its own
+- An error on one key of a `:key_map` field, worded as Ash words an error inside a map
+  (`field: :url, path: [:settings]`), is drawn under that key's own input, joined to the key's
+  label, while typing and after a refused save. Before, it showed nothing while typing and, after a
+  save, showed under the whole field named after the field, so a page had to put the key's name into
+  the message itself (`MishkaGervaz.Form.Web.Events.SubmitHandler.format_form_errors/1`)
+- The `presentation` `theme` options that were declared and never drawn are drawn: `form_class` on
+  the `<form>`, `field_class` on every field's control in place of the UI adapter's classes, and
+  `error_class` on the box of a field's error messages (`field_error/1`'s `:class`, given through
+  `field_wrapper/1`'s new `:error_class`); a field's `ui` `class`, never drawn either, is its
+  control's and wins over `field_class`
+- An error on a key named by a string (`field: "url", path: [:settings]`) is drawn under that
+  key's input too, and a field type of its own that draws a map's keys says `key_errors?/0` to
+  get each key's errors in `assigns.key_errors` and draw them under the key, rather than under the
+  whole field (`MishkaGervaz.Form.Behaviours.FieldType`)
 
 # Changelog for MishkaGervaz 0.0.13
 

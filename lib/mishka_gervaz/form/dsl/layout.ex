@@ -18,6 +18,16 @@ defmodule MishkaGervaz.Form.Dsl.Layout do
   users jump) and step state is held according to `persistence`
   (`:none`, `:ets`, or `:client_token`).
 
+  Free tabs save from any tab and draw no Next, unless the layout says
+  `free_next true`: then Next stands beside the submit button on every tab
+  but the last, and opens the next tab.
+
+      layout do
+        mode :tabs
+        navigation :free
+        free_next true
+      end
+
   ## Example — standard layout
 
       layout do
@@ -98,6 +108,12 @@ defmodule MishkaGervaz.Form.Dsl.Layout do
       type: {:in, [:sequential, :free]},
       default: :sequential,
       doc: "Step navigation strategy. `:sequential` enforces order, `:free` allows jumping."
+    ],
+    free_next: [
+      type: :boolean,
+      default: false,
+      doc:
+        "A `:tabs` form whose tabs open freely (`navigation :free`, from the layout or the page's mount) draws Next in its submit row, beside the submit button, on every tab but the last: it opens the next tab and saves nothing. Without it a free tabs form draws no Next. A page that draws its own buttons, with `submit={:external}`, opens the next tab with `MishkaGervaz.Form.Web.Live.next_step/2`. Only a `:tabs` form takes it."
     ],
     persistence: [
       type: {:in, [:none, :ets, :client_token]},

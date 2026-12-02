@@ -44,6 +44,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
   import MishkaGervaz.Helpers,
     only: [
+      dynamic_component: 1,
       normalize_options: 1,
       normalize_selected_values: 1,
       resolve_bulk_confirm: 2,
@@ -3146,7 +3147,15 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     * `:label_id` - the label's own id, for a control that names itself with `aria-labelledby`
     * `:errors` - error messages, rendered below the input
     * `:description` - help text, rendered below the errors
-    * `:class` - extra wrapper classes
+    * `:class` - the wrapper's classes (`flex flex-col gap-[7px]`)
+    * `:label_class` - the label's classes (`block text-[10.5px] font-bold text-[#8a877f]`); the
+      form gives it from a field's `ui` `label_class` or its `theme` `label_class`. An adapter sets
+      its own default with `assign_new(assigns, :label_class, fn -> ... end)` before `super/1`,
+      and the rest of the wrapper stays the stock one
+    * `:description_class` - the help text's classes (`text-[11.5px] font-medium leading-[1.5]
+      text-[#8a877f]`)
+    * `:error_class` - the classes of its error messages' box, given to `field_error/1` as its
+      `:class`; the form gives it from its `theme` `error_class`, and `nil` keeps `field_error/1`'s
   """
   @impl true
   def field_wrapper(assigns) do
@@ -3159,6 +3168,11 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:errors, fn -> [] end)
       |> assign_new(:description, fn -> nil end)
       |> assign_new(:class, fn -> "flex flex-col gap-[7px]" end)
+      |> assign_new(:label_class, fn -> "block text-[10.5px] font-bold text-[#8a877f]" end)
+      |> assign_new(:error_class, fn -> nil end)
+      |> assign_new(:description_class, fn ->
+        "text-[11.5px] font-medium leading-[1.5] text-[#8a877f]"
+      end)
 
     has_errors = assigns.errors != []
     assigns = assign(assigns, :has_errors, has_errors)
@@ -3168,7 +3182,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       <label
         :if={@label}
         id={@label_id}
-        class="block text-[10.5px] font-bold text-[#8a877f]"
+        class={@label_class}
         for={@field_name}
       >
         {@label}
@@ -3177,11 +3191,11 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       <div class={[@has_errors && "rounded-[11px] ring-1 ring-[#f0dcd8]"]}>
         {render_slot(@inner_block)}
       </div>
-      <.field_error :if={@has_errors} errors={@errors} />
+      <.field_error :if={@has_errors} errors={@errors} {error_class(@error_class)} />
       <p
         :if={@description}
         data-role="gervaz-field-description"
-        class="text-[11.5px] font-medium leading-[1.5] text-[#8a877f]"
+        class={@description_class}
       >
         {@description}
       </p>
@@ -3249,6 +3263,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     """
   end
 
+  defp error_class(nil), do: %{}
+  defp error_class(class), do: %{class: class}
+
   defp present(text) when text in [nil, ""], do: nil
   defp present(text), do: text
 
@@ -3271,12 +3288,20 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     * `:id` - the form's id: each tab is `<id>-tab-<step>` and controls the panel `<id>-step-<step>`
     * `:navigable` - the names of the steps the reader may open; the others are disabled
     * `:target` - the form's LiveComponent, which `goto_step` is sent to
+    * `:tab_class` - each tab's shape and type (`inline-flex … border-b-2 px-[14px] py-[10px]
+      text-[12.5px] font-semibold`); the current tab's underline colour and the others' colours
+      stay. An adapter sets it with `assign_new/3` before `super/1`
 
   The current tab is `aria-selected`; a tab whose step holds an error carries a dot in the error
   colour. The strip, `<id>-tabs`, scrolls sideways when its tabs are wider than it, on a phone say,
   and a small hook scrolls it as the form moves so the current tab is always in view
   (`Phoenix.LiveView.JS` has no command that scrolls an element into view). It scrolls the strip
   alone, never the page.
+
+  The strip's line under the tabs is an inset shadow at its own bottom, and the current tab's
+  underline is drawn over it. Every tab stays inside the strip, so the strip never scrolls up and
+  down and shows no scrollbar beside its tabs. A `:class` replaces the strip's classes, its line
+  among them.
   """
   @impl true
   def step_indicator(%{tabs: true} = assigns) do
@@ -3287,7 +3312,10 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:navigable, fn -> [] end)
       |> assign_new(:target, fn -> nil end)
       |> assign_new(:class, fn ->
-        "flex gap-1 overflow-x-auto border-b border-[#ecebe6]"
+        "flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_#ecebe6]"
+      end)
+      |> assign_new(:tab_class, fn ->
+        "inline-flex flex-none items-center gap-2 border-b-2 px-[14px] py-[10px] text-[12.5px] font-semibold transition-colors max-[640px]:min-h-11"
       end)
 
     ~H"""
@@ -3332,7 +3360,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         phx-value-step={step.name}
         phx-target={@target}
         class={[
-          "-mb-px inline-flex flex-none items-center gap-2 border-b-2 px-[14px] py-[10px] text-[12.5px] font-semibold transition-colors max-[640px]:min-h-11",
+          @tab_class,
           "disabled:cursor-not-allowed disabled:opacity-50",
           if(step.name == @current_step,
             do: "border-[#5b57d6] text-[#1b1a18]",
@@ -3411,6 +3439,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     * `:can_go_back` - draw Back, which sends `prev_step`
     * `:is_last_step` - draw no Next: the form's own submit button follows on the last step
     * `:can_advance` - Next is enabled
+    * `:next_submits` - `true` (the default): Next is the form's submit button. `false`: Next is a
+      plain button sending `next_step` to `:phx_target`, as free tabs draw it beside their own
+      submit button (`free_next true`), so it opens the next tab and saves nothing
     * `:prev_label`, `:next_label` - the buttons' labels, "Back" and "Next" by default
     * `:next_loading_label` - what Next reads while it runs, "Working…" by default; Back reads
       "Working…" too (see `working/1`)
@@ -3429,6 +3460,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:can_go_back, fn -> false end)
       |> assign_new(:can_advance, fn -> true end)
       |> assign_new(:is_last_step, fn -> false end)
+      |> assign_new(:next_submits, fn -> true end)
       |> assign_new(:prev_label, fn -> dgettext("mishka_gervaz", "Back") end)
       |> assign_new(:next_label, fn -> dgettext("mishka_gervaz", "Next") end)
       |> assign_new(:next_loading_label, fn -> dgettext("mishka_gervaz", "Working…") end)
@@ -3454,8 +3486,10 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
       <button
         :if={!@is_last_step}
-        type="submit"
+        type={if @next_submits, do: "submit", else: "button"}
         data-role="gervaz-step-next"
+        phx-click={!@next_submits && "next_step"}
+        phx-target={!@next_submits && @phx_target}
         disabled={!@can_advance}
         class={[primary_button_class(@can_advance), @working_class]}
       >
@@ -4863,7 +4897,11 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       its body `<id>-body`, the body's top `<id>-body-start` and its close button `<id>-close`
     * `:show` - open it as it is drawn
     * `:title` - the heading at its top
-    * `:icon` - a heroicon name drawn in a tile before the title, such as `"hero-receipt-percent"`
+    * `:icon` - an icon name drawn in a tile before the title, such as `"hero-receipt-percent"`,
+      through the `icon/1` of `:ui`
+    * `:ui` - the UI adapter whose `icon/1` draws `:icon`; this module when not given. An adapter
+      made with `use MishkaGervaz.Behaviours.UIAdapter` passes itself, so a name from its own icon
+      set is drawn in the tile
     * `:tone` - the tile's colours: `:info` (the default), `:ok`, `:warn`, `:danger` or `:mute`
     * `:sub` - a line under the title, such as the record's number and owner; the dialog is
       described by it
@@ -4887,7 +4925,59 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     * `:actions` - an optional slot of buttons; drawn in the foot unless `:actions_at` is `:head`
     * `:actions_at` - `:foot` (the default), the row pinned under the body, or `:head`, beside
       the close button
-    * `:footer` - an optional slot pinned under the body, before the foot's actions
+    * `:footer` - an optional slot pinned under the body, before the foot's actions. Its children
+      stand in one row, so a page can put a note, Cancel, Next and its submit button in one bar
+      (see "A footer bar")
+
+  ## The look of the head, body and foot
+
+  Each class below replaces the stock classes of one part, and every part keeps its ids, roles and
+  behaviour, so an adapter draws its own head without copying the panel:
+
+    * `:head_class` - the head row holding the tile, the title and the close button
+    * `:tile_class` - the tile's size and shape (`grid size-10 flex-none place-items-center
+      rounded-[12px]`); its colours still come from `:tone`
+    * `:icon_class` - the icon in the tile (`size-[18px]`)
+    * `:title_class` - the title
+    * `:sub_class` - the sub line
+    * `:body_class` - the body's padding (`px-5 py-5`); its scrolling stays. Keep a top padding of
+      `1.25rem` (`py-5` or `pt-5`): the body's focus point stands in it
+    * `:footer_class` - the foot row
+    * `:footer_fill` - `true` (the default): below 640px each child of the foot grows to share
+      the row and stands at least 48px tall, for a thumb. `false` leaves the children as drawn, for
+      a foot whose own classes lay it out on a phone too, a note beside its buttons say
+    * `:radius_class` - the panel's corners, in place of the stock ones: a window's
+      `rounded-t-[18px] sm:rounded-[18px]`, a drawer's `rounded-t-[18px] sm:rounded-none
+      sm:rounded-s-[18px]`, a sheet's `rounded-t-[18px]` (`:class` sets its width)
+    * `:close_class` - the close button, in the head or in the top corner of a window without one
+      (`pointer-events-auto` stays on the corner's)
+    * `:close_icon` - the close button's icon name, drawn through the `icon/1` of `:ui`
+      (`"hero-x-mark"`), and `:close_icon_class` its classes (`size-5`)
+
+      def window(assigns) do
+        assigns
+        |> assign_new(:head_class, fn -> "flex flex-none items-start gap-[13px] px-6 pt-5 pb-3.5" end)
+        |> assign_new(:tile_class, fn -> "grid size-[42px] flex-none place-items-center rounded-[13px]" end)
+        |> assign_new(:title_class, fn -> "text-[19px] font-semibold text-[#17161a]" end)
+        |> assign_new(:footer_class, fn -> "flex flex-wrap items-center gap-2.5 bg-[#faf9f6] px-6 py-3.5" end)
+        |> super()
+      end
+
+  ## A footer bar
+
+  A form mounted with `submit={:external}` draws no submit row, and the page draws the bar in the
+  `:footer`: a note, Cancel, Next (`MishkaGervaz.Form.Web.Live.next_step/2`, shown while
+  `MishkaGervaz.Form.Web.Live.step_after/2` names a step) and a submit button that names the form
+  with its `form` attribute:
+
+      <:footer>
+        <p class="me-auto">A draft costs nothing.</p>
+        <button type="button" phx-click={close_js}>Cancel</button>
+        <button :if={Live.step_after(Post, @step)} type="button" phx-click={Live.next_step("post-form")}>
+          Next
+        </button>
+        <button type="submit" form="post-form-form">Create</button>
+      </:footer>
   """
   @impl true
   def drawer(assigns) do
@@ -5014,6 +5104,25 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:footer, fn -> [] end)
       |> assign_new(:actions, fn -> [] end)
       |> assign_new(:actions_at, fn -> :foot end)
+      |> assign_new(:ui, fn -> __MODULE__ end)
+      |> assign_new(:head_class, fn ->
+        "flex flex-none items-start justify-between gap-3 border-b border-[#f0efea] px-5 py-4"
+      end)
+      |> assign_new(:tile_class, fn ->
+        "grid size-10 flex-none place-items-center rounded-[12px]"
+      end)
+      |> assign_new(:icon_class, fn -> "size-[18px]" end)
+      |> assign_new(:title_class, fn -> "text-[15px] font-bold text-[#17161a]" end)
+      |> assign_new(:sub_class, fn -> "mt-0.5 text-[12px] font-medium text-[#6f6d68]" end)
+      |> assign_new(:body_class, fn -> "px-5 py-5" end)
+      |> assign_new(:footer_class, fn ->
+        "flex flex-wrap items-center justify-end gap-3 border-t border-[#f0efea] px-5 py-4"
+      end)
+      |> assign_new(:close_class, fn -> nil end)
+      |> assign_new(:radius_class, fn -> panel_radius(assigns.kind) end)
+      |> assign_new(:footer_fill, fn -> true end)
+      |> assign_new(:close_icon, fn -> "hero-x-mark" end)
+      |> assign_new(:close_icon_class, fn -> "size-5" end)
 
     assigns =
       assigns
@@ -5056,11 +5165,12 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         phx-window-keydown={is_nil(@confirm_close) && escape_js(@close_js, @id)}
         phx-key="escape"
         class={[
-          "fixed inset-x-0 bottom-0 flex max-h-[88vh] flex-col rounded-t-[18px] bg-white shadow-[0_-12px_40px_rgba(20,18,26,.18)]",
+          "fixed inset-x-0 bottom-0 flex max-h-[88vh] flex-col bg-white shadow-[0_-12px_40px_rgba(20,18,26,.18)]",
           @kind == :drawer &&
-            "sm:inset-y-0 sm:start-auto sm:end-0 sm:max-h-none sm:rounded-none sm:rounded-s-[18px] sm:shadow-[-12px_0_40px_rgba(20,18,26,.18)]",
+            "sm:inset-y-0 sm:start-auto sm:end-0 sm:max-h-none sm:shadow-[-12px_0_40px_rgba(20,18,26,.18)]",
           @kind == :window &&
-            "sm:inset-0 sm:m-auto sm:h-fit sm:max-h-[min(88vh,820px)] sm:rounded-[18px] sm:shadow-[0_30px_80px_rgba(23,22,26,0.32)]",
+            "sm:inset-0 sm:m-auto sm:h-fit sm:max-h-[min(88vh,820px)] sm:shadow-[0_30px_80px_rgba(23,22,26,0.32)]",
+          @radius_class,
           @class
         ]}
       >
@@ -5084,39 +5194,45 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
             aria-label={dgettext("mishka_gervaz", "Close")}
             data-confirm={@confirm_close}
             phx-click={@close_js}
-            class="pointer-events-auto grid size-11 place-items-center rounded-[10px] text-[#8a877f] transition-colors hover:bg-[#f6f5f2] hover:text-[#1b1a18]"
+            class={[
+              "pointer-events-auto",
+              @close_class ||
+                "grid size-11 place-items-center rounded-[10px] text-[#8a877f] transition-colors hover:bg-[#f6f5f2] hover:text-[#1b1a18]"
+            ]}
           >
-            <.render_icon name="hero-x-mark" class="size-5" />
+            <.dynamic_component
+              module={@ui}
+              function={:icon}
+              name={@close_icon}
+              class={@close_icon_class}
+            />
           </button>
         </div>
         <div
           :if={@head?}
           data-role="gervaz-panel-head"
-          class="flex flex-none items-start justify-between gap-3 border-b border-[#f0efea] px-5 py-4"
+          class={@head_class}
         >
           <span
             :if={@icon}
             data-role="gervaz-panel-tile"
             data-tone={panel_tone(@tone)}
-            class={[
-              "grid size-10 flex-none place-items-center rounded-[12px]",
-              panel_tile_class(panel_tone(@tone))
-            ]}
+            class={[@tile_class, panel_tile_class(panel_tone(@tone))]}
           >
-            <.render_icon name={@icon} class="size-[18px]" />
+            <.dynamic_component module={@ui} function={:icon} name={@icon} class={@icon_class} />
           </span>
           <div class="min-w-0 flex-1 self-center">
             <h2
               :if={@title}
               id={@id <> "-title"}
-              class="text-[15px] font-bold text-[#17161a] [overflow-wrap:anywhere]"
+              class={[@title_class, "[overflow-wrap:anywhere]"]}
             >
               {@title}
             </h2>
             <p
               :if={@sub}
               id={@id <> "-sub"}
-              class="mt-0.5 text-[12px] font-medium text-[#6f6d68] [overflow-wrap:anywhere]"
+              class={[@sub_class, "[overflow-wrap:anywhere]"]}
             >
               {@sub}
             </p>
@@ -5148,15 +5264,26 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
             aria-label={dgettext("mishka_gervaz", "Close")}
             data-confirm={@confirm_close}
             phx-click={@close_js}
-            class="grid size-8 flex-none place-items-center rounded-[9px] text-[#8a877f] transition-colors hover:bg-[#f6f5f2] hover:text-[#1b1a18] max-[640px]:-m-1.5 max-[640px]:size-11"
+            class={
+              @close_class ||
+                "grid size-8 flex-none place-items-center rounded-[9px] text-[#8a877f] transition-colors hover:bg-[#f6f5f2] hover:text-[#1b1a18] max-[640px]:-m-1.5 max-[640px]:size-11"
+            }
           >
-            <.render_icon name="hero-x-mark" class="size-5" />
+            <.dynamic_component
+              module={@ui}
+              function={:icon}
+              name={@close_icon}
+              class={@close_icon_class}
+            />
           </button>
         </div>
         <div
           id={@id <> "-body"}
           data-role="gervaz-panel-body"
-          class="min-h-0 flex-1 overflow-y-auto scroll-pt-24 scroll-pb-28 px-5 py-5 [border-bottom-left-radius:inherit] [border-bottom-right-radius:inherit]"
+          class={[
+            "min-h-0 flex-1 overflow-y-auto scroll-pt-24 scroll-pb-28 [border-bottom-left-radius:inherit] [border-bottom-right-radius:inherit]",
+            @body_class
+          ]}
         >
           <span
             id={@id <> "-body-start"}
@@ -5170,7 +5297,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           :if={@footer != [] or (@actions != [] and @actions_at != :head)}
           data-role="gervaz-panel-footer"
           class={[
-            "flex flex-none flex-wrap items-center justify-end gap-3 border-t border-[#f0efea] px-5 py-4 max-[640px]:[&>*]:min-h-[48px] max-[640px]:[&>*]:flex-1",
+            "flex-none [border-bottom-left-radius:inherit] [border-bottom-right-radius:inherit]",
+            @footer_fill && "max-[640px]:[&>*]:min-h-[48px] max-[640px]:[&>*]:flex-1",
+            @footer_class,
             working_inside_class()
           ]}
         >
@@ -5181,6 +5310,10 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     </div>
     """
   end
+
+  defp panel_radius(:drawer), do: "rounded-t-[18px] sm:rounded-none sm:rounded-s-[18px]"
+  defp panel_radius(:window), do: "rounded-t-[18px] sm:rounded-[18px]"
+  defp panel_radius(_sheet), do: "rounded-t-[18px]"
 
   defp panel_tone(tone) when tone in [:ok, :success], do: :ok
   defp panel_tone(tone) when tone in [:warn, :warning], do: :warn

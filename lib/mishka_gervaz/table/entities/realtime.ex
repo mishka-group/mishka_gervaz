@@ -12,6 +12,7 @@ defmodule MishkaGervaz.Table.Entities.Realtime do
           enabled: boolean(),
           pubsub: module() | nil,
           prefix: String.t() | nil,
+          events: [String.t()],
           visible: (any(), any() -> boolean()) | nil,
           also: [MishkaGervaz.Table.Entities.Realtime.Also.t()],
           __spark_metadata__: map() | nil
@@ -20,6 +21,7 @@ defmodule MishkaGervaz.Table.Entities.Realtime do
   defstruct enabled: true,
             pubsub: nil,
             prefix: nil,
+            events: ["created", "updated", "destroyed"],
             visible: nil,
             also: [],
             __spark_metadata__: nil
@@ -38,9 +40,17 @@ defmodule MishkaGervaz.Table.Entities.Realtime.Also do
           resource: module(),
           rows: (Ash.Notifier.Notification.t() -> term() | [term()] | nil),
           prefix: String.t() | nil,
+          events: [String.t()],
           slide_in: boolean(),
           __spark_metadata__: map() | nil
         }
 
-  defstruct [:resource, :rows, prefix: nil, slide_in: false, __spark_metadata__: nil]
+  defstruct [
+    :resource,
+    :rows,
+    prefix: nil,
+    events: ["created", "updated", "destroyed"],
+    slide_in: false,
+    __spark_metadata__: nil
+  ]
 end
