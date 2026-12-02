@@ -21,6 +21,16 @@ defmodule MishkaGervaz.Messages do
 
       config :mishka_gervaz, :gettext_backend, MyAppWeb.Gettext
 
+  ### Inside Mishka CMS: nothing to configure
+
+  With no `:gettext_backend` of its own, MishkaGervaz follows Mishka CMS: when the site names its
+  catalog with `config :mishka_cms_core, :gettext_backend, MyAppWeb.Gettext`, every MishkaGervaz
+  word goes through `MishkaCmsCore.Gettext`, which reads that catalog. The backend is the first of:
+
+    1. `config :mishka_gervaz, :gettext_backend`;
+    2. `MishkaCmsCore.Gettext`, when `config :mishka_cms_core, :gettext_backend` is set;
+    3. `MishkaGervaz.Gettext`.
+
   Then:
 
       defmodule MyModule do
@@ -65,8 +75,8 @@ defmodule MishkaGervaz.Messages do
 
   ## Options
 
-  - `:backend` - The Gettext backend module to use. If not provided,
-    falls back to the `:gettext_backend` config or `MishkaGervaz.Gettext`.
+  - `:backend` - The Gettext backend module to use. If not provided, the backend
+    `backend_for/2` picks from the config when MishkaGervaz is compiled.
 
   ## Usage
 
@@ -78,7 +88,12 @@ defmodule MishkaGervaz.Messages do
   """
   require Phoenix.LiveView
 
-  @default_backend Application.compile_env(:mishka_gervaz, :gettext_backend, MishkaGervaz.Gettext)
+  @default_backend (case {Application.compile_env(:mishka_gervaz, :gettext_backend),
+                          Application.compile_env(:mishka_cms_core, :gettext_backend)} do
+                      {nil, nil} -> MishkaGervaz.Gettext
+                      {nil, _site} -> MishkaCmsCore.Gettext
+                      {own, _site} -> own
+                    end)
 
   @carried {__MODULE__, :carried_process_keys}
   @unset {__MODULE__, :unset}
@@ -94,13 +109,37 @@ defmodule MishkaGervaz.Messages do
   end
 
   @doc """
-  Gets the configured Gettext backend at runtime.
-
-  Returns the user-configured backend or `MishkaGervaz.Gettext` as default.
+  The Gettext backend MishkaGervaz translates through at runtime, picked by `backend_for/2` from
+  `config :mishka_gervaz, :gettext_backend` and `config :mishka_cms_core, :gettext_backend`.
   """
+  @spec gettext_backend() :: module()
   def gettext_backend do
-    Application.get_env(:mishka_gervaz, :gettext_backend, MishkaGervaz.Gettext)
+    backend_for(
+      Application.get_env(:mishka_gervaz, :gettext_backend),
+      Application.get_env(:mishka_cms_core, :gettext_backend)
+    )
   end
+
+  @doc """
+  Picks the backend from MishkaGervaz's own `:gettext_backend` and the site catalog Mishka CMS
+  names: MishkaGervaz's own when it is set, else `MishkaCmsCore.Gettext` when Mishka CMS names one,
+  else `MishkaGervaz.Gettext`.
+
+  ## Examples
+
+      iex> MishkaGervaz.Messages.backend_for(MyApp.Gettext, MySite.Gettext)
+      MyApp.Gettext
+
+      iex> MishkaGervaz.Messages.backend_for(nil, MySite.Gettext)
+      MishkaCmsCore.Gettext
+
+      iex> MishkaGervaz.Messages.backend_for(nil, nil)
+      MishkaGervaz.Gettext
+  """
+  @spec backend_for(module() | nil, module() | nil) :: module()
+  def backend_for(nil, nil), do: MishkaGervaz.Gettext
+  def backend_for(nil, _site), do: MishkaCmsCore.Gettext
+  def backend_for(own, _site), do: own
 
   @doc """
   Translates a string a resource declared in its `mishka_gervaz` DSL, in the locale of the process

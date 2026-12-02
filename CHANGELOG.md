@@ -1,6 +1,10 @@
 # Changelog for MishkaGervaz 0.0.14
 
 ### Features:
+- Inside Mishka CMS, MishkaGervaz needs no Gettext config: with no `:gettext_backend` of its own, it
+  translates through `MishkaCmsCore.Gettext` once the site names its catalog with
+  `config :mishka_cms_core, :gettext_backend`, and through `MishkaGervaz.Gettext` outside Mishka CMS
+  (`MishkaGervaz.Messages.backend_for/2`). Its own `:gettext_backend` still wins.
 - A page chooses the steps of a wizard or tabs form it mounts: `navigation` (`:sequential` or
   `:free`) in place of the resource's, so one resource is drawn as steps in order while a record is
   made and as free tabs once it exists; `step`, the step the form opens on, from a URL say, with the
