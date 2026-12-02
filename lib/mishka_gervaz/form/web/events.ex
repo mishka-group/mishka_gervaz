@@ -485,19 +485,15 @@ defmodule MishkaGervaz.Form.Web.Events do
             end)
             |> Map.put(next_idx, new_entry)
 
-          new_params = Map.put(current_params, field_name, updated_map)
+          {new_params, hook_errors} =
+            rows_changed(state, field_name, Map.put(current_params, field_name, updated_map))
 
           validated =
             form.source
             |> AshPhoenix.Form.validate(new_params)
             |> Phoenix.Component.to_form()
 
-          show_errors? = form.source.submitted_once? or form.source.type != :create
-
-          errors =
-            if show_errors?,
-              do: validation_handler(state).build_errors(validated),
-              else: %{}
+          errors = row_errors(hook_errors, form, validated, state)
 
           state = State.update(state, form: validated, errors: errors, dirty?: true)
           {:noreply, Phoenix.Component.assign(socket, :form_state, state)}
@@ -529,19 +525,15 @@ defmodule MishkaGervaz.Form.Web.Events do
               {to_string(i), decode_constrained_entry(entry, json_subs)}
             end)
 
-          new_params = Map.put(current_params, field_name, reindexed)
+          {new_params, hook_errors} =
+            rows_changed(state, field_name, Map.put(current_params, field_name, reindexed))
 
           validated =
             form.source
             |> AshPhoenix.Form.validate(new_params)
             |> Phoenix.Component.to_form()
 
-          show_errors? = form.source.submitted_once? or form.source.type != :create
-
-          errors =
-            if show_errors?,
-              do: validation_handler(state).build_errors(validated),
-              else: %{}
+          errors = row_errors(hook_errors, form, validated, state)
 
           state = State.update(state, form: validated, errors: errors, dirty?: true)
           {:noreply, Phoenix.Component.assign(socket, :form_state, state)}
@@ -1456,6 +1448,28 @@ defmodule MishkaGervaz.Form.Web.Events do
   end
 
   def empty_entry?(_), do: true
+
+  # A row added or removed is a change of the form as a typed one is: the `on_validate` hook gets
+  # the form's params with the rows as they now are, so a form that keeps its values as they are
+  # typed keeps a removed row removed. Errors the hook returns are the ones shown.
+  defp rows_changed(state, field_name, form_params) do
+    params = %{"_target" => ["form", field_name], "form" => form_params}
+
+    case run_hook(state, :on_validate, [params, state]) do
+      {%{"form" => %{} = result}, errors} when is_map(errors) -> {result, errors}
+      %{"form" => %{} = result} -> {result, nil}
+      _no_hook -> {form_params, nil}
+    end
+  end
+
+  defp row_errors(%{} = hook_errors, _form, _validated, _state), do: hook_errors
+
+  defp row_errors(nil, form, validated, state) do
+    case form.source.submitted_once? or form.source.type != :create do
+      true -> validation_handler(state).build_errors(validated)
+      false -> %{}
+    end
+  end
 
   @doc false
   def blank_value?(nil), do: true
