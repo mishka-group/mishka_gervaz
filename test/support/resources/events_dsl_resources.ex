@@ -317,6 +317,7 @@ defmodule MishkaGervaz.Test.EventsDsl do
     actions do
       read :master_read
       read :master_get
+      destroy :master_destroy
 
       defaults [:destroy, create: :*, update: :*]
 
