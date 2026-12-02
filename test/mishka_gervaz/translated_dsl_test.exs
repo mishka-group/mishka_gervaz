@@ -370,6 +370,21 @@ defmodule MishkaGervaz.TranslatedDslTest do
       assert persian =~ "#{@fa}Add one"
     end
 
+    test "draws its empty state with the table's own UI adapter" do
+      state = table_state(total_count: 0)
+      static = %{state.static | ui_adapter: __MODULE__.EmptyAdapter}
+
+      html =
+        render_component(&TableTemplate.render_empty/1, %{
+          static: static,
+          state: state,
+          myself: nil,
+          __changed__: %{}
+        })
+
+      assert html =~ ~s(data-adapter="own-empty")
+    end
+
     test "draws its error state in the caller's locale" do
       state = table_state()
 
@@ -569,5 +584,12 @@ defmodule MishkaGervaz.TranslatedDslTest do
       assert persian =~ "#{@fa}Add entry"
       assert persian =~ ~s(value="s")
     end
+  end
+
+  defmodule EmptyAdapter do
+    @moduledoc false
+    use Phoenix.Component
+
+    def empty_state(assigns), do: ~H(<div data-adapter="own-empty">{@message}</div>)
   end
 end

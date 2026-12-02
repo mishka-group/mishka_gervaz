@@ -321,10 +321,10 @@ defmodule MishkaGervaz.Table.Behaviours.Template do
       def render_header(assigns), do: MishkaGervaz.Table.Templates.Shared.render_header(assigns)
 
       def render_empty(assigns) do
-        assigns =
-          assign(assigns, :empty_state, Map.get(assigns.static.config, :empty_state, %{}))
-
-        MishkaGervaz.Table.Templates.Shared.render_empty_state(assigns)
+        assigns
+        |> assign(:empty_state, Map.get(assigns.static.config, :empty_state, %{}))
+        |> assign_new(:ui_adapter, fn -> assigns.static.ui_adapter end)
+        |> MishkaGervaz.Table.Templates.Shared.render_empty_state()
       end
 
       def render_error(assigns) do
