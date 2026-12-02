@@ -10,7 +10,7 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
   use ExUnit.Case, async: true
 
   import Phoenix.Component, only: [sigil_H: 2]
-  import Phoenix.LiveViewTest, only: [rendered_to_string: 1, render_component: 2]
+  import Phoenix.LiveViewTest, only: [rendered_to_string: 1]
 
   alias MishkaGervaz.UIAdapters.Tailwind
   alias Phoenix.LiveView.JS
