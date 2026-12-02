@@ -34,9 +34,15 @@ defmodule MishkaGervaz.DSL.RealtimeTest do
                  resource: MishkaGervaz.Test.Web.TallyMark,
                  rows: rows,
                  prefix: nil,
-                 slide_in: false
+                 slide_in: false,
+                 events: ["created", "updated", "destroyed"]
                },
-               %{resource: MishkaGervaz.Test.Web.TallyBadge, prefix: nil, slide_in: true}
+               %{
+                 resource: MishkaGervaz.Test.Web.TallyBadge,
+                 prefix: nil,
+                 slide_in: true,
+                 events: ["created", "updated", "destroyed", "changed"]
+               }
              ] = config.realtime.also
 
       assert rows.(%{data: %{item_id: "item-1"}}) == "item-1"

@@ -206,7 +206,11 @@ defmodule MishkaGervaz.Table.Transformers.BuildRuntimeConfig do
           prefix: entity.prefix,
           events: entity.events || MishkaGervaz.Table.Realtime.events(),
           visible: entity.visible,
-          also: Enum.map(entity.also || [], &Map.take(&1, [:resource, :rows, :prefix, :slide_in]))
+          also:
+            Enum.map(
+              entity.also || [],
+              &Map.take(&1, [:resource, :rows, :prefix, :slide_in, :events])
+            )
         }
     end
   end

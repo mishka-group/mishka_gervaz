@@ -38,7 +38,8 @@ defmodule MishkaGervaz.Table.Dsl.Realtime do
 
   The table subscribes to the other resource's topics too, `prefix:created|updated|destroyed`
   and, for a user with a site, `prefix:<site_id>:...`, where `prefix` is the `also`'s own or, by
-  default, the other resource's `pub_sub` prefix. Only rows the table shows are read again, through
+  default, the other resource's `pub_sub` prefix, and its `events` when it names words of its own
+  (`also MyApp.Card, prefix: "card", events: ["changed"], rows: ...`). Only rows the table shows are read again, through
   the table's read with its filters, as `MishkaGervaz.Table.Web.Live.touch/2` reads them: a row the
   read still returns is drawn again in its place, one it no longer returns leaves the list, and an
   id of a row not shown is left alone. A notification of the table's own resource is handled as
@@ -67,6 +68,11 @@ defmodule MishkaGervaz.Table.Dsl.Realtime do
     prefix: [
       type: :string,
       doc: "Topic prefix the other resource publishes under (default: its `pub_sub` prefix)."
+    ],
+    events: [
+      type: {:list, :string},
+      default: ["created", "updated", "destroyed"],
+      doc: "The event names of the other resource's topics the table subscribes to."
     ],
     slide_in: [
       type: :boolean,

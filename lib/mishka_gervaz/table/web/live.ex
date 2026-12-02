@@ -980,9 +980,15 @@ defmodule MishkaGervaz.Table.Web.Live do
     end
   end
 
-  @spec followed_prefix(map()) :: String.t() | nil
-  defp followed_prefix(%{prefix: prefix}) when is_binary(prefix), do: prefix
-  defp followed_prefix(%{resource: resource}), do: Ash.Notifier.PubSub.Info.prefix(resource)
+  @spec followed_prefix(map()) :: {String.t(), [String.t()]} | nil
+  defp followed_prefix(also) do
+    events = Map.get(also, :events) || Realtime.events()
+
+    case Map.get(also, :prefix) || Ash.Notifier.PubSub.Info.prefix(also.resource) do
+      prefix when is_binary(prefix) -> {prefix, events}
+      _none -> nil
+    end
+  end
 
   @spec get_refresh_config(State.t()) :: map()
   defp get_refresh_config(%State{static: %{config: %{refresh: refresh}}}) when is_map(refresh) do

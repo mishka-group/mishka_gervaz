@@ -106,7 +106,8 @@ defmodule MishkaGervaz.Test.Web.TallyItem do
 
         also MishkaGervaz.Test.Web.TallyBadge,
           rows: fn notification -> notification.data.item_id end,
-          slide_in: true
+          slide_in: true,
+          events: ["created", "updated", "destroyed", "changed"]
       end
 
       url_sync do

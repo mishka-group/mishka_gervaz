@@ -1985,6 +1985,7 @@ Another resource whose notifications read some of the table's rows again.
 |------|------|---------|------|
 | [`rows`](#mishka_gervaz-table-realtime-also-rows){: #mishka_gervaz-table-realtime-also-rows .spark-required} | `(any -> any)` |  | Function `fn notification -> ids end` naming the table's rows to read again: an id, a list of ids, or `nil` for none. |
 | [`prefix`](#mishka_gervaz-table-realtime-also-prefix){: #mishka_gervaz-table-realtime-also-prefix } | `String.t` |  | Topic prefix the other resource publishes under (default: its `pub_sub` prefix). |
+| [`events`](#mishka_gervaz-table-realtime-also-events){: #mishka_gervaz-table-realtime-also-events } | `list(String.t)` | `["created", "updated", "destroyed"]` | The event names of the other resource's topics the table subscribes to. |
 | [`slide_in`](#mishka_gervaz-table-realtime-also-slide_in){: #mishka_gervaz-table-realtime-also-slide_in } | `boolean` | `false` | Read the rows `rows` names that the table does not show too: each the table's read returns slides in first, highlighted as a created row is, and one it does not return stays out. |
 
 
