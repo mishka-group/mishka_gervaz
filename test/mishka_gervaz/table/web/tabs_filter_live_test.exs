@@ -105,6 +105,24 @@ defmodule MishkaGervaz.Table.Web.TabsFilterLiveTest do
     assert count?(view, :status, "open", 2)
   end
 
+  test "Enter in the filter form filters as a change does and keeps every filter", %{rows: rows} do
+    [alpha_open, beta_open, gamma_done, alpha_held] = rows
+    view = open()
+
+    view
+    |> element("#items form[phx-submit='filter']")
+    |> render_submit(%{"search" => "alpha", "status" => "open"})
+
+    render_async(view)
+    render_async(view)
+
+    assert checked?(view, :status, "open")
+    assert has_element?(view, row(alpha_open))
+    refute has_element?(view, row(beta_open))
+    refute has_element?(view, row(gamma_done))
+    refute has_element?(view, row(alpha_held))
+  end
+
   test "the counts follow the table's other filters" do
     view = open()
 

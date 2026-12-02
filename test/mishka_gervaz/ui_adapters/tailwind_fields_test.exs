@@ -110,6 +110,43 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
     end
   end
 
+  describe "a search select's clear button" do
+    defp clear_buttons(extra) do
+      %{
+        __changed__: nil,
+        name: :country,
+        filter_name: :country,
+        options: [],
+        selected_options: [{"Germany", "DE"}],
+        value: "DE",
+        disabled: false
+      }
+      |> Map.merge(extra)
+      |> Tailwind.search_select()
+      |> rendered_to_string()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("[data-role=gervaz-search-clear]")
+    end
+
+    test "is drawn only when asked for, with a value, an enabled box and nothing loading" do
+      assert [_button] = Enum.to_list(clear_buttons(%{clearable: true}))
+      assert Enum.empty?(clear_buttons(%{}))
+      assert Enum.empty?(clear_buttons(%{clearable: true, value: ""}))
+      assert Enum.empty?(clear_buttons(%{clearable: true, disabled: true}))
+      assert Enum.empty?(clear_buttons(%{clearable: true, loading?: true}))
+    end
+
+    test "reads Clear, sends the clear and keeps a touch target on a touch screen" do
+      button = clear_buttons(%{clearable: true})
+
+      assert LazyHTML.attribute(button, "aria-label") == ["Clear"]
+      assert LazyHTML.attribute(button, "phx-click") == ["relation_clear"]
+      assert LazyHTML.attribute(button, "phx-value-filter") == ["country"]
+      assert hd(LazyHTML.attribute(button, "class")) =~ "pointer-coarse:w-11"
+      assert hd(LazyHTML.attribute(button, "class")) =~ "inset-y-0"
+    end
+  end
+
   # A DEPENDENT FIELD WAITING ON ITS PARENT is not drawn as an input at all — the standard template
   # puts a stand-in in its place, and that stand-in is the one the design report came in about:
   # `rounded` (4px) and `bg-gray-100`, beside a 44px `rounded-[11px]` field on `#faf9f6`. It needs

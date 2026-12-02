@@ -92,6 +92,39 @@ defmodule MishkaGervaz.Table.Web.UrlSyncLiveTest do
     end
   end
 
+  describe "a page that hands the table no URL" do
+    # The table's own state, as it is between two of the page's messages.
+    defp loading?(view) do
+      {components, _ids, _cids} = :sys.get_state(view.pid).components
+
+      Enum.any?(components, fn {_cid, {_module, id, assigns, _private, _prints}} ->
+        id == "items" and match?(%{table_state: %{loading: :loading}}, assigns)
+      end)
+    end
+
+    test "renders it again without reading its rows again, so the rows shown stay" do
+      view = open("/items/bare")
+      assert shown(view) == ["draft", "published"]
+
+      LoadGate.close()
+      redraw_page(view)
+      refute loading?(view)
+      LoadGate.open()
+
+      assert shown(view) == ["draft", "published"]
+    end
+
+    test "keeps a pick when the page re-renders" do
+      view = open("/items/bare")
+
+      pick(view, "draft")
+      assert shown(view) == ["draft"]
+
+      redraw_page(view)
+      assert shown(view) == ["draft"]
+    end
+  end
+
   describe "a URL the reader goes to" do
     test "is followed while a pick loads" do
       view = open("/items?filter_status=published")

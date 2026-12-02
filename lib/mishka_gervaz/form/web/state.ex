@@ -564,17 +564,18 @@ defmodule MishkaGervaz.Form.Web.State do
 
     @doc """
     What the form holds, in a shape two moments of the same form compare by: each field's value,
-    and the existing files of each upload.
+    the existing files of each upload, and the files an upload took in that are not saved yet.
 
     A field's value is the form's own, but for the fields whose value gervaz keeps in
-    `state.field_values` (a relation's picks and a date or datetime calendar's pick, the ones
-    `MishkaGervaz.Helpers.merge_picked_values/2` puts into every change), which are read from
-    there. A value a page gave in `defaults` is read from the form, so a change typed over it
+    `state.field_values` (a relation's picks, a search select's pick and a date or datetime
+    calendar's pick, the ones `MishkaGervaz.Helpers.merge_picked_values/2` puts into every
+    change), which are read from there. A value a page gave in `defaults` is read from the form, so a change typed over it
     counts.
 
     A value is read the way a browser sends it, so the start and a change that puts it back compare
-    equal: `nil`, `""` and an empty list are all empty, a list drops its empty entries, atoms,
-    numbers and decimals read as their text, and a select that draws no empty choice holds the
+    equal: `nil`, `""` and an empty list are all empty, a list drops its empty entries, a map (a
+    key map, a row of a key list) is read by its keys as text and drops its empty values, so a
+    row added and left empty is empty, atoms, numbers and decimals read as their text, and a select that draws no empty choice holds the
     option it shows first while the form holds nothing for it
     (`MishkaGervaz.Form.Types.Field.Select.first_value/2`).
     """
@@ -590,6 +591,9 @@ defmodule MishkaGervaz.Form.Web.State do
               {%{type: type}, %{^name => picked}} when type in [:relation, :date, :datetime] ->
                 picked
 
+              {%{type: :select, mode: :search}, %{^name => picked}} ->
+                picked
+
               _form_own ->
                 Phoenix.HTML.Form.input_value(form, name)
             end
@@ -597,10 +601,23 @@ defmodule MishkaGervaz.Form.Web.State do
           {name, shown(field, held(value), state)}
         end)
 
-      %{values: values, existing_files: state.existing_files || %{}}
+      %{
+        values: values,
+        existing_files: state.existing_files || %{},
+        uploaded: uploaded(state.upload_state)
+      }
     end
 
     def held_values(_state), do: nil
+
+    # The files an upload took in and the form has not saved yet, by their names.
+    defp uploaded(upload_state) when is_map(upload_state) do
+      for {key, [_ | _] = files} <- upload_state,
+          into: %{},
+          do: {key, Enum.map(files, &(Map.get(&1, :client_name) || &1))}
+    end
+
+    defp uploaded(_none), do: %{}
 
     defp shown(%{type: :select} = field, nil, state),
       do: held(MishkaGervaz.Form.Types.Field.Select.first_value(field, state))
@@ -620,6 +637,16 @@ defmodule MishkaGervaz.Form.Web.State do
     defp held(value) when is_atom(value), do: Atom.to_string(value)
     defp held(value) when is_number(value), do: to_string(value)
     defp held(%Decimal{} = value), do: Decimal.to_string(value, :normal)
+
+    defp held(%{} = map) when not is_struct(map) do
+      kept =
+        map
+        |> Enum.map(fn {key, value} -> {to_string(key), held(value)} end)
+        |> Enum.reject(fn {_key, value} -> is_nil(value) end)
+
+      if kept == [], do: nil, else: Map.new(kept)
+    end
+
     defp held(value), do: value
 
     @doc false

@@ -13,6 +13,10 @@ defmodule MishkaGervaz.Gettext do
 
   Then copy the translation files from MishkaGervaz to your project's
   `priv/gettext` directory and customize as needed.
+
+  Inside Mishka CMS nothing is configured: with no `:gettext_backend` of its own, MishkaGervaz
+  translates through `MishkaCmsCore.Gettext` once the site names its catalog with
+  `config :mishka_cms_core, :gettext_backend` (`MishkaGervaz.Messages.backend_for/2`).
   """
 
   @dialyzer :no_opaque

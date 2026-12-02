@@ -42,7 +42,27 @@ defmodule MishkaGervaz.Form.Types.Field.KeyMap do
   | `:label`       | no            | shown above the control; humanized from `:name` otherwise    |
   | `:placeholder` | no            | placeholder text, or the empty option's label on a `:select`, "Choose" when unset or one of its options |
   | `:options`     | for `:select` | the choices, as `{label, value}` pairs or bare values        |
+  | `:mode`        | no (`:static`) | `:search` draws a `:select` key as a search picker, for a long list such as currencies (see below) |
+  | `:page_size`   | no (15)       | the options a page of a `:search` key's list shows            |
   | `:required`    | no (`false`)  | marks the key's label as a required field's label is marked  |
+
+  ## A long list in a key: `mode: :search`
+
+  A `:select` key with `mode: :search` is drawn as the search picker of a `:select` field in
+  `:search` mode (`MishkaGervaz.Form.Types.Field.Select`), in a top-level `:key_map` field and in
+  each row of a top-level `:key_list` field: the options whose label holds what is typed, without
+  regard to case, `page_size` at a time with Load more, the picked option shown by its label, and
+  its value posted with the row as the native select's is. A key that is not `:required` draws the
+  clear button while a value is picked. Its events are
+  `MishkaGervaz.Form.Web.Events.KeyPickerHandler`'s. A key list inside a `:nested` row draws a
+  native select.
+
+      field :currency_options, :key_list do
+        options [
+          [name: :currency, type: :select, mode: :search, options: ~w(USD EUR GBP JPY)],
+          [name: :amount, type: :number]
+        ]
+      end
 
   ## Keys from the form state
 
@@ -86,8 +106,11 @@ defmodule MishkaGervaz.Form.Types.Field.KeyMap do
   A key left blank is omitted from the stored map rather than written as `""`, and a toggle left
   off is omitted rather than written as `false`, so "not set" stays distinct from "set to nothing".
 
-  Values are cast to their declared type before they reach the changeset; see
-  `MishkaGervaz.Form.Types.Field.Nested`.
+  Each key is cast to its declared type before blanks are dropped, as a nested row's sub-fields
+  are (`MishkaGervaz.Form.Types.Field.Nested`): a `:toggle` or `:checkbox` key is a boolean, a
+  `:number` key an integer or a float, and a `:json` key the value its JSON spells. So a key map
+  posts `%{"timeout_ms" => 750, "follow" => true}`, whether it is a field of its own or a nested
+  row's.
 
   See `MishkaGervaz.Form.Behaviours.FieldType`, `MishkaGervaz.Form.Types.Field`, and
   `MishkaGervaz.Form.Types.Field.KeyList` for the repeating version.
@@ -105,9 +128,11 @@ defmodule MishkaGervaz.Form.Types.Field.KeyMap do
   def parse_params(value, config) when is_map(value) and not is_struct(value) do
     for key <- keys(config),
         raw = Map.get(value, to_string(key.name), Map.get(value, key.name)),
-        not blank?(raw),
+        not is_nil(raw),
+        cast = cast(raw, key),
+        not blank?(cast),
         into: %{},
-        do: {to_string(key.name), cast(raw, key)}
+        do: {to_string(key.name), cast}
   end
 
   def parse_params(value, _config), do: value
@@ -117,13 +142,24 @@ defmodule MishkaGervaz.Form.Types.Field.KeyMap do
 
   @doc """
   The declared keys, normalised to maps with `:name`, `:type`, `:label`, `:placeholder`,
-  `:options` and `:required`.
+  `:options`, `:mode`, `:page_size` and `:required`.
 
   Reads `:keys` if the config carries one, `:options` otherwise. Keys with no `:name` are dropped,
   and so is `fn state -> keys end`, which only `keys/2` can read.
 
       iex> MishkaGervaz.Form.Types.Field.KeyMap.keys(%{options: [[name: :doc]]})
-      [%{name: :doc, type: :text, label: nil, placeholder: nil, options: [], required: false}]
+      [
+        %{
+          name: :doc,
+          type: :text,
+          label: nil,
+          placeholder: nil,
+          options: [],
+          mode: :static,
+          page_size: nil,
+          required: false
+        }
+      ]
   """
   @spec keys(map() | keyword() | nil) :: [map()]
   def keys(config) do
@@ -158,6 +194,8 @@ defmodule MishkaGervaz.Form.Types.Field.KeyMap do
       label: key[:label] || key["label"],
       placeholder: key[:placeholder] || key["placeholder"],
       options: key[:options] || key["options"] || [],
+      mode: key[:mode] || key["mode"] || :static,
+      page_size: key[:page_size] || key["page_size"],
       required: (key[:required] || key["required"]) == true
     }
   end
@@ -171,6 +209,13 @@ defmodule MishkaGervaz.Form.Types.Field.KeyMap do
   # A `:json` key is read as the `:json` field type reads its text (`MishkaGervaz.Form.Types.Field.Json`):
   # JSON becomes the value it spells, and text that is not JSON is kept as it came.
   defp cast(raw, %{type: :json}), do: MishkaGervaz.Form.Types.Field.Json.parse_params(raw, %{})
+
+  # A toggle, a checkbox or a number is read as a nested row reads it
+  # (`MishkaGervaz.Form.Types.Field.Nested`), so a key map posts `true` and `750`, not `"true"` and
+  # `"750"`, and a toggle left off is `false` and dropped.
+  defp cast(raw, %{type: type} = key) when type in [:checkbox, :toggle, :number],
+    do: MishkaGervaz.Form.Types.Field.Nested.cast_value(raw, key)
+
   defp cast(raw, _key), do: raw
 
   defp blank?(nil), do: true

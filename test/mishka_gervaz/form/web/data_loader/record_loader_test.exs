@@ -6,6 +6,7 @@ defmodule MishkaGervaz.Form.Web.DataLoader.RecordLoaderTest do
   use ExUnit.Case, async: true
 
   alias MishkaGervaz.Form.Web.DataLoader.RecordLoader
+  alias MishkaGervaz.Test.Resources.MultiTenantResource
 
   describe "keyword_put_if_set/3" do
     test "no-op when value is nil" do
@@ -32,34 +33,9 @@ defmodule MishkaGervaz.Form.Web.DataLoader.RecordLoaderTest do
     end
 
     test "returns the value of the multitenancy attribute when configured" do
-      defmodule TestTenantedResource do
-        use Ash.Resource,
-          domain: MishkaGervaz.Test.Domain,
-          data_layer: Ash.DataLayer.Ets
-
-        ets do
-          private? true
-        end
-
-        attributes do
-          uuid_primary_key :id
-          attribute :site_id, :uuid, public?: true
-          attribute :name, :string, public?: true
-        end
-
-        actions do
-          defaults [:read, :destroy, create: :*, update: :*]
-        end
-
-        multitenancy do
-          strategy :attribute
-          attribute :site_id
-        end
-      end
-
       record = %{site_id: "uuid-1", name: "Acme"}
 
-      assert RecordLoader.resolve_tenant_from_record(TestTenantedResource, record) ==
+      assert RecordLoader.resolve_tenant_from_record(MultiTenantResource, record) ==
                "uuid-1"
     end
   end

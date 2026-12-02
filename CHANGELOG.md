@@ -1,6 +1,10 @@
 # Changelog for MishkaGervaz 0.0.14
 
 ### Features:
+- Inside Mishka CMS, MishkaGervaz needs no Gettext config: with no `:gettext_backend` of its own, it
+  translates through `MishkaCmsCore.Gettext` once the site names its catalog with
+  `config :mishka_cms_core, :gettext_backend`, and through `MishkaGervaz.Gettext` outside Mishka CMS
+  (`MishkaGervaz.Messages.backend_for/2`). Its own `:gettext_backend` still wins.
 - A page chooses the steps of a wizard or tabs form it mounts: `navigation` (`:sequential` or
   `:free`) in place of the resource's, so one resource is drawn as steps in order while a record is
   made and as free tabs once it exists; `step`, the step the form opens on, from a URL say, with the
@@ -62,9 +66,39 @@
   open list reads with no option: `ui do empty_text "No categories yet" end`, or
   `fn -> gettext(...) end`, translated as its placeholder is, "No records found" when not set. The
   adapter's `search_select/1`, `multi_select/1` and `load_more_select/1` take it as `:empty_text`
+- A `:select` field with `mode :search` is drawn and works as a relation's search picker over its
+  own `options`, a list or a function as a native select takes, for a list too long for a native
+  select such as countries or currencies: the same `search_select/1` and `.SearchSelect` hook, a
+  search of the option labels without regard to case, a page of `page_size` options at a time
+  with Load more (15 when not set), the picked option kept with its label (a record's value and a
+  mount's `defaults` included), its value posted with the form as `form[<field>]`, and the
+  click-away rule of a relation (a shut list changes nothing). A `:relation` with `options` and no
+  `resource` in a paged mode is paged the same way, where it showed every option before, and a
+  bare value a function gives is its own label. `page_size` has no default of its own: a
+  relation's records are still read 20 at a time
+- A `:select` key of a top-level `:key_map` field, or of each row of a top-level `:key_list` field,
+  takes `mode: :search` (and `page_size:`) and is drawn as the same search picker, its value
+  posted under the row's own name (`MishkaGervaz.Form.Web.Events.KeyPickerHandler`); typing in
+  its search box searches without validating the form, so a new row that holds nothing yet stays
+- A search picker of a field that is not required, a `:relation` in `:search` mode or a `:select`
+  in `:search` mode, draws a clear button (×) at the end of its box while a value is picked: it
+  sends the relation's `clear`, reads "Clear" to a screen reader, is 44 px wide on a touch screen,
+  and hands the focus back to the emptied box. A required field draws none. The adapter's
+  `search_select/1` draws it with `clearable: true`
 
 ### Bug fixes:
-
+- A key map that is a field of its own posts its toggles, checkboxes and numbers typed, as one inside a nested row does: `%{"follow" => true, "timeout_ms" => 750}`, not `"true"` and `"750"`, and a toggle left off is dropped instead of stored as `"false"`
+- A `:key_list` row Add just put in stays drawn while it is filled: a validate keeps a blank row, and only a save drops a row still blank then, where before the first validate took it away (`MishkaGervaz.Form.Types.Field.KeyList`, `MishkaGervaz.Form.Web.Events.Helpers.parse_typed_params/4`)
+- A table deletes a row only when it shows a `:destroy` row action, among its row actions or a dropdown's items: a `"delete"` or `"destroy"` event sent to any other table, by hand or through `row_action`, deletes nothing; `"unarchive"` and `"permanent_destroy"` likewise run only for a table that shows an `:unarchive` or a `:permanent_destroy` row action (`MishkaGervaz.Table.Web.Events`)
+- Enter in a table's filter form filters the rows as a change does and keeps every filter, where before the browser posted the form and reloaded the page without them (`MishkaGervaz.Table.Templates.Shared`, `MishkaGervaz.Table.Templates.MediaGallery`)
+- A page size read from the URL is held to what the table's own page size picker allows: no more than its `max_page_size`, and its default page size for one its `page_size_options` do not offer (`MishkaGervaz.Table.Web.UrlSync.apply_url_state/2`)
+- A long title or sentence with no space in the question window wraps inside the window instead of widening it (`MishkaGervaz.UIAdapters.Tailwind.question/1`)
+- A table whose page hands it no `url_state` keeps its rows when the page renders it again for a reason of its own, where before each such render read the rows again from the database; a row that arrived over realtime while that read ran was dropped for it, so it never showed (`MishkaGervaz.Table.Web.Live`)
+- A form holds changes only while a value differs from what it held before its first change,
+  whatever event got it there: a combobox's pick of the value it already holds, a list row or a
+  key list row added and left empty, or a calendar's pick of the day the date already holds no longer tells a page
+  with `notify_dirty` that the form holds changes, so its "Leave site?" guard stays unarmed. A file an upload took in
+  and not saved still counts, and so does one on its way
 - Escape pressed while a `:search` or `:search_multi` relation list in a drawer, sheet or window is open closes only that list, wherever the focus is; with no list open it closes the panel as before. While its list is open the `.SearchSelect` hook listens for keydown on the window in the capture phase, ahead of LiveView's window bindings, and stops the Escape there; the panel's own Escape binding is unchanged (`MishkaGervaz.UIAdapters.Tailwind.search_select/1`, `multi_select/1`)
 - An upload drop zone holds its hidden (`sr-only`) file input in a positioned box, so the input no longer stands against the page's body and makes the whole window scroll past its bottom (`MishkaGervaz.UIAdapters.Tailwind.upload_dropzone/1`)
 - A `:string_list` field hands its UI adapter the field's `ui` `extra`, and the form takes `set_list_item` (field, index, value) to fill one row, so an adapter can draw each row as a richer control such as a picture field with a media library
@@ -81,7 +115,7 @@
 - A `:search_multi` relation's open list does the same while text is typed: a picked option is listed only when the search found it or its label holds the text, so a search that matches nothing reads the empty text, and the chips under the input still show every pick (`MishkaGervaz.UIAdapters.Tailwind.multi_select/1`)
 - Escape pressed while the Save button's menu of other ways to create (`submit_alternatives`) is open closes only that menu: its `.AltMenu` hook takes the key on the window in the capture phase, so a drawer or window around the form does not close or ask to on the same key (`MishkaGervaz.Form.Templates.Standard`)
 - A question window (`MishkaGervaz.UIAdapters.Tailwind.question/1`) takes the keyboard as it opens: the focus moves to its answer field, else its first button, Tab stays inside it (`focus_wrap`), and its `.QuestionFocus` hook gives the focus back to the element that had it when it closes, so a keyboard or screen reader user is in the question and not in the page or window behind it
-- Escape pressed right after typing in a drawer, sheet or window asks "Discard your changes?" as a later Escape does: the panel's `.PanelEscapeFlush` hook sends the focused field's typing still waiting on its debounce before the close, so the server knows the form holds changes (`MishkaGervaz.UIAdapters.Tailwind.drawer/1`)
+- Escape pressed right after typing in a drawer, sheet or window asks "Discard your changes?" as a later Escape does: the panel's Escape first sends the focused field's typing still waiting on its debounce (a `Phoenix.LiveView.JS` blur on the field, which keeps the focus), then the close, so the server knows the form holds changes. It is the panel's own `phx-window-keydown` and needs no hook, so a page whose LiveSocket loads none of gervaz's hooks, a site's public page say, draws a drawer with no "unknown hook" error (`MishkaGervaz.UIAdapters.Tailwind.drawer/1`)
 - A `:search_multi` relation's search input is a `role="combobox"` with `aria-autocomplete`, `aria-haspopup`, `aria-controls` and `aria-expanded` over a `role="listbox"` with `aria-multiselectable="true"`, each option a `role="option"` saying with `aria-selected` whether it is picked, as a search select's is. ArrowDown and ArrowUp move a highlight through the open list and Enter toggles it (`MishkaGervaz.UIAdapters.Tailwind.multi_select/1`)
 - A window's body takes the window's rounded bottom corners, so the strip under a sticky submit row no longer pokes past them.
 - A create form's validate fills the same `defaults` a save does (a hidden parent id among them), so a check that reads one says its error while the author types; a field the author empties stays empty.

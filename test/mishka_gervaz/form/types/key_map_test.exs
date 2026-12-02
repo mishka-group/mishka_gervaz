@@ -56,14 +56,14 @@ defmodule MishkaGervaz.Form.Types.KeyMapTest do
       value = %{"required" => "true", "doc" => "hi", "smuggled" => "x"}
 
       assert KeyMap.parse_params(value, %{options: declared()}) == %{
-               "required" => "true",
+               "required" => true,
                "doc" => "hi"
              }
     end
 
-    # Coerced first, pruned second, and that order is the point: a toggle left off arrives as the
+    # Cast first, pruned second, and that order is the point: a toggle left off arrives as the
     # string "false" from its hidden companion, and is only recognisable as "nothing to store" once
-    # it is a boolean. `Nested.parse_params/2` runs the pair, which is what production does.
+    # it is a boolean.
     test "drops a key left blank rather than writing an empty string" do
       value = %{"required" => false, "default" => "  ", "doc" => "hi"}
 
@@ -75,6 +75,32 @@ defmodule MishkaGervaz.Form.Types.KeyMapTest do
       subs = [%{name: :opts, type: :key_map, options: declared()}]
 
       assert [%{"opts" => %{}}] = Nested.parse_params([row], %{nested_fields: subs})
+    end
+  end
+
+  # A key map that is a field of its own posts typed values too, not only one inside a nested row:
+  # a form that reads a toggle as `"true"` or a number as `"750"` hands the changeset strings.
+  describe "a key map of its own" do
+    defp typed_keys,
+      do: %{options: [[name: :follow, type: :toggle], [name: :timeout_ms, type: :number]]}
+
+    test "reads a toggle as a boolean and a number as an integer or a float" do
+      assert KeyMap.parse_params(%{"follow" => "true", "timeout_ms" => "750"}, typed_keys()) ==
+               %{"follow" => true, "timeout_ms" => 750}
+
+      assert KeyMap.parse_params(%{"timeout_ms" => " 2.5 "}, typed_keys()) == %{
+               "timeout_ms" => 2.5
+             }
+    end
+
+    test "drops a toggle left off, as its hidden companion posts it" do
+      assert KeyMap.parse_params(%{"follow" => "false", "timeout_ms" => ""}, typed_keys()) == %{}
+    end
+
+    test "keeps a number it cannot read as it came, for the validation to name" do
+      assert KeyMap.parse_params(%{"timeout_ms" => "soon"}, typed_keys()) == %{
+               "timeout_ms" => "soon"
+             }
     end
   end
 

@@ -155,6 +155,25 @@ defmodule MishkaGervaz.Form.Web.DataLoader.Helpers do
 
   def extract_defaults_to_field_values(_state), do: %{}
 
+  @doc """
+  `field_values` with the value each `:select` in `:search` mode holds in `form` and `field_values`
+  does not: a record's, or the field's `default`. Gervaz keeps a search select's pick in
+  `state.field_values`, as a relation's, so the picker shows what the form starts with and the
+  form's change merges it back.
+  """
+  @spec put_search_values(map(), State.t(), Phoenix.HTML.Form.t()) :: map()
+  def put_search_values(field_values, %{static: %{fields: fields}}, form) do
+    Enum.reduce(fields, field_values, fn field, acc ->
+      with true <- MishkaGervaz.Form.Types.Field.Select.search?(field),
+           false <- Map.has_key?(acc, field.name),
+           value when value not in [nil, ""] <- Phoenix.HTML.Form.input_value(form, field.name) do
+        Map.put(acc, field.name, value)
+      else
+        _held_or_none -> acc
+      end
+    end)
+  end
+
   @doc false
   @spec run_on_init_hook(State.t(), Phoenix.HTML.Form.t()) :: Phoenix.HTML.Form.t()
   def run_on_init_hook(%{static: %{hooks: %{on_init: on_init}}} = state, form)
@@ -203,7 +222,8 @@ defmodule MishkaGervaz.Form.Web.DataLoader.Helpers do
   def load_readonly_relation_options(socket, original_state, relation_mod) do
     original_state.static.fields
     |> Enum.filter(fn field ->
-      field.type == :relation and State.Helpers.drawn?(field, original_state) and
+      (field.type == :relation or MishkaGervaz.Form.Types.Field.Select.search?(field)) and
+        State.Helpers.drawn?(field, original_state) and
         (field_readonly?(field, original_state) or
            Map.get(field, :mode) in [:search, :load_more, :search_multi]) and
         Map.has_key?(original_state.field_values, field.name)

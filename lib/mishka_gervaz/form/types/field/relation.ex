@@ -7,8 +7,14 @@ defmodule MishkaGervaz.Form.Types.Field.Relation do
   ## Modes
   - `:static` - Load all options at once (default, for small datasets)
   - `:load_more` - Paginated with "Load more" button
-  - `:search` - Searchable single select
+  - `:search` - Searchable single select; a field that is not `required` shows a clear button (×)
+    while a value is picked
   - `:search_multi` - Searchable multi select
+
+  A relation with `options` and no `resource` offers those options; in a paged mode they are
+  searched and paged in memory, 15 at a time when `page_size` is not set. For a plain value with a
+  long list of choices, such as a country code, a `:select` in `:search` mode is the same picker
+  (`MishkaGervaz.Form.Types.Field.Select`).
 
   ## Examples
 
@@ -54,7 +60,13 @@ defmodule MishkaGervaz.Form.Types.Field.Relation do
   def default_ui, do: %{type: :relation}
 
   @doc """
-  Renders the relation field input by building assigns and calling the UI adapter.
+  Renders the relation field input by building assigns and calling the UI adapter. A `:select` in
+  `:search` mode (`MishkaGervaz.Form.Types.Field.Select.search?/1`) is drawn here too, as a
+  relation in `:search` mode over its own options, its hidden input named `form[<field>]` so the
+  pick is posted with the form.
+
+  A `:search` picker of a field that is not `required` and not read-only hands the adapter
+  `clearable: true`, so it draws its clear button (×) while a value is picked.
 
   Delegates to the appropriate UI adapter function based on mode:
   - `:static` → `ui.select/1`, with the empty choice `MishkaGervaz.Form.Types.Field.Select.prompt/1`
@@ -123,8 +135,12 @@ defmodule MishkaGervaz.Form.Types.Field.Relation do
           })
 
         m when m in [:search, :load_more] ->
+          value = Map.get(state_assigns[:field_values] || %{}, field.name, "")
+
           Map.merge(base, %{
-            value: Map.get(state_assigns[:field_values] || %{}, field.name, ""),
+            name: picker_name(state_assigns, field),
+            value: value,
+            clearable: m == :search and not disabled and not Map.get(field, :required, false),
             selected_options: Map.get(rel_data, :selected_options, []),
             search_event: nil,
             min_chars: Map.get(field, :min_chars, 1),
@@ -156,6 +172,11 @@ defmodule MishkaGervaz.Form.Types.Field.Relation do
     do: Map.get(field, :mode, :static) not in [:search, :load_more, :search_multi]
 
   def select_mode?(_field), do: false
+
+  # A search select posts its pick with the form's own params, `form[<field>]`, as a native select
+  # does; a relation's pick reaches them from `field_values`.
+  defp picker_name(state_assigns, %{type: :select} = field), do: select_name(state_assigns, field)
+  defp picker_name(_state_assigns, field), do: field.name
 
   defp select_name(%{form_field: %{name: name}}, _field) when is_binary(name) and name != "",
     do: name
