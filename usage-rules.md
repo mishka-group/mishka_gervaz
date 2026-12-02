@@ -322,6 +322,15 @@ against a module attribute holding the module.
    most one step.
 8. **Never `String.to_atom/1` on anything reaching this DSL**, and never interpolate user input into
    `path`/`confirm` without escaping — the library sanitizes form input, not your `render`.
+9. **A resource has one `form`.** The section is a singleton: its fields, groups, steps, source
+   actions and identity are compiled once per resource, and `FormInfo` and the LiveComponent read
+   them by the resource alone. A record that needs a second form with other fields and another
+   update action (a card's Reject, Give and Reminders) gets a resource of its own for each one:
+   an Ash resource with no data layer whose `form` declares those fields, and whose `create`
+   action calls the real resource's action as the person, the way a settings form or a "lower
+   it" form is written. Mount it with `defaults` holding the record's id and its current values.
+   Naming several forms on one resource would key every form transformer, `FormInfo` function and
+   component id by a form name; that is a larger change than these forms need.
 
 ---
 
