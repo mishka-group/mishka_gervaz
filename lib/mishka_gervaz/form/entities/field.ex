@@ -384,8 +384,8 @@ defmodule MishkaGervaz.Form.Entities.Field do
                 row_label: [
                   type: {:or, [:atom, {:fun, 1}, {:fun, 2}]},
                   doc: """
-                  What the head of each row of a `:key_list` field reads, in place of the row's
-                  number. A key's name, `row_label :currency`, reads that key's value, so a list of
+                  What the head of each row of a `:key_list` or `:nested` field reads, in place of
+                  the row's number (a `:nested` row otherwise reads the field's name and number). A key's name, `row_label :currency`, reads that key's value, so a list of
                   amounts shows "USD" and "EUR" rather than "1" and "2". Or `fn row -> label end`, or
                   `fn row, index -> label end` with the row's index from 0; the row arrives with
                   string keys, whether it was posted or read off a saved record. A row whose label

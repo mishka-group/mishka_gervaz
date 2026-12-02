@@ -2431,8 +2431,17 @@ defmodule MishkaGervaz.Form.Templates.Standard do
     """
   end
 
-  defp entry_title(name, :array, index), do: "#{entry_name(name)} #{index + 1}"
-  defp entry_title(name, _mode, _index), do: entry_name(name)
+  # A row's head: the field's `row_label`, given the row and its index, when it has one; else the
+  # field's name and, for a list, the row's number.
+  defp entry_title(%{row_label: row_label}, _mode, index, row) when not is_nil(row_label),
+    do: MishkaGervaz.Form.Types.Field.KeyList.row_label(row_label, entry_row(row), index)
+
+  defp entry_title(%{name: name}, :array, index, _row), do: "#{entry_name(name)} #{index + 1}"
+  defp entry_title(%{name: name}, _mode, _index, _row), do: entry_name(name)
+
+  defp entry_row(%Phoenix.HTML.Form{} = form), do: form.params || %{}
+  defp entry_row(%{} = row), do: row
+  defp entry_row(_row), do: %{}
 
   defp entry_name(name), do: translate_text(Phoenix.Naming.humanize(name))
 
@@ -2463,7 +2472,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
     <div class="space-y-[10px]" role={@label_id && "group"} aria-labelledby={@label_id}>
       <.inputs_for :let={nested_form} field={@state.form[@nested_field.name]}>
         <.nested_card
-          title={entry_title(@nested_field.name, @nested_mode, nested_form.index)}
+          title={entry_title(@nested_field, @nested_mode, nested_form.index, nested_form)}
           removable={@removable?}
           remove_label={@remove_label}
           path={nested_form.name}
@@ -2512,7 +2521,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
     <div class="space-y-[10px]" role={@label_id && "group"} aria-labelledby={@label_id}>
       <.nested_card
         :for={{idx, entry, errors} <- @entries}
-        title={entry_title(@nested_field.name, :array, idx)}
+        title={entry_title(@nested_field, :array, idx, entry)}
         removable={@removable?}
         remove_label={@remove_label}
         field={to_string(@nested_field.name)}
