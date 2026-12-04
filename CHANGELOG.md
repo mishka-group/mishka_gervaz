@@ -296,6 +296,15 @@
   get each key's errors in `assigns.key_errors` and draw them under the key, rather than under the
   whole field (`MishkaGervaz.Form.Behaviours.FieldType`)
 
+### Dependencies:
+- Needs Ash 3.39.1 or newer: Ash 3.38.1 and older have security advisories (EEF-CVE-2026-135701, EEF-CVE-2026-126333, EEF-CVE-2026-137159)
+- ash 3.38.1 => 3.39.1
+- ecto 3.14.3 => 3.15.0
+- gettext 1.0.2 => 1.1.0
+- igniter 0.8.6 => 0.9.0
+- lazy_html 0.1.15 => 0.1.16
+- yaml_elixir 2.12.2 => 2.13.0
+
 # Changelog for MishkaGervaz 0.0.13
 
 ### Features:
