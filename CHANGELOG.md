@@ -1,3 +1,8 @@
+# Changelog for MishkaGervaz 0.0.15
+
+### Bug fixes:
+- A form's save with a file still on its way, or one its upload refused, no longer crashes the LiveView ("cannot consume uploaded files when entries are still in progress"): the save is refused and the upload's field says why (`MishkaGervaz.Form.Web.UploadHelpers.unfinished_uploads/2`). A file chosen in place of one a failed save kept takes its place as a browser sends it; a test sends the form's change with `render_change/2` before `render_upload/3`, as a browser does
+
 # Changelog for MishkaGervaz 0.0.14
 
 ### Features:

@@ -909,12 +909,12 @@ msgstr ""
 msgid "Undo"
 msgstr ""
 
-#: lib/mishka_gervaz/form/web/upload_helpers.ex:180
+#: lib/mishka_gervaz/form/web/upload_helpers.ex:208
 #, elixir-autogen, elixir-format
 msgid "File is too large"
 msgstr ""
 
-#: lib/mishka_gervaz/form/web/upload_helpers.ex:184
+#: lib/mishka_gervaz/form/web/upload_helpers.ex:212
 #, elixir-autogen, elixir-format
 msgid "File type not accepted"
 msgstr ""
@@ -929,22 +929,22 @@ msgstr ""
 msgid "This file is empty: %{name}"
 msgstr ""
 
-#: lib/mishka_gervaz/form/web/upload_helpers.ex:181
+#: lib/mishka_gervaz/form/web/upload_helpers.ex:209
 #, elixir-autogen, elixir-format
 msgid "Too many files"
 msgstr ""
 
-#: lib/mishka_gervaz/form/web/upload_helpers.ex:190
+#: lib/mishka_gervaz/form/web/upload_helpers.ex:218
 #, elixir-autogen, elixir-format
 msgid "Upload error: %{error}"
 msgstr ""
 
-#: lib/mishka_gervaz/form/web/upload_helpers.ex:187
+#: lib/mishka_gervaz/form/web/upload_helpers.ex:215
 #, elixir-autogen, elixir-format
 msgid "Upload failed"
 msgstr ""
 
-#: lib/mishka_gervaz/form/web/upload_helpers.ex:200
+#: lib/mishka_gervaz/form/web/upload_helpers.ex:228
 #, elixir-autogen, elixir-format
 msgid "You can add one file"
 msgid_plural "You can add up to %{count} files"
@@ -982,4 +982,14 @@ msgstr ""
 #: lib/mishka_gervaz/ui_adapters/tailwind.ex:3973
 #, elixir-autogen, elixir-format
 msgid "Up to %{count}"
+msgstr ""
+
+#: lib/mishka_gervaz/form/web/upload_helpers.ex:152
+#, elixir-autogen, elixir-format
+msgid "Remove the file that cannot be uploaded, then save again."
+msgstr ""
+
+#: lib/mishka_gervaz/form/web/upload_helpers.ex:149
+#, elixir-autogen, elixir-format
+msgid "Wait for the file to finish uploading, then save again."
 msgstr ""
