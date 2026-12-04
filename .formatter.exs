@@ -125,6 +125,7 @@ spark_locals_without_parens = [
   footer: 1,
   form_class: 1,
   format: 1,
+  free_next: 1,
   get: 1,
   get_action: 1,
   group: 1,
