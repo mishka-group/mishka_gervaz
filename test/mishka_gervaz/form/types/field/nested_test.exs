@@ -10,6 +10,8 @@ defmodule MishkaGervaz.Form.Types.Field.NestedTest do
   alias MishkaGervaz.Test.Resources.NestedForm
   alias MishkaGervaz.Test.Resources.NestedDslForm
 
+  doctest Nested, only: [visible?: 2]
+
   # ---------------------------------------------------------------------------
   # Type module behaviour
   # ---------------------------------------------------------------------------

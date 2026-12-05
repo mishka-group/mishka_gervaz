@@ -2964,3 +2964,65 @@ defmodule MishkaGervaz.Test.Resources.SearchSelectEntry do
     ]
   end
 end
+
+defmodule MishkaGervaz.Test.Resources.RuleRowsEntry do
+  @moduledoc """
+  A form whose `:rules` rows each pick an `op` and, when the op takes one, a required `value`: the
+  `value` sub-field is drawn only in a row whose `op` is not "empty".
+  """
+  use Ash.Resource,
+    domain: MishkaGervaz.Test.Domain,
+    extensions: [MishkaGervaz.Resource],
+    data_layer: Ash.DataLayer.Ets
+
+  ets do
+    private? false
+  end
+
+  mishka_gervaz do
+    form do
+      identity do
+        name :rule_rows_entry
+        route "/admin/rule-rows-entries"
+      end
+
+      source do
+        actions do
+          create :create
+          update :update
+          read :read
+        end
+      end
+
+      fields do
+        field :rules, :nested do
+          nested_field :op, :select do
+            options [{"is equal to", "eq"}, {"is empty", "empty"}]
+
+            ui do
+              label "Is"
+            end
+          end
+
+          nested_field :value, :text do
+            required true
+            visible fn row -> row["op"] != "empty" end
+
+            ui do
+              label "Compared with"
+            end
+          end
+        end
+      end
+    end
+  end
+
+  attributes do
+    uuid_primary_key :id
+    attribute :rules, {:array, :map}, public?: true, default: []
+  end
+
+  actions do
+    defaults [:read, :destroy, create: [:rules], update: [:rules]]
+  end
+end
