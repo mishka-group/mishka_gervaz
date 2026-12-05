@@ -365,7 +365,9 @@ defmodule MishkaGervaz.Form.Web.Events.SubmitHandler do
       Submit the form for create or update.
 
       Submits the AshPhoenix.Form and handles success/error.
-      Consumes uploaded files and merges them into params before submission.
+      Consumes uploaded files and merges them into params before submission. A save with a file
+      still on its way, or one its upload refused, is not sent: the upload's field says why
+      (`MishkaGervaz.Form.Web.UploadHelpers.unfinished_uploads/2`), and the files stay as they are.
       """
       @spec submit(State.t(), map(), Phoenix.LiveView.Socket.t()) ::
               Phoenix.LiveView.Socket.t()
@@ -388,6 +390,13 @@ defmodule MishkaGervaz.Form.Web.Events.SubmitHandler do
         form_params = drop_protected_fields(state, form_params)
         form_params = merge_defaults(state, form_params, drop_protected_fields(state, incoming))
 
+        case UploadHelpers.unfinished_uploads(socket, state) do
+          refused when map_size(refused) == 0 -> save_with_uploads(state, form_params, socket)
+          refused -> refuse_unfinished_uploads(state, refused, socket)
+        end
+      end
+
+      defp save_with_uploads(state, form_params, socket) do
         {socket, form_params} = consume_and_merge_uploads(state, form_params, socket)
 
         case state.form do
@@ -445,6 +454,18 @@ defmodule MishkaGervaz.Form.Web.Events.SubmitHandler do
                 |> push_js_hook(state, :on_error, record_id)
             end
         end
+      end
+
+      defp refuse_unfinished_uploads(state, refused, socket) do
+        refused_state =
+          State.update(state,
+            errors: Map.merge(state.errors || %{}, refused),
+            failed_saves: state.failed_saves + 1
+          )
+
+        socket
+        |> Phoenix.Component.assign(:form_state, refused_state)
+        |> push_js_hook(refused_state, :on_error, socket.assigns[:record_id])
       end
 
       @doc """

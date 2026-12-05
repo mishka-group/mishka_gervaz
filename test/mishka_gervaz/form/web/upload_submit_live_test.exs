@@ -1,7 +1,12 @@
 defmodule MishkaGervaz.Form.Web.UploadSubmitLiveTest do
   @moduledoc """
   A file dropped on `MishkaGervaz.Test.Web.CratePageLive`'s form and saved: the action gets the
-  file at a path the form made up and the client's name as plain data.
+  file at a path the form made up and the client's name as plain data, and a save with a file not
+  yet in is refused under the file's field.
+
+  A browser sends the form's change with a chosen file before it uploads it; `render_upload/3`
+  alone skips that change, so a test that replaces a file kept from a failed save sends it with
+  `render_change/2` first.
   """
   use ExUnit.Case, async: false
 
@@ -100,6 +105,68 @@ defmodule MishkaGervaz.Form.Web.UploadSubmitLiveTest do
       assert [crate] = Ash.read!(CrateItem)
       assert crate.manifest_name == "second.txt"
       assert crate.manifest_body == "second contents"
+    end
+
+    test "then a file chosen in place of the kept one, sent as a browser sends it, is the one handed over" do
+      view = open() |> drop("manifest.txt", "first contents")
+
+      save(view, %{"title" => ""})
+
+      second =
+        file_input(view, @form, :manifest_crate, [
+          %{name: "second.txt", content: "second contents", type: "text/plain"}
+        ])
+
+      view |> form(@form) |> render_change(second)
+      refute has_element?(view, "#crate-field-manifest", "You can add one file")
+      assert has_element?(view, ~s|#crate-form button[aria-label="Remove second.txt"]|)
+      refute has_element?(view, ~s|#crate-form button[aria-label="Remove manifest.txt"]|)
+
+      render_upload(second, "second.txt")
+      save(view, %{"title" => "Spare parts"})
+
+      assert [crate] = Ash.read!(CrateItem)
+      assert crate.manifest_name == "second.txt"
+      assert crate.manifest_body == "second contents"
+    end
+  end
+
+  describe "a save with a file still on its way" do
+    test "is refused under the upload's field and saves nothing, and goes through once the file is there" do
+      view = open()
+
+      manifest =
+        file_input(view, @form, :manifest_crate, [
+          %{name: "manifest.txt", content: "first contents", type: "text/plain"}
+        ])
+
+      render_upload(manifest, "manifest.txt", 50)
+      save(view, %{"title" => "Spare parts"})
+
+      assert Ash.read!(CrateItem) == []
+
+      assert has_element?(
+               view,
+               "#crate-field-manifest",
+               "Wait for the file to finish uploading, then save again."
+             )
+
+      render_upload(manifest, "manifest.txt", 50)
+      save(view, %{"title" => "Spare parts"})
+
+      assert [crate] = Ash.read!(CrateItem)
+      assert crate.manifest_body == "first contents"
+    end
+
+    test "after a failed save, a file sent with no change to the form first is refused, not a crash" do
+      view = open() |> drop("manifest.txt", "first contents")
+
+      save(view, %{"title" => ""})
+      drop(view, "second.txt", "second contents")
+      save(view, %{"title" => "Spare parts"})
+
+      assert Ash.read!(CrateItem) == []
+      assert has_element?(view, "#crate-field-manifest", "Wait for the file to finish uploading")
     end
   end
 

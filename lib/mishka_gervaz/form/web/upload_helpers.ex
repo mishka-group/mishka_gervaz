@@ -124,6 +124,34 @@ defmodule MishkaGervaz.Form.Web.UploadHelpers do
   def find_upload_for_field(_, _), do: nil
 
   @doc """
+  Why a save cannot take each upload's files yet, by the upload's field: a file still on its way,
+  or one the upload refused (too large, of a type it does not take, one too many). An upload whose
+  files are all in, or that holds none, is left out, so an empty map means the save can go on.
+
+  A file LiveView has not finished cannot be consumed, so the save is refused with this message
+  under the field instead.
+  """
+  @spec unfinished_uploads(Phoenix.LiveView.Socket.t(), map()) :: %{atom() => [String.t()]}
+  def unfinished_uploads(
+        %{assigns: %{uploads: %{} = uploads}},
+        %{static: %{uploads: [_ | _] = configs, id: id}}
+      ) do
+    for config <- configs,
+        %{entries: entries} <- [Map.get(uploads, namespaced_upload_name(config.name, id))],
+        [entry | _] <- [Enum.reject(entries, & &1.done?)],
+        into: %{},
+        do: {config[:field] || config.name, [unfinished_message(entry)]}
+  end
+
+  def unfinished_uploads(_socket, _state), do: %{}
+
+  defp unfinished_message(%{valid?: true}),
+    do: dgettext("mishka_gervaz", "Wait for the file to finish uploading, then save again.")
+
+  defp unfinished_message(_refused),
+    do: dgettext("mishka_gervaz", "Remove the file that cannot be uploaded, then save again.")
+
+  @doc """
   A new path in the system's temp folder for a copy of an uploaded file.
 
   The name is random and never takes anything from the client, so a client name such as

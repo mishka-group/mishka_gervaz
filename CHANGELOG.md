@@ -1,3 +1,11 @@
+# Changelog for MishkaGervaz 0.0.15
+
+### Features:
+- A `nested_field`'s `visible` takes `fn row -> boolean end` beside `true` and `false`, so a sub-field is drawn in some rows of a `:nested` field and not others, and shows again once its row's values take it (`visible fn row -> row["op"] != "empty" end`); a row where it is hidden leaves it out of its required check (`MishkaGervaz.Form.Types.Field.Nested.visible?/2`)
+
+### Bug fixes:
+- A form's save with a file still on its way, or one its upload refused, no longer crashes the LiveView ("cannot consume uploaded files when entries are still in progress"): the save is refused and the upload's field says why (`MishkaGervaz.Form.Web.UploadHelpers.unfinished_uploads/2`). A file chosen in place of one a failed save kept takes its place as a browser sends it; a test sends the form's change with `render_change/2` before `render_upload/3`, as a browser does
+
 # Changelog for MishkaGervaz 0.0.14
 
 ### Features:

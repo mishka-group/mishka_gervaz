@@ -161,6 +161,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
   import MishkaGervaz.Form.Web.UploadHelpers, only: [has_uploads?: 1, namespaced_upload_name: 2]
 
   alias MishkaGervaz.Form.Types.Field.DateTime, as: DateTimeField
+  alias MishkaGervaz.Form.Types.Field.Nested
   alias MishkaGervaz.Form.Web.Events.StepHandler
   alias MishkaGervaz.Form.Web.State
   alias MishkaGervaz.Form.Web.UploadHelpers
@@ -2556,7 +2557,8 @@ defmodule MishkaGervaz.Form.Templates.Standard do
               name: nested_form[sf.name].name,
               id: nested_form[sf.name].id,
               value: nested_form[sf.name].value,
-              errors: []
+              errors: [],
+              row: embedded_row(nested_form, @sub_fields)
             )}
           <% end %>
         </.nested_card>
@@ -2608,7 +2610,8 @@ defmodule MishkaGervaz.Form.Templates.Standard do
             value: get_entry_value(entry, sf.name),
             errors: Map.get(errors, sf.name, []),
             field: to_string(@nested_field.name),
-            index: to_string(idx)
+            index: to_string(idx),
+            row: entry
           )}
         <% end %>
       </.nested_card>
@@ -2639,11 +2642,15 @@ defmodule MishkaGervaz.Form.Templates.Standard do
   defp submitted_once?(%{form: %{source: %{submitted_once?: submitted}}}), do: submitted
   defp submitted_once?(_state), do: false
 
+  # An embedded row's current values, keyed by sub-field name, for a sub-field's `visible fn row`.
+  defp embedded_row(nested_form, sub_fields),
+    do: Map.new(sub_fields, &{to_string(&1.name), nested_form[&1.name].value})
+
   # Draws one sub-field of a nested row. `opts[:field]` and `opts[:index]` name the owning row, and
-  # are nil on the embedded path.
+  # are nil on the embedded path; `opts[:row]` is the row a `visible fn row` reads.
   defp render_sub_field(assigns, sf, opts) do
     assigns
-    |> assign(:sf, sf)
+    |> assign(:sf, %{sf | visible: Nested.visible?(sf, opts[:row])})
     |> assign(:ui, assigns.static.ui_adapter)
     |> assign(:input_name, opts[:name])
     |> assign(:input_id, opts[:id])
@@ -2855,7 +2862,9 @@ defmodule MishkaGervaz.Form.Templates.Standard do
     if not show_required and not show_type do
       %{}
     else
-      Map.new(nested_fields, fn sf ->
+      nested_fields
+      |> Enum.filter(&Nested.visible?(&1, entry))
+      |> Map.new(fn sf ->
         info = extract_sub_field_info(sf)
         value = get_entry_value(entry, info.name)
         {info.name, validate_sub_field_value(value, info, show_required, show_type)}

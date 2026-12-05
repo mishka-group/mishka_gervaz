@@ -28,6 +28,7 @@ defmodule MishkaGervaz.Form.Templates.StandardNestedRenderTest do
   alias MishkaGervaz.Resource.Info.Form, as: FormInfo
   alias MishkaGervaz.Test.Resources.ConstrainedMapForm
   alias MishkaGervaz.Test.Resources.NestedForm
+  alias MishkaGervaz.Test.Resources.RuleRowsEntry
 
   # `render_component/2` wants a function component; the template is one, and rendering it is the
   # whole point — the crash lives between the field's shape and the HTML.
@@ -292,6 +293,70 @@ defmodule MishkaGervaz.Form.Templates.StandardNestedRenderTest do
     test "reads the field's name and the row's number without one" do
       html = render_form(FormInfo.field(ConstrainedMapForm, :slots), rows_form())
       assert html =~ "Slots 1"
+    end
+  end
+
+  describe "a sub-field whose visible is a function of its row" do
+    defp rules_form(rows) do
+      RuleRowsEntry
+      |> AshPhoenix.Form.for_create(:create, forms: [auto?: false])
+      |> AshPhoenix.Form.validate(%{"rules" => rows})
+      |> to_form([])
+    end
+
+    test "is drawn only in the rows whose values it accepts" do
+      form = rules_form(%{"0" => %{"op" => "eq", "value" => "a"}, "1" => %{"op" => "empty"}})
+      html = render_form(FormInfo.field(RuleRowsEntry, :rules), form)
+
+      assert html =~ ~s|name="form[rules][0][value]"|
+      refute html =~ ~s|name="form[rules][1][value]"|
+      assert html =~ ~s|name="form[rules][1][op]"|
+    end
+
+    test "comes back once its row's value takes it again" do
+      field = FormInfo.field(RuleRowsEntry, :rules)
+
+      refute render_form(field, rules_form(%{"0" => %{"op" => "empty"}})) =~ "[0][value]"
+      assert render_form(field, rules_form(%{"0" => %{"op" => "eq"}})) =~ "[0][value]"
+    end
+
+    test "is left out of its row's required check while hidden" do
+      [_op, value] = FormInfo.field(RuleRowsEntry, :rules).nested_fields
+
+      assert Standard.compute_sub_field_errors(%{"op" => "eq"}, [value], true) == %{
+               value: ["is required"]
+             }
+
+      assert Standard.compute_sub_field_errors(%{"op" => "empty"}, [value], true) == %{}
+    end
+
+    test "reads an embedded row's current values" do
+      field =
+        NestedForm
+        |> FormInfo.field(:items)
+        |> Map.update!(:nested_fields, fn [first | rest] ->
+          [
+            Map.put(first, :visible, fn row -> Map.has_key?(row, to_string(first.name)) end)
+            | rest
+          ]
+        end)
+
+      [first | _] = field.nested_fields
+
+      form =
+        NestedForm
+        |> AshPhoenix.Form.for_create(:create, forms: [auto?: true])
+        |> AshPhoenix.Form.add_form(:items)
+        |> to_form([])
+
+      assert render_form(field, form) =~ "[items][0][#{first.name}]"
+
+      hidden =
+        Map.update!(field, :nested_fields, fn [f | rest] ->
+          [%{f | visible: fn _ -> false end} | rest]
+        end)
+
+      refute render_form(hidden, form) =~ "[items][0][#{first.name}]"
     end
   end
 end

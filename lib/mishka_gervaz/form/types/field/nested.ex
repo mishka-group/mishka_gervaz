@@ -81,6 +81,34 @@ defmodule MishkaGervaz.Form.Types.Field.Nested do
 
   defp coerce_row(row, _declared), do: row
 
+  @doc """
+  Whether sub-field `sub` is drawn in `row`: its `visible`, `true` or `false` for every row, or
+  what `fn row -> boolean end` answers for this one. The row's keys are made strings first, so the
+  function reads a posted row and a saved one the same way.
+
+      iex> MishkaGervaz.Form.Types.Field.Nested.visible?(%{visible: false}, %{})
+      false
+
+      iex> sub = %{visible: fn row -> row["op"] != "empty" end}
+      iex> MishkaGervaz.Form.Types.Field.Nested.visible?(sub, %{op: "empty"})
+      false
+      iex> MishkaGervaz.Form.Types.Field.Nested.visible?(sub, %{"op" => "eq"})
+      true
+  """
+  @spec visible?(map(), map() | nil) :: boolean()
+  def visible?(%{visible: visible}, row) when is_function(visible, 1),
+    do: visible.(string_keys(row)) == true
+
+  def visible?(%{visible: false}, _row), do: false
+  def visible?(_sub, _row), do: true
+
+  defp string_keys(row) when is_struct(row), do: row |> Map.from_struct() |> string_keys()
+
+  defp string_keys(row) when is_map(row),
+    do: Map.new(row, fn {key, value} -> {to_string(key), value} end)
+
+  defp string_keys(_row), do: %{}
+
   @doc false
   # A key map reads its toggle, checkbox and number keys with the same casts.
   @spec cast_value(term(), map()) :: term()

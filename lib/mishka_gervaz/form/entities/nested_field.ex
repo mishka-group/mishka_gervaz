@@ -29,6 +29,18 @@ defmodule MishkaGervaz.Form.Entities.NestedField do
         end
       end
 
+  A sub-field can be drawn in some rows and not others: `visible` takes a function of the row.
+
+      field :rules, :nested do
+        nested_field :op, :select do
+          options [{"is equal to", "eq"}, {"is empty", "empty"}]
+        end
+
+        nested_field :value, :text do
+          visible fn row -> row["op"] != "empty" end
+        end
+      end
+
   See `MishkaGervaz.Form.Entities.Field` for the parent field,
   `MishkaGervaz.Form.Dsl.Fields` for the surrounding DSL, and
   `MishkaGervaz.Form.Entities.NestedField.Ui` for the `ui` sub-entity.
@@ -58,7 +70,7 @@ defmodule MishkaGervaz.Form.Entities.NestedField do
           name: atom(),
           type: atom() | nil,
           required: boolean() | nil,
-          visible: boolean(),
+          visible: boolean() | (map() -> boolean()),
           readonly: boolean(),
           default: any(),
           options: list() | nil,
@@ -97,9 +109,14 @@ defmodule MishkaGervaz.Form.Entities.NestedField do
       doc: "Override required. Nil to auto-detect from `allow_nil?`."
     ],
     visible: [
-      type: :boolean,
+      type: {:or, [:boolean, {:fun, 1}]},
       default: true,
-      doc: "Whether this sub-field is visible."
+      doc:
+        "Whether this sub-field is drawn. `true` or `false` for every row, or `fn row -> boolean end` " <>
+          "to decide per row: the row arrives with string keys and its current values, whether " <>
+          "posted or read off a saved record, so `visible fn row -> row[\"op\"] != \"empty\" end` " <>
+          "hides the field in a row whose `op` takes no value and draws it again once it does. A " <>
+          "sub-field hidden in a row is left out of that row's required check and posts nothing."
     ],
     readonly: [
       type: :boolean,
