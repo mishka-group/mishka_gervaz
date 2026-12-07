@@ -1,6 +1,8 @@
 # Changelog for MishkaGervaz 0.0.15
 
 ### Features:
+- A page mounting a table or a form passes `ui_adapter` (and `ui_adapter_opts`) to draw that mount with its own adapter, in place of the resource's `presentation ui_adapter`, so one resource shared by several libraries takes each library's look where that library mounts it; every other mount keeps the resource's (`MishkaGervaz.Table.Web.State.apply_presentation/2`, `MishkaGervaz.Form.Web.State.apply_presentation/2`)
+- An adapter names its own pieces beyond gervaz's callbacks with `use MishkaGervaz.Behaviours.UIAdapter, pieces: [...]`, and an adapter that falls back to it passes them on and may override them, at every level of a chain of adapters (`MishkaGervaz.Behaviours.UIAdapter.pieces/1`)
 - A `nested_field`'s `visible` takes `fn row -> boolean end` beside `true` and `false`, so a sub-field is drawn in some rows of a `:nested` field and not others, and shows again once its row's values take it (`visible fn row -> row["op"] != "empty" end`); a row where it is hidden leaves it out of its required check (`MishkaGervaz.Form.Types.Field.Nested.visible?/2`)
 
 ### Bug fixes:
