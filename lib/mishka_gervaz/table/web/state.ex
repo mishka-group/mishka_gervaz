@@ -566,7 +566,7 @@ defmodule MishkaGervaz.Table.Web.State do
       @doc """
       Applies one mount's own presentation choices over the ones the resource declared.
 
-      Three keys, all optional and all ignored when absent, so a mount that passes none is left
+      Five keys, all optional and all ignored when absent, so a mount that passes none is left
       unchanged:
 
         * `:template` — the template this mount starts with. A module, or the `name/0` of one the
@@ -577,6 +577,10 @@ defmodule MishkaGervaz.Table.Web.State do
         * `:url_sync` — `false` stops this mount pushing its state into the address bar. The
           `url_state` it was given still applies, `path_params` included; only the patch back is
           dropped. Every other mount keeps the resource's own setting.
+        * `:ui_adapter` — the UI adapter this mount draws with, in place of the resource's
+          `presentation ui_adapter`: a module, `:tailwind` or `:dynamic`. One resource shared by
+          several libraries can then take each library's look where that library mounts it.
+        * `:ui_adapter_opts` — that adapter's options, in place of the resource's.
 
       Call this at init only, since the reader may switch templates afterwards.
       """
@@ -586,6 +590,8 @@ defmodule MishkaGervaz.Table.Web.State do
         |> override_switchables(Map.get(assigns, :switchable_templates))
         |> override_template(Map.get(assigns, :template))
         |> override_url_sync(Map.get(assigns, :url_sync))
+        |> override_ui_adapter(Map.get(assigns, :ui_adapter))
+        |> override_ui_adapter_opts(Map.get(assigns, :ui_adapter_opts))
       end
 
       def apply_presentation(state, _assigns), do: state
@@ -654,6 +660,21 @@ defmodule MishkaGervaz.Table.Web.State do
            do: %{state | static: %{static | url_sync_config: Map.put(config, :enabled, false)}}
 
       defp override_url_sync(state, _other), do: state
+
+      defp override_ui_adapter(state, nil), do: state
+
+      defp override_ui_adapter(%State{static: static} = state, adapter) when is_atom(adapter) do
+        presentation_mod = Map.get(Info.state(static.resource), :presentation, presentation())
+        ui_adapter = presentation_mod.resolve_ui_adapter(%{presentation: %{ui_adapter: adapter}})
+        %{state | static: %{static | ui_adapter: ui_adapter}}
+      end
+
+      defp override_ui_adapter(state, _other), do: state
+
+      defp override_ui_adapter_opts(%State{static: static} = state, opts) when is_list(opts),
+        do: %{state | static: %{static | ui_adapter_opts: opts}}
+
+      defp override_ui_adapter_opts(state, _other), do: state
 
       defp override_switchables(state, nil), do: state
 

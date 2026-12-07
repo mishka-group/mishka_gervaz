@@ -238,4 +238,31 @@ defmodule MishkaGervaz.Form.Web.State.ApplyPresentationTest do
       assert source =~ "State.apply_presentation(assigns)"
     end
   end
+
+  describe "ui_adapter" do
+    alias MishkaGervaz.Test.Web.DeskItem
+
+    test "a mount's ui_adapter wins over the resource's, for that mount only" do
+      own = State.init("desk", DeskItem, nil)
+      mounted = State.apply_presentation(own, %{ui_adapter: MishkaGervaz.UIAdapters.Dynamic})
+
+      assert mounted.static.ui_adapter == MishkaGervaz.UIAdapters.Dynamic
+      assert State.init("desk-2", DeskItem, nil).static.ui_adapter == own.static.ui_adapter
+    end
+
+    test "a mount's ui_adapter_opts replace the resource's" do
+      own = State.init("desk", DeskItem, nil)
+
+      assert %{static: %{ui_adapter_opts: [site: "Shop"]}} =
+               State.apply_presentation(own, %{ui_adapter_opts: [site: "Shop"]})
+    end
+
+    test "no ui_adapter, or one that is not a module name, keeps the resource's" do
+      own = State.init("desk", DeskItem, nil)
+
+      assert State.apply_presentation(own, %{ui_adapter: nil}) == own
+      assert State.apply_presentation(own, %{ui_adapter: "Tailwind"}) == own
+      assert State.apply_presentation(own, %{ui_adapter_opts: "site"}) == own
+    end
+  end
 end

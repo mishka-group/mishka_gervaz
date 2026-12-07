@@ -87,7 +87,8 @@ defmodule MishkaGervaz.Form.Dsl.Presentation do
     ],
     ui_adapter: [
       type: :atom,
-      doc: "UI adapter module for rendering components."
+      doc:
+        "UI adapter module for rendering components. A mount's own `ui_adapter` (`<.live_component module={MishkaGervaz.Form.Web.Live} ui_adapter={...}>`) wins over this one for that mount only."
     ],
     ui_adapter_opts: [
       type: :keyword_list,

@@ -598,6 +598,41 @@ defmodule MishkaGervaz.Table.Web.StateTest do
       assert %{static: %{switchable_templates: [Templates.Table]}} =
                State.apply_presentation(state, %{switchable_templates: "all"})
     end
+
+    test "a mount's ui_adapter wins over the resource's, for that mount only" do
+      state = State.init("t", User, nil)
+      resource_adapter = state.static.ui_adapter
+
+      mounted = State.apply_presentation(state, %{ui_adapter: MishkaGervaz.UIAdapters.Dynamic})
+
+      assert mounted.static.ui_adapter == MishkaGervaz.UIAdapters.Dynamic
+      assert State.init("t2", User, nil).static.ui_adapter == resource_adapter
+    end
+
+    test "a mount's ui_adapter may be :tailwind or :dynamic, as in the DSL" do
+      state = State.init("t", User, nil)
+
+      assert %{static: %{ui_adapter: MishkaGervaz.UIAdapters.Dynamic}} =
+               State.apply_presentation(state, %{ui_adapter: :dynamic})
+
+      assert %{static: %{ui_adapter: MishkaGervaz.UIAdapters.Tailwind}} =
+               State.apply_presentation(state, %{ui_adapter: :tailwind})
+    end
+
+    test "a mount's ui_adapter_opts replace the resource's" do
+      state = State.init("t", User, nil)
+
+      assert %{static: %{ui_adapter_opts: [site: "Shop"]}} =
+               State.apply_presentation(state, %{ui_adapter_opts: [site: "Shop"]})
+    end
+
+    test "no ui_adapter, or one that is not a module name, keeps the resource's" do
+      state = State.init("t", User, nil)
+
+      assert State.apply_presentation(state, %{ui_adapter: nil}) == state
+      assert State.apply_presentation(state, %{ui_adapter: "Tailwind"}) == state
+      assert State.apply_presentation(state, %{ui_adapter_opts: "site"}) == state
+    end
   end
 
   describe "switch_template/2" do
