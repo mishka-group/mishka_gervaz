@@ -51,6 +51,10 @@ defmodule MishkaGervaz.Table.Dsl.Realtime do
   does not return stays out.
 
       also MyApp.Refund, rows: fn notification -> notification.data.order_id end, slide_in: true
+
+  A change of a followed resource that belongs to another site than a site user's (its
+  multitenancy attribute holds another site) is dropped before `rows` is asked, so it costs that
+  user's table no read, as the table's own resource's changes are dropped.
   """
 
   @also_schema [

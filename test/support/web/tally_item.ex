@@ -51,6 +51,12 @@ defmodule MishkaGervaz.Test.Web.TallyBadge do
     publish_all :destroy, ["destroyed"]
   end
 
+  multitenancy do
+    strategy :attribute
+    attribute :site_id
+    global? true
+  end
+
   actions do
     defaults [:read, :destroy, create: :*, update: :*]
   end
@@ -58,6 +64,7 @@ defmodule MishkaGervaz.Test.Web.TallyBadge do
   attributes do
     uuid_primary_key :id
     attribute :item_id, :uuid, allow_nil?: false, public?: true
+    attribute :site_id, :string, public?: true
   end
 end
 
