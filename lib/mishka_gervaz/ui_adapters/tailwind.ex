@@ -5304,7 +5304,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           ]}
         >
           {render_slot(@footer)}
-          {@actions_at != :head && render_slot(@actions)}
+          {if @actions_at != :head, do: render_slot(@actions)}
         </div>
       </.focus_wrap>
     </div>

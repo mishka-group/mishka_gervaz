@@ -232,6 +232,18 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
     end
   end
 
+  defp footer_slot do
+    assigns = %{}
+
+    inner_block = fn _changed, _arg ->
+      ~H"""
+      <button id="save">Save</button>
+      """
+    end
+
+    [%{__slot__: :footer, inner_block: inner_block}]
+  end
+
   defp actions_slot do
     assigns = %{}
 
@@ -293,6 +305,19 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
                |> Enum.count() == 1
 
         assert one(top, ~s|[data-role="gervaz-panel-footer"]|) |> Enum.count() == 0
+      end
+
+      test "with its actions in the head, its foot holds only the footer, never a stray word" do
+        doc =
+          render(unquote(fun), %{
+            actions: actions_slot(),
+            actions_at: :head,
+            footer: footer_slot()
+          })
+
+        [foot] = one(doc, ~s|[data-role="gervaz-panel-footer"]|) |> Enum.to_list()
+
+        assert foot |> LazyHTML.text() |> String.trim() == "Save"
       end
 
       test "dims its actions' buttons and takes their pointer while their event runs" do
