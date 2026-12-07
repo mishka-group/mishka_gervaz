@@ -47,6 +47,13 @@ defmodule MishkaGervaz.DSL.StatesTest do
       assert config.empty_state.icon == "hero-document-text"
     end
 
+    test "filtered message key is configured, and left out it is nil" do
+      assert ResourceInfo.table_config(ComplexTestResource).empty_state.filtered_message ==
+               "No post matches"
+
+      assert ResourceInfo.table_config(Post).empty_state.filtered_message == nil
+    end
+
     test "action label key is configured" do
       config = ResourceInfo.table_config(ComplexTestResource)
       # action keys are nested under :action

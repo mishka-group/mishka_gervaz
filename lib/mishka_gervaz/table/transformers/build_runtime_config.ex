@@ -693,7 +693,12 @@ defmodule MishkaGervaz.Table.Transformers.BuildRuntimeConfig do
         do: %{label: entity.action_label, path: entity.action_path, icon: entity.action_icon},
         else: nil
 
-    %{message: entity.message || "No records found", icon: entity.icon, action: action}
+    %{
+      message: entity.message || "No records found",
+      filtered_message: entity.filtered_message,
+      icon: entity.icon,
+      action: action
+    }
   end
 
   defp view_empty_state(nil), do: nil

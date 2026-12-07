@@ -118,6 +118,7 @@ spark_locals_without_parens = [
   filter_mode: 1,
   filter_parser: 1,
   filterable: 1,
+  filtered_message: 1,
   filters: 1,
   first_day_of_week: 1,
   first_label: 1,

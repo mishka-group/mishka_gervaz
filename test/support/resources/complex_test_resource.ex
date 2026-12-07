@@ -470,6 +470,7 @@ defmodule MishkaGervaz.Test.Resources.ComplexTestResource do
 
       empty_state do
         message "No posts found"
+        filtered_message("No post matches")
         icon "hero-document-text"
         action_label "Create Post"
         action_path "/admin/complex-posts/new"

@@ -2081,6 +2081,7 @@ Empty state configuration.
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`message`](#mishka_gervaz-table-empty_state-message){: #mishka_gervaz-table-empty_state-message } | `String.t` | `"No records found"` | Empty state message. |
+| [`filtered_message`](#mishka_gervaz-table-empty_state-filtered_message){: #mishka_gervaz-table-empty_state-filtered_message } | `String.t` |  | The message while a filter or a search is set, such as "No product matches", so `message` can say that nothing exists yet. Defaults to `message`. |
 | [`icon`](#mishka_gervaz-table-empty_state-icon){: #mishka_gervaz-table-empty_state-icon } | `String.t` |  | Icon identifier. |
 | [`action_label`](#mishka_gervaz-table-empty_state-action_label){: #mishka_gervaz-table-empty_state-action_label } | `String.t` |  | Call-to-action button label. |
 | [`action_path`](#mishka_gervaz-table-empty_state-action_path){: #mishka_gervaz-table-empty_state-action_path } | `String.t` |  | Call-to-action button path. |
@@ -2345,6 +2346,7 @@ Empty state configuration.
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`message`](#mishka_gervaz-table-view-empty_state-message){: #mishka_gervaz-table-view-empty_state-message } | `String.t` | `"No records found"` | Empty state message. |
+| [`filtered_message`](#mishka_gervaz-table-view-empty_state-filtered_message){: #mishka_gervaz-table-view-empty_state-filtered_message } | `String.t` |  | The message while a filter or a search is set, such as "No product matches", so `message` can say that nothing exists yet. Defaults to `message`. |
 | [`icon`](#mishka_gervaz-table-view-empty_state-icon){: #mishka_gervaz-table-view-empty_state-icon } | `String.t` |  | Icon identifier. |
 | [`action_label`](#mishka_gervaz-table-view-empty_state-action_label){: #mishka_gervaz-table-view-empty_state-action_label } | `String.t` |  | Call-to-action button label. |
 | [`action_path`](#mishka_gervaz-table-view-empty_state-action_path){: #mishka_gervaz-table-view-empty_state-action_path } | `String.t` |  | Call-to-action button path. |

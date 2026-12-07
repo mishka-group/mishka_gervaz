@@ -8,6 +8,7 @@ defmodule MishkaGervaz.Table.Entities.EmptyState do
 
   @type t :: %__MODULE__{
           message: String.t(),
+          filtered_message: String.t() | nil,
           icon: String.t() | nil,
           action_label: String.t() | nil,
           action_path: String.t() | nil,
@@ -16,6 +17,7 @@ defmodule MishkaGervaz.Table.Entities.EmptyState do
         }
 
   defstruct message: "No records found",
+            filtered_message: nil,
             icon: nil,
             action_label: nil,
             action_path: nil,
