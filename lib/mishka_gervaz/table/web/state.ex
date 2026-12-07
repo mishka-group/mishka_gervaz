@@ -163,6 +163,7 @@ defmodule MishkaGervaz.Table.Web.State do
       :footer,
       :notices,
       :keep_loaded_records,
+      :read_in_process,
       :view
     ]
 
@@ -191,6 +192,7 @@ defmodule MishkaGervaz.Table.Web.State do
             hooks: map(),
             url_sync_config: map() | nil,
             keep_loaded_records: boolean(),
+            read_in_process: boolean(),
             page_size: pos_integer() | nil,
             page_size_options: [pos_integer()] | nil,
             max_page_size: pos_integer() | nil,
@@ -465,7 +467,8 @@ defmodule MishkaGervaz.Table.Web.State do
           header: StateHelpers.get_layout_header(config),
           footer: StateHelpers.get_layout_footer(config),
           notices: StateHelpers.get_layout_notices(config),
-          keep_loaded_records: get_in(config, [:presentation, :keep_loaded_records]) == true
+          keep_loaded_records: get_in(config, [:presentation, :keep_loaded_records]) == true,
+          read_in_process: get_in(config, [:source, :read_in_process]) == true
         }
 
         %State{

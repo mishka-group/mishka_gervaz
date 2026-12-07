@@ -150,6 +150,7 @@ defmodule MishkaGervaz.Table.Transformers.BuildRuntimeConfig do
           :current_user,
       master_check:
         get_opt(dsl_state, source_path, :master_check) || domain_defaults[:master_check],
+      read_in_process: get_opt(dsl_state, source_path, :read_in_process, false),
       actions: %{
         read: resolve_action(read, multitenancy),
         get: resolve_action(get, multitenancy),

@@ -242,6 +242,7 @@ spark_locals_without_parens = [
   query: 1,
   read: 1,
   read_action: 1,
+  read_in_process: 1,
   readonly: 1,
   realtime: 0,
   realtime: 1,
