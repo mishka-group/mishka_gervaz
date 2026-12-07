@@ -364,6 +364,7 @@ Data fetching, action mapping, and preloading configuration.
 |------|------|---------|------|
 | [`actor_key`](#mishka_gervaz-table-source-actor_key){: #mishka_gervaz-table-source-actor_key } | `atom` | `:current_user` | Assigns key for current user. |
 | [`master_check`](#mishka_gervaz-table-source-master_check){: #mishka_gervaz-table-source-master_check } | `(any -> any)` |  | Function returning true for master users. `fn user -> boolean` |
+| [`read_in_process`](#mishka_gervaz-table-source-read_in_process){: #mishka_gervaz-table-source-read_in_process } | `boolean` | `false` | Read the rows in the LiveView's own process as the table is drawn, the first render before the socket connects included, instead of in a task whose answer arrives in a later render. For a read that costs nothing, such as a resource on `Ash.DataLayer.Simple` whose rows are handed to it in memory: the rows are on screen in the first paint and after every filter, search, sort or page, with no loading state and no skeleton between them. A read that queries a database keeps the default, so a slow read never holds the page. |
 
 
 ### mishka_gervaz.table.source.actions
@@ -2080,6 +2081,7 @@ Empty state configuration.
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`message`](#mishka_gervaz-table-empty_state-message){: #mishka_gervaz-table-empty_state-message } | `String.t` | `"No records found"` | Empty state message. |
+| [`filtered_message`](#mishka_gervaz-table-empty_state-filtered_message){: #mishka_gervaz-table-empty_state-filtered_message } | `String.t` |  | The message while a filter or a search is set, such as "No product matches", so `message` can say that nothing exists yet. Defaults to `message`. |
 | [`icon`](#mishka_gervaz-table-empty_state-icon){: #mishka_gervaz-table-empty_state-icon } | `String.t` |  | Icon identifier. |
 | [`action_label`](#mishka_gervaz-table-empty_state-action_label){: #mishka_gervaz-table-empty_state-action_label } | `String.t` |  | Call-to-action button label. |
 | [`action_path`](#mishka_gervaz-table-empty_state-action_path){: #mishka_gervaz-table-empty_state-action_path } | `String.t` |  | Call-to-action button path. |
@@ -2344,6 +2346,7 @@ Empty state configuration.
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`message`](#mishka_gervaz-table-view-empty_state-message){: #mishka_gervaz-table-view-empty_state-message } | `String.t` | `"No records found"` | Empty state message. |
+| [`filtered_message`](#mishka_gervaz-table-view-empty_state-filtered_message){: #mishka_gervaz-table-view-empty_state-filtered_message } | `String.t` |  | The message while a filter or a search is set, such as "No product matches", so `message` can say that nothing exists yet. Defaults to `message`. |
 | [`icon`](#mishka_gervaz-table-view-empty_state-icon){: #mishka_gervaz-table-view-empty_state-icon } | `String.t` |  | Icon identifier. |
 | [`action_label`](#mishka_gervaz-table-view-empty_state-action_label){: #mishka_gervaz-table-view-empty_state-action_label } | `String.t` |  | Call-to-action button label. |
 | [`action_path`](#mishka_gervaz-table-view-empty_state-action_path){: #mishka_gervaz-table-view-empty_state-action_path } | `String.t` |  | Call-to-action button path. |

@@ -6,6 +6,9 @@ defmodule MishkaGervaz.Table.Dsl.States do
 
       # Inline
       empty_state message: "No sites found", icon: "hero-globe-alt"
+
+      # One message while nothing exists, another while a filter finds nothing
+      empty_state message: "No site yet", filtered_message: "No site matches"
       error_state message: "Failed to load"
 
       # Block
@@ -22,6 +25,11 @@ defmodule MishkaGervaz.Table.Dsl.States do
       type: :string,
       default: "No records found",
       doc: "Empty state message."
+    ],
+    filtered_message: [
+      type: :string,
+      doc:
+        "The message while a filter or a search is set, such as \"No product matches\", so `message` can say that nothing exists yet. Defaults to `message`."
     ],
     icon: [
       type: :string,

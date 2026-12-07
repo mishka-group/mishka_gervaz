@@ -31,6 +31,12 @@ defmodule MishkaGervaz.Table.Web.Live do
 
   - `view` - The name of a `view` of the resource's table, drawn instead of the table's own
     columns, with its base filter; see `MishkaGervaz.Table.Dsl.Views`
+  - `filters` - The filter values the table opens with, by filter name (`%{status: "open",
+    search: "pay"}`), parsed as the filter form's values are and over the filters' `default` and
+    the URL's. They are read when the component mounts and never again, so the reader's own
+    choices stand on every later render. A page that draws the table again after taking it away,
+    such as a tab shown again, hands it what the reader had chosen, which it hears in the table's
+    `on_filter` hook (`MishkaGervaz.Table.Dsl.Hooks`).
 
   ## Slots
 
@@ -349,6 +355,7 @@ defmodule MishkaGervaz.Table.Web.Live do
             |> State.apply_view(Map.get(assigns, :view))
             |> State.apply_presentation(assigns)
             |> State.apply_url_state(url_state)
+            |> opening_filters(Map.get(assigns, :filters))
             |> State.hydrate_relation_filter_labels()
 
           {state, true}
@@ -417,10 +424,10 @@ defmodule MishkaGervaz.Table.Web.Live do
 
     socket =
       cond do
-        connected?(socket) and should_load? and state.loading == :initial ->
+        reads?(socket, state) and should_load? and state.loading == :initial ->
           DataLoader.load_async(socket, state, page: state.page, reset: true)
 
-        connected?(socket) and should_load? and not is_nil(existing_state) ->
+        reads?(socket, state) and should_load? and not is_nil(existing_state) ->
           DataLoader.load_async(socket, state, page: state.page, reset: true)
 
         true ->
@@ -445,6 +452,32 @@ defmodule MishkaGervaz.Table.Web.Live do
 
     {:ok, socket}
   end
+
+  # The mount's `filters`, parsed as the filter form's values are, over the values the table
+  # opened with. A name the table has no filter of is left out.
+  defp opening_filters(state, filters) when is_map(filters) and map_size(filters) > 0 do
+    known =
+      for filter <- state.static.filters,
+          value = Map.get(filters, filter.name, Map.get(filters, to_string(filter.name))),
+          not is_nil(value),
+          into: %{},
+          do: {filter.name, value}
+
+    parser =
+      state.static.resource
+      |> Info.data_loader()
+      |> Map.get(:filter_parser, DataLoader.Default.filter_parser())
+
+    parsed = parser.parse_filter_values(known, state.static.filters)
+    %{state | filter_values: Map.merge(state.filter_values, parsed)}
+  end
+
+  defp opening_filters(state, _filters), do: state
+
+  # A table reads once the socket is connected, or in the first render as well when it reads in
+  # the LiveView's own process (`read_in_process true`).
+  defp reads?(_socket, %State{static: %{read_in_process: true}}), do: true
+  defp reads?(socket, _state), do: connected?(socket)
 
   # The URL this table wrote last, coming back: the very one, when the page passes the URL it was
   # given; any, for a page that passes none.

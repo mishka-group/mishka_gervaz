@@ -150,6 +150,7 @@ defmodule MishkaGervaz.Table.Transformers.BuildRuntimeConfig do
           :current_user,
       master_check:
         get_opt(dsl_state, source_path, :master_check) || domain_defaults[:master_check],
+      read_in_process: get_opt(dsl_state, source_path, :read_in_process, false),
       actions: %{
         read: resolve_action(read, multitenancy),
         get: resolve_action(get, multitenancy),
@@ -692,7 +693,12 @@ defmodule MishkaGervaz.Table.Transformers.BuildRuntimeConfig do
         do: %{label: entity.action_label, path: entity.action_path, icon: entity.action_icon},
         else: nil
 
-    %{message: entity.message || "No records found", icon: entity.icon, action: action}
+    %{
+      message: entity.message || "No records found",
+      filtered_message: entity.filtered_message,
+      icon: entity.icon,
+      action: action
+    }
   end
 
   defp view_empty_state(nil), do: nil

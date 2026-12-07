@@ -43,6 +43,8 @@ defmodule MishkaGervaz.Test.Web.Router do
     * `/crates` — `MishkaGervaz.Test.Web.CratePageLive`, a page with the form of
       `MishkaGervaz.Test.Web.CrateItem`, whose upload takes a file of any type.
     * `/crates/drawer` — the same page with the form in a drawer whose close the page decides.
+    * `/pins` — `MishkaGervaz.Test.Web.PinPageLive`, a page with a table of
+      `MishkaGervaz.Test.Web.PinItem`, which reads its rows in memory in the LiveView's own process.
   """
 
   use Phoenix.Router
@@ -82,5 +84,6 @@ defmodule MishkaGervaz.Test.Web.Router do
     live "/rules", MishkaGervaz.Test.Web.RulePageLive
     live "/crates", MishkaGervaz.Test.Web.CratePageLive, :page
     live "/crates/drawer", MishkaGervaz.Test.Web.CratePageLive, :drawer
+    live "/pins", MishkaGervaz.Test.Web.PinPageLive
   end
 end

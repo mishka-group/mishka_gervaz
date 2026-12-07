@@ -230,6 +230,10 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
       - `:history` - How a bidirectional table writes the URL of the load: `:push` adds a history
         entry, so the browser's Back returns to the page before, as Previous, Next and a page
         number do; `:replace` (the default) swaps the entry, as a filter, a sort or a search does
+
+      A table with `read_in_process true` (`MishkaGervaz.Table.Dsl.Source`) reads here, in the
+      LiveView's own process, so its rows are in the render this call is part of. Any other table
+      reads in a task whose answer `handle_async/3` draws.
       """
       @spec load_async(Phoenix.LiveView.Socket.t(), State.t(), keyword()) ::
               Phoenix.LiveView.Socket.t()
@@ -246,9 +250,33 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
         |> Phoenix.Component.assign(:table_state, state)
         |> Phoenix.Component.assign(:skip_next_url_sync?, !sync_url?)
         |> Phoenix.Component.assign(:url_history, Keyword.get(opts, :history, :replace))
-        |> MishkaGervaz.Messages.start_read(:load_data, fn ->
+        |> start_load(state, query, page)
+      end
+
+      @spec start_load(Phoenix.LiveView.Socket.t(), State.t(), Ash.Query.t(), pos_integer()) ::
+              Phoenix.LiveView.Socket.t()
+      defp start_load(socket, %State{static: %{read_in_process: true}} = state, query, page) do
+        answer = execute_load(state, query, page)
+
+        socket
+        |> skip_url_sync_unless_connected()
+        |> then(&handle_async(:load_data, {:ok, answer}, &1))
+      end
+
+      defp start_load(socket, state, query, page) do
+        MishkaGervaz.Messages.start_read(socket, :load_data, fn ->
           execute_load(state, query, page)
         end)
+      end
+
+      # The first render, before the socket connects, has no URL to patch.
+      @spec skip_url_sync_unless_connected(Phoenix.LiveView.Socket.t()) ::
+              Phoenix.LiveView.Socket.t()
+      defp skip_url_sync_unless_connected(socket) do
+        case Phoenix.LiveView.connected?(socket) do
+          true -> socket
+          false -> Phoenix.Component.assign(socket, :skip_next_url_sync?, true)
+        end
       end
 
       @spec loading_type(keyword()) :: State.loading_type()

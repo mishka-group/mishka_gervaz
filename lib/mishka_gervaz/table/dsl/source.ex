@@ -133,6 +133,19 @@ defmodule MishkaGervaz.Table.Dsl.Source do
     master_check: [
       type: {:fun, 1},
       doc: "Function returning true for master users. `fn user -> boolean`"
+    ],
+    read_in_process: [
+      type: :boolean,
+      default: false,
+      doc: """
+      Read the rows in the LiveView's own process as the table is drawn, the first render before
+      the socket connects included, instead of in a task whose answer arrives in a later render.
+
+      For a read that costs nothing, such as a resource on `Ash.DataLayer.Simple` whose rows are
+      handed to it in memory: the rows are on screen in the first paint and after every filter,
+      search, sort or page, with no loading state and no skeleton between them. A read that
+      queries a database keeps the default, so a slow read never holds the page.
+      """
     ]
   ]
 

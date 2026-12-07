@@ -2343,6 +2343,9 @@ defmodule MishkaGervaz.Table.Templates.Shared do
   the table's, or the mounted view's own when that view sets one
   (`MishkaGervaz.Table.Web.State.apply_view/2`).
 
+  While a filter or a search is set (the state's `filter_values` holds one) it says the
+  `filtered_message` when the table sets one, so `message` can say nothing exists yet.
+
   On a page past the table's last one (`MishkaGervaz.Table.Web.Renderer.past_last_page?/1`) it
   says the page has no rows and its action is a button that opens page 1, in place of the
   configured message and action.
@@ -2354,12 +2357,7 @@ defmodule MishkaGervaz.Table.Templates.Shared do
 
     assigns =
       assigns
-      |> assign(
-        :message,
-        translate_text(
-          Map.get(empty_state, :message, dgettext("mishka_gervaz", "No records found"))
-        )
-      )
+      |> assign(:message, translate_text(empty_message(empty_state, assigns[:state])))
       |> assign(:icon, Map.get(empty_state, :icon, "hero-inbox"))
       |> assign(:action_label, translate_text(get_in(empty_state, [:action, :label])))
       |> assign(:action_path, get_in(empty_state, [:action, :path]))
@@ -2381,6 +2379,13 @@ defmodule MishkaGervaz.Table.Templates.Shared do
     />
     """
   end
+
+  defp empty_message(%{filtered_message: filtered}, %{filter_values: values})
+       when not is_nil(filtered) and map_size(values) > 0,
+       do: filtered
+
+  defp empty_message(empty_state, _state),
+    do: Map.get(empty_state, :message, dgettext("mishka_gervaz", "No records found"))
 
   @spec assign_past_last_page(map()) :: map()
   defp assign_past_last_page(%{state: %{} = state} = assigns) do

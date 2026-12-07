@@ -4,7 +4,8 @@ defmodule MishkaGervaz.Table.Web.Events do
 
   This module centralizes event handling for:
   - Sorting
-  - Filtering
+  - Filtering: `"filter"` takes the table's whole filter form, and `"set_filter"` sets one filter
+    and keeps the rest (see "One filter from a button")
   - Row actions (delete, edit, custom events, the row drawer's `open_drawer` and `close_drawer`).
     A `"delete"` (or `"destroy"`), `"unarchive"` or `"permanent_destroy"` runs only for a table
     that shows a row action of that type (`:destroy`, `:unarchive`, `:permanent_destroy`), among
@@ -16,6 +17,22 @@ defmodule MishkaGervaz.Table.Web.Events do
   - Archive status changes
   - Pagination, Load more and Load earlier
   - Reloading, the error state's Retry (`"reload"`)
+
+  ## One filter from a button
+
+  `"filter"` reads every filter of the table from the form that pushed it, so a filter the form
+  does not hold is cleared (unless it is a `:relation` filter or one with `visible false`). A
+  custom template that draws a filter as buttons beside the search box, such as tabs or chips,
+  pushes `"set_filter"` with the filter's `name` and its `value` instead: that filter takes the
+  value, an empty one clears it, and every other filter keeps what it holds, the words typed in the
+  search box included.
+
+      <button phx-click={JS.push("set_filter", value: %{name: "status", value: "open"}, target: @myself)}>
+        Open
+      </button>
+
+  A `name` the table has no filter of changes nothing. The table reads again only when the value
+  changed, and runs its `on_filter` hook as `"filter"` does.
 
   ## Sub-builders
 
@@ -386,18 +403,22 @@ defmodule MishkaGervaz.Table.Web.Events do
         end
       end)
 
-    {filter_values, cleaned_relation_state} =
-      MishkaGervaz.Helpers.invalidate_dependents(filter_values, state.filter_values, state)
+    filtered(filter_values, state, socket)
+  end
 
-    if filter_values == state.filter_values do
-      {:noreply, socket}
-    else
-      state = %{state | relation_filter_state: cleaned_relation_state}
-      socket = DataLoader.apply_filters(socket, state, filter_values)
-      socket = apply_hook_result(state, :on_filter, [filter_values, socket], socket)
-      {:noreply, socket}
+  def do_handle("set_filter", %{"name" => name} = params, state, socket) when is_binary(name) do
+    case Enum.find(state.static.filters, &(to_string(&1.name) == name)) do
+      nil ->
+        {:noreply, socket}
+
+      filter ->
+        state
+        |> set_filter_value(filter.name, sanitize(state, params["value"] || ""))
+        |> filtered(state, socket)
     end
   end
+
+  def do_handle("set_filter", _params, _state, socket), do: {:noreply, socket}
 
   def do_handle("remove_filter", %{"name" => name}, state, socket) do
     filter_name = String.to_existing_atom(name)
@@ -885,6 +906,27 @@ defmodule MishkaGervaz.Table.Web.Events do
   end
 
   @spec go_to_page(integer(), State.t(), socket()) :: {:noreply, socket()}
+  @spec set_filter_value(State.t(), atom(), term()) :: map()
+  defp set_filter_value(state, name, blank) when blank in [nil, ""],
+    do: Map.delete(state.filter_values, name)
+
+  defp set_filter_value(state, name, value), do: Map.put(state.filter_values, name, value)
+
+  @spec filtered(map(), State.t(), socket()) :: {:noreply, socket()}
+  defp filtered(filter_values, state, socket) do
+    {filter_values, cleaned_relation_state} =
+      MishkaGervaz.Helpers.invalidate_dependents(filter_values, state.filter_values, state)
+
+    if filter_values == state.filter_values do
+      {:noreply, socket}
+    else
+      state = %{state | relation_filter_state: cleaned_relation_state}
+      socket = DataLoader.apply_filters(socket, state, filter_values)
+      socket = apply_hook_result(state, :on_filter, [filter_values, socket], socket)
+      {:noreply, socket}
+    end
+  end
+
   defp go_to_page(page, %State{page: page}, socket), do: {:noreply, socket}
 
   defp go_to_page(page, state, socket),
