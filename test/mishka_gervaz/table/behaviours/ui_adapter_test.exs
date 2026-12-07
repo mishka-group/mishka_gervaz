@@ -298,4 +298,64 @@ defmodule MishkaGervaz.Behaviours.UIAdapterTest do
       end
     end
   end
+
+  describe "pieces passed down a chain of adapters" do
+    defmodule LibraryAdapter do
+      @moduledoc false
+      use MishkaGervaz.Behaviours.UIAdapter,
+        fallback: MishkaGervaz.Behaviours.UIAdapterTest.FallbackFixture,
+        pieces: [:finding_row, :finding_badge]
+
+      def finding_row(_assigns), do: {:library, :finding_row}
+      def finding_badge(_assigns), do: {:library, :finding_badge}
+    end
+
+    defmodule AppAdapter do
+      @moduledoc false
+      use MishkaGervaz.Behaviours.UIAdapter, fallback: LibraryAdapter
+
+      def finding_badge(_assigns), do: {:app, :finding_badge}
+      def button(_assigns), do: {:app, :button}
+    end
+
+    defmodule SiteAdapter do
+      @moduledoc false
+      use MishkaGervaz.Behaviours.UIAdapter, fallback: AppAdapter, pieces: [:site_note]
+
+      def site_note(_assigns), do: {:site, :site_note}
+    end
+
+    test "an adapter falling back to one with pieces passes them on and may override them" do
+      assert AppAdapter.finding_row(%{}) == {:library, :finding_row}
+      assert AppAdapter.finding_badge(%{}) == {:app, :finding_badge}
+      assert AppAdapter.button(%{}) == {:app, :button}
+      assert AppAdapter.table(%{}) == {:fallback, :table}
+    end
+
+    test "the chain holds at every level" do
+      assert SiteAdapter.finding_row(%{}) == {:library, :finding_row}
+      assert SiteAdapter.finding_badge(%{}) == {:app, :finding_badge}
+      assert SiteAdapter.button(%{}) == {:app, :button}
+      assert SiteAdapter.site_note(%{}) == {:site, :site_note}
+    end
+
+    test "__pieces__ lists the adapter's own and inherited pieces" do
+      assert UIAdapter.pieces(LibraryAdapter) == [:finding_row, :finding_badge]
+      assert UIAdapter.pieces(AppAdapter) == [:finding_row, :finding_badge]
+      assert UIAdapter.pieces(SiteAdapter) == [:finding_row, :finding_badge, :site_note]
+      assert UIAdapter.pieces(MishkaGervaz.UIAdapters.Tailwind) == []
+    end
+
+    test "a piece named but neither defined nor inherited fails the compile" do
+      code = """
+      defmodule MishkaGervaz.Behaviours.UIAdapterTest.MissingPiece do
+        use MishkaGervaz.Behaviours.UIAdapter, pieces: [:nowhere]
+      end
+      """
+
+      assert_raise CompileError, ~r/names \[:nowhere\] in `pieces`/, fn ->
+        Code.compile_string(code)
+      end
+    end
+  end
 end

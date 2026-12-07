@@ -1,9 +1,12 @@
 # Changelog for MishkaGervaz 0.0.15
 
 ### Features:
+- A page mounting a table or a form passes `ui_adapter` (and `ui_adapter_opts`) to draw that mount with its own adapter, in place of the resource's `presentation ui_adapter`, so one resource shared by several libraries takes each library's look where that library mounts it; every other mount keeps the resource's (`MishkaGervaz.Table.Web.State.apply_presentation/2`, `MishkaGervaz.Form.Web.State.apply_presentation/2`)
+- An adapter names its own pieces beyond gervaz's callbacks with `use MishkaGervaz.Behaviours.UIAdapter, pieces: [...]`, and an adapter that falls back to it passes them on and may override them, at every level of a chain of adapters (`MishkaGervaz.Behaviours.UIAdapter.pieces/1`)
 - A `nested_field`'s `visible` takes `fn row -> boolean end` beside `true` and `false`, so a sub-field is drawn in some rows of a `:nested` field and not others, and shows again once its row's values take it (`visible fn row -> row["op"] != "empty" end`); a row where it is hidden leaves it out of its required check (`MishkaGervaz.Form.Types.Field.Nested.visible?/2`)
 
 ### Bug fixes:
+- A site user's table no longer reads for another site's change of a resource it follows with `also`: the change is dropped before its `rows` is asked when its record's multitenancy attribute holds another site, as the table's own resource's changes already were, so an `also ... slide_in: true` costs no query for other sites; a master's table still follows every site
 - A form's save with a file still on its way, or one its upload refused, no longer crashes the LiveView ("cannot consume uploaded files when entries are still in progress"): the save is refused and the upload's field says why (`MishkaGervaz.Form.Web.UploadHelpers.unfinished_uploads/2`). A file chosen in place of one a failed save kept takes its place as a browser sends it; a test sends the form's change with `render_change/2` before `render_upload/3`, as a browser does
 
 # Changelog for MishkaGervaz 0.0.14

@@ -938,7 +938,7 @@ defmodule MishkaGervaz.Form.Web.State do
       @doc """
       Applies a mount's own presentation choices over the ones the resource declared.
 
-      Four keys, all optional, all ignored when absent or `nil`:
+      Six keys, all optional, all ignored when absent or `nil`:
 
         * `:hidden_fields` — the fields this mount does not draw. The value still reaches the save:
           `drop_protected_fields/2` only looks at fields that are still declared, and
@@ -966,6 +966,10 @@ defmodule MishkaGervaz.Form.Web.State do
           `layout` declares, so one resource can be a step-by-step `:tabs` form while a record is
           made and free tabs once it exists. `:free` on a `:wizard` form, or any other value,
           raises an `ArgumentError`.
+        * `:ui_adapter` — the UI adapter this mount draws with, in place of the resource's
+          `presentation ui_adapter`: a module or `:tailwind`. One resource shared by several
+          libraries can then take each library's look where that library mounts it.
+        * `:ui_adapter_opts` — that adapter's options, in place of the resource's.
 
       Applied at init, like its table-side counterpart. `MishkaGervaz.Form.Web.Live` applies a
       `:navigation` that changes later too.
@@ -977,9 +981,25 @@ defmodule MishkaGervaz.Form.Web.State do
         |> hide_submit(Map.get(assigns, :submit))
         |> offer_alternatives(Map.get(assigns, :submit_alternatives))
         |> navigate(Map.get(assigns, :navigation))
+        |> override_ui_adapter(Map.get(assigns, :ui_adapter))
+        |> override_ui_adapter_opts(Map.get(assigns, :ui_adapter_opts))
       end
 
       def apply_presentation(state, _assigns), do: state
+
+      defp override_ui_adapter(%State{static: static} = state, adapter)
+           when is_atom(adapter) and not is_nil(adapter) do
+        presentation_mod = resolve_dsl_modules(Info.state(static.resource)).presentation
+        ui_adapter = presentation_mod.resolve_ui_adapter(%{presentation: %{ui_adapter: adapter}})
+        %{state | static: %{static | ui_adapter: ui_adapter}}
+      end
+
+      defp override_ui_adapter(state, _other), do: state
+
+      defp override_ui_adapter_opts(%State{static: static} = state, opts) when is_list(opts),
+        do: %{state | static: %{static | ui_adapter_opts: opts}}
+
+      defp override_ui_adapter_opts(state, _other), do: state
 
       defp hide_fields(state, names) when is_list(names) and names != [] do
         hidden = MapSet.new(names)

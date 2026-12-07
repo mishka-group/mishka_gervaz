@@ -175,7 +175,9 @@ defmodule MishkaGervaz.Table.Dsl.Presentation do
       type: {:or, [:atom, {:behaviour, MishkaGervaz.Behaviours.UIAdapter}]},
       default: MishkaGervaz.UIAdapters.Tailwind,
       doc: """
-      UI adapter module for rendering components.
+      UI adapter module for rendering components. A mount's own `ui_adapter`
+      (`<.live_component module={MishkaGervaz.Table.Web.Live} ui_adapter={...}>`) wins over this
+      one for that mount only.
 
       Built-in adapters:
       - `MishkaGervaz.UIAdapters.Tailwind` - Plain Tailwind CSS (default)

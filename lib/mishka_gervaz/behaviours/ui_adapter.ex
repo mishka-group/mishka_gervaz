@@ -42,6 +42,28 @@ defmodule MishkaGervaz.Behaviours.UIAdapter do
           components: MyAppWeb.Components.Custom
       end
 
+  ## Pieces of your own, passed down a chain of adapters
+
+  A library whose custom template draws pieces gervaz has no callback for names them in `pieces`.
+  An adapter that falls back to it then passes those pieces on too, and may override them like any
+  gervaz component, so a chain of adapters works at every level:
+
+      defmodule MyLib.UIAdapter do
+        use MishkaGervaz.Behaviours.UIAdapter, pieces: [:finding_row]
+
+        def finding_row(assigns), do: ~H"<div>{@message}</div>"
+      end
+
+      defmodule MyAppWeb.UIAdapter do
+        use MishkaGervaz.Behaviours.UIAdapter, fallback: MyLib.UIAdapter
+
+        # Drawn by MyLib.UIAdapter unless overridden here:
+        # def finding_row(assigns), do: ...
+      end
+
+  `__pieces__/0` lists an adapter's pieces, its own and those it took from its fallback. A piece
+  named in `pieces` must be defined by the adapter or passed on by its fallback.
+
   ## Panels
 
   The `drawer/1`, `sheet/1` and `window/1` this macro sets up pass the adapter itself to the
@@ -201,6 +223,9 @@ defmodule MishkaGervaz.Behaviours.UIAdapter do
     * `:fallback` — module providing the default implementations.
       Defaults to `MishkaGervaz.UIAdapters.Tailwind`.
 
+    * `:pieces` — the adapter's own pieces beyond gervaz's callbacks (1-arity functions its
+      custom templates draw). An adapter that falls back to this one passes them on as well.
+
     * `:components` — module to source overrides from. Each component
       function is wired only when the target module is loaded and
       exports the corresponding 1-arity function.
@@ -264,6 +289,19 @@ defmodule MishkaGervaz.Behaviours.UIAdapter do
         mod -> Macro.expand(mod, __CALLER__)
       end
 
+    own_pieces = Keyword.get(opts, :pieces, [])
+    inherited_pieces = inherited_pieces(fallback)
+
+    piece_delegates =
+      for piece <- inherited_pieces, piece not in @component_functions do
+        quote do
+          defdelegate unquote(piece)(assigns), to: unquote(fallback)
+        end
+      end
+
+    overridable_pieces =
+      for piece <- inherited_pieces, piece not in @component_functions, do: {piece, 1}
+
     nested_components = Keyword.get(opts, :nested_components, false)
     module_prefix = Keyword.get(opts, :module_prefix)
     component_prefix = Keyword.get(opts, :component_prefix)
@@ -301,10 +339,54 @@ defmodule MishkaGervaz.Behaviours.UIAdapter do
       use Phoenix.Component
 
       unquote_splicing(default_delegates)
+      unquote_splicing(piece_delegates)
 
-      defoverridable unquote(Enum.map(@component_functions, &{&1, 1}))
+      defoverridable unquote(Enum.map(@component_functions, &{&1, 1}) ++ overridable_pieces)
 
       unquote_splicing(component_overrides)
+
+      @gervaz_own_pieces unquote(own_pieces)
+      @gervaz_inherited_pieces unquote(inherited_pieces)
+      @before_compile MishkaGervaz.Behaviours.UIAdapter
+
+      @doc false
+      def __pieces__, do: Enum.uniq(@gervaz_inherited_pieces ++ @gervaz_own_pieces)
+    end
+  end
+
+  @doc false
+  defmacro __before_compile__(env) do
+    own = Module.get_attribute(env.module, :gervaz_own_pieces)
+    inherited = Module.get_attribute(env.module, :gervaz_inherited_pieces)
+
+    missing =
+      Enum.reject(own, &(&1 in inherited or Module.defines?(env.module, {&1, 1}, :def)))
+
+    if missing != [] do
+      raise CompileError,
+        file: env.file,
+        line: env.line,
+        description:
+          "#{inspect(env.module)} names #{inspect(missing)} in `pieces` but neither defines " <>
+            "them nor takes them from its fallback"
+    end
+  end
+
+  @doc """
+  The pieces beyond gervaz's callbacks that `adapter` draws (`__pieces__/0`), or `[]` for an
+  adapter that names none.
+  """
+  @spec pieces(module()) :: [atom()]
+  def pieces(adapter) when is_atom(adapter) do
+    if Code.ensure_loaded?(adapter) and function_exported?(adapter, :__pieces__, 0),
+      do: adapter.__pieces__(),
+      else: []
+  end
+
+  defp inherited_pieces(fallback) do
+    case Code.ensure_compiled(fallback) do
+      {:module, ^fallback} -> pieces(fallback)
+      _not_loaded -> []
     end
   end
 

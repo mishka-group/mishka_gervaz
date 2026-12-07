@@ -51,11 +51,11 @@ defmodule MishkaGervaz.Table.Web.RealtimeAlsoLiveTest do
     {:notify, notification}
   end
 
-  defp badge_for(item) do
+  defp badge_for(item, site_id \\ nil) do
     notification = %Ash.Notifier.Notification{
       resource: TallyBadge,
       action: Ash.Resource.Info.action(TallyBadge, :create),
-      data: %TallyBadge{id: Ash.UUID.generate(), item_id: item.id}
+      data: %TallyBadge{id: Ash.UUID.generate(), item_id: item.id, site_id: site_id}
     }
 
     {:notify, notification}
@@ -159,6 +159,34 @@ defmodule MishkaGervaz.Table.Web.RealtimeAlsoLiveTest do
 
       assert has_element?(view, row(second), "b renamed")
       assert has_element?(view, row(first), "a first")
+    end
+
+    test "a site user's table reads nothing for another site's badge, and slides in its own" do
+      Ash.create!(TallyItem, %{title: "keep one"})
+      foreign = Ash.create!(TallyItem, %{title: "keep foreign"})
+      own = Ash.create!(TallyItem, %{title: "keep own"})
+      view = open("/tally?search=one&site=site-a")
+
+      rename!(foreign, "one foreign")
+      rename!(own, "one own")
+      send(view.pid, badge_for(foreign, "site-b"))
+      send(view.pid, badge_for(own, "site-a"))
+      settle(view)
+
+      refute has_element?(view, row(foreign))
+      assert has_element?(view, arrived(own))
+    end
+
+    test "a master's table follows every site's badges" do
+      Ash.create!(TallyItem, %{title: "keep one"})
+      other = Ash.create!(TallyItem, %{title: "other"})
+      view = open("/tally?search=keep")
+
+      rename!(other, "keep other")
+      send(view.pid, badge_for(other, "site-b"))
+      settle(view)
+
+      assert has_element?(view, arrived(other))
     end
 
     test "the rows of a burst slide in together, those the read returns only" do

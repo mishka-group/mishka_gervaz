@@ -518,16 +518,31 @@ defmodule MishkaGervaz.Table.Web.Live do
         ) ::
           Phoenix.LiveView.Socket.t()
   defp touch_followed(%{resource: resource} = notification, %State{} = state, socket) do
-    ids =
-      state
-      |> followed()
-      |> Enum.filter(&(&1.resource == resource))
-      |> Enum.flat_map(&rows_to_read(&1.rows.(notification), state, &1.slide_in))
+    case followed_visible?(notification, state) do
+      true ->
+        ids =
+          state
+          |> followed()
+          |> Enum.filter(&(&1.resource == resource))
+          |> Enum.flat_map(&rows_to_read(&1.rows.(notification), state, &1.slide_in))
 
-    touch_rows(socket, ids)
+        touch_rows(socket, ids)
+
+      false ->
+        socket
+    end
   end
 
   defp touch_followed(_notification, _state, socket), do: socket
+
+  @spec followed_visible?(Ash.Notifier.Notification.t(), State.t()) :: boolean()
+  defp followed_visible?(_notification, %State{master_user?: true}), do: true
+
+  defp followed_visible?(%{data: record}, %State{current_user: user})
+       when is_struct(record) and is_map(user),
+       do: State.Access.default_record_visible?(record, user)
+
+  defp followed_visible?(_notification, _state), do: true
 
   @spec followed(State.t()) :: [map()]
   defp followed(%State{static: %{config: config}}),
