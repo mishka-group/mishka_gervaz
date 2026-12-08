@@ -366,55 +366,15 @@ defmodule MishkaGervaz.Table.Web.Events do
   end
 
   def do_handle("filter", params, state, socket) do
-    filter_values =
-      state.static.filters
-      |> Enum.reduce(%{}, fn filter, acc ->
-        field_name = to_string(filter.name)
-
-        value =
-          case filter.type do
-            :date_range ->
-              DateRange.parse_value(
-                %{
-                  from: sanitize(state, Map.get(params, "#{field_name}_from", "")),
-                  to: sanitize(state, Map.get(params, "#{field_name}_to", ""))
-                },
-                filter
-              )
-
-            _ ->
-              sanitize(state, Map.get(params, field_name, ""))
-          end
-
-        cond do
-          is_nil(value) or value == "" ->
-            existing = Map.get(state.filter_values, filter.name)
-
-            if (filter.type == :relation or filter.visible == false) and existing,
-              do: Map.put(acc, filter.name, existing),
-              else: acc
-
-          RelationFilterHandler.skip_relation_search_term?(filter, value) ->
-            existing = Map.get(state.filter_values, filter.name)
-            if existing, do: Map.put(acc, filter.name, existing), else: acc
-
-          true ->
-            Map.put(acc, filter.name, value)
-        end
-      end)
-
-    filtered(filter_values, state, socket)
+    params
+    |> form_values(state)
+    |> filtered(state, socket)
   end
 
   def do_handle("set_filter", %{"name" => name} = params, state, socket) when is_binary(name) do
-    case Enum.find(state.static.filters, &(to_string(&1.name) == name)) do
-      nil ->
-        {:noreply, socket}
-
-      filter ->
-        state
-        |> set_filter_value(filter.name, sanitize(state, params["value"] || ""))
-        |> filtered(state, socket)
+    case set_filter(state, name, params["value"]) do
+      {:ok, filter_values} -> filtered(filter_values, state, socket)
+      :error -> {:noreply, socket}
     end
   end
 
@@ -907,6 +867,87 @@ defmodule MishkaGervaz.Table.Web.Events do
 
   @spec go_to_page(integer(), State.t(), socket()) :: {:noreply, socket()}
   @spec set_filter_value(State.t(), atom(), term()) :: map()
+  @doc """
+  The filter values the filter form `params` holds for `state`'s table, as `"filter"` reads them:
+  each filter's value sanitized and parsed by its type, an empty one left out, and a `:relation`
+  filter or one with `visible false` that the form does not hold keeping the value it had. A page
+  that draws a table's filters without the table (`MishkaGervaz.Table.Web.FilterBar`) reads its form
+  with it too.
+  """
+  @spec form_values(map(), State.t()) :: map()
+  def form_values(params, state) do
+    state.static.filters
+    |> Enum.reduce(%{}, fn filter, acc ->
+      field_name = to_string(filter.name)
+
+      value =
+        case filter.type do
+          :date_range ->
+            DateRange.parse_value(
+              %{
+                from: sanitize(state, Map.get(params, "#{field_name}_from", "")),
+                to: sanitize(state, Map.get(params, "#{field_name}_to", ""))
+              },
+              filter
+            )
+
+          _ ->
+            sanitize(state, Map.get(params, field_name, ""))
+        end
+
+      cond do
+        is_nil(value) or value == "" ->
+          existing = Map.get(state.filter_values, filter.name)
+
+          if (filter.type == :relation or filter.visible == false) and existing,
+            do: Map.put(acc, filter.name, existing),
+            else: acc
+
+        RelationFilterHandler.skip_relation_search_term?(filter, value) ->
+          existing = Map.get(state.filter_values, filter.name)
+          if existing, do: Map.put(acc, filter.name, existing), else: acc
+
+        true ->
+          Map.put(acc, filter.name, value)
+      end
+    end)
+  end
+
+  @doc """
+  The filter values a page hands `state`'s table, by filter name (atom or string keys), parsed as
+  the filter form's values are, through the table's `filter_parser`. A name the table has no
+  filter of, and a nil value, are left out.
+  """
+  @spec given_values(State.t(), map()) :: map()
+  def given_values(state, filters) when is_map(filters) do
+    known =
+      for filter <- state.static.filters,
+          value = Map.get(filters, filter.name, Map.get(filters, to_string(filter.name))),
+          not is_nil(value),
+          into: %{},
+          do: {filter.name, value}
+
+    parser =
+      state.static.resource
+      |> Info.data_loader()
+      |> Map.get(:filter_parser, DataLoader.Default.filter_parser())
+
+    parser.parse_filter_values(known, state.static.filters)
+  end
+
+  @doc """
+  The filter values of `state` once the filter `name` (its name as a string) takes `value`, as
+  `"set_filter"` sets it: an empty value clears it, every other filter keeps what it holds. A name
+  the table has no filter of answers `:error`.
+  """
+  @spec set_filter(State.t(), String.t(), term()) :: {:ok, map()} | :error
+  def set_filter(state, name, value) when is_binary(name) do
+    case Enum.find(state.static.filters, &(to_string(&1.name) == name)) do
+      nil -> :error
+      filter -> {:ok, set_filter_value(state, filter.name, sanitize(state, value || ""))}
+    end
+  end
+
   defp set_filter_value(state, name, blank) when blank in [nil, ""],
     do: Map.delete(state.filter_values, name)
 

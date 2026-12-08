@@ -455,22 +455,11 @@ defmodule MishkaGervaz.Table.Web.Live do
 
   # The mount's `filters`, parsed as the filter form's values are, over the values the table
   # opened with. A name the table has no filter of is left out.
-  defp opening_filters(state, filters) when is_map(filters) and map_size(filters) > 0 do
-    known =
-      for filter <- state.static.filters,
-          value = Map.get(filters, filter.name, Map.get(filters, to_string(filter.name))),
-          not is_nil(value),
-          into: %{},
-          do: {filter.name, value}
-
-    parser =
-      state.static.resource
-      |> Info.data_loader()
-      |> Map.get(:filter_parser, DataLoader.Default.filter_parser())
-
-    parsed = parser.parse_filter_values(known, state.static.filters)
-    %{state | filter_values: Map.merge(state.filter_values, parsed)}
-  end
+  defp opening_filters(state, filters) when is_map(filters) and map_size(filters) > 0,
+    do: %{
+      state
+      | filter_values: Map.merge(state.filter_values, Events.given_values(state, filters))
+    }
 
   defp opening_filters(state, _filters), do: state
 
