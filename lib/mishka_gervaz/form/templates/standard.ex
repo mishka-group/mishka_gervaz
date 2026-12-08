@@ -2171,6 +2171,8 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         |> assign(:function, :search_select)
         |> assign(:options, Map.get(options, :options, []))
         |> assign(:empty_text, resolve_label(get_in_map(field, [:ui, :empty_text])))
+        |> assign(:no_match_text, resolve_label(get_in_map(field, [:ui, :no_match_text])))
+        |> assign(:search_term, Map.get(options, :search_term))
         |> dynamic_component()
 
       :combobox ->

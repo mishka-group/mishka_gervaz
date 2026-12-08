@@ -439,8 +439,12 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     """
   end
 
-  # The line an open list reads when it holds no option: the caller's `:empty_text`, or
-  # "No records found".
+  # The line an open list reads when it holds no option: the caller's `:no_match_text` while
+  # `:search_term` holds text, else its `:empty_text`, else "No records found".
+  defp empty_text(%{search_term: term, no_match_text: text})
+       when is_binary(term) and term != "" and is_binary(text) and text != "",
+       do: text
+
   defp empty_text(%{empty_text: text}) when is_binary(text) and text != "", do: text
   defp empty_text(_assigns), do: dgettext("mishka_gervaz", "No records found")
 
@@ -616,9 +620,12 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   input, and its answer redraws the list between the press and the release.
 
   `:empty_text` is the line the open list reads when it holds no option, "No records found" when
-  not given; a form passes the field's `ui` `empty_text`. While `:search_term` holds text, the
-  picked option is listed only when the search found it or its label holds that text, so a search
-  that matches nothing reads `:empty_text` rather than the picked option alone.
+  not given; a form passes the field's `ui` `empty_text`. `:no_match_text` is the line it reads
+  instead while `:search_term` holds text, `:empty_text` when not given; a form passes the field's
+  `ui` `no_match_text`. So "No categories yet" can say there is nothing to pick at all, and "No
+  category matches" that a search found nothing. While `:search_term` holds text, the picked option
+  is listed only when the search found it or its label holds that text, so a search that matches
+  nothing reads `:no_match_text` rather than the picked option alone.
 
   `:search_event` is the event a keyup sends, `"relation_search"` by default. A form passes `nil`:
   its search box sits inside the form, whose change searches for whatever enters the box, typed,
@@ -987,7 +994,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
   The trigger carries `aria-expanded`, `"true"` while the list is open. A click outside closes the
   list through `phx-click-away`, and the `.SearchSelect` hook closes it on Escape. `:empty_text`
-  is the line an empty list reads, as `search_select/1` says. Inside a panel's body the open list
+  is the line an empty list reads, and `:no_match_text` the line it reads while `:search_term`
+  holds text, as `search_select/1` says. Inside a panel's body the open list
   takes its place in the body's flow, as `search_select/1` says.
   """
   @impl true
@@ -1141,9 +1149,10 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   `:search_event` is the event a keyup sends, as `search_select/1` says. A click in the input, or Tab into it, opens the list
   through the `.SearchSelect` hook, at once, as `search_select/1` says. Escape closes the open
   list wherever the focus is, and puts the focus back in the input. `:empty_text` is the line an
-  empty list reads, as `search_select/1` says. While `:search_term` holds text, a picked option is
-  listed only when the search found it or its label holds that text, so a search that matches
-  nothing reads `:empty_text`; the chips still show every pick. Inside a panel's body the open list
+  empty list reads, and `:no_match_text` the line it reads while a search matches nothing, as
+  `search_select/1` says. While `:search_term` holds text, a picked option is listed only when the
+  search found it or its label holds that text, so a search that matches nothing reads
+  `:no_match_text`; the chips still show every pick. Inside a panel's body the open list
   takes its place in the body's flow, and the list as it opens and a new chip are scrolled into
   view, as `search_select/1` says.
   """

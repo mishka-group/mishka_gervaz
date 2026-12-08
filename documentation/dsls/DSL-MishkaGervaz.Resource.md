@@ -2652,6 +2652,7 @@ UI/presentation configuration for the field.
 | [`remove_label`](#mishka_gervaz-form-fields-field-ui-remove_label){: #mishka_gervaz-form-fields-field-ui-remove_label } | `String.t \| (-> any)` |  | Label for remove button in array/nested/string_list fields. String or `fn -> gettext(...) end`. |
 | [`disabled_prompt`](#mishka_gervaz-form-fields-field-ui-disabled_prompt){: #mishka_gervaz-form-fields-field-ui-disabled_prompt } | `String.t \| (-> any)` |  | Prompt text shown when field is disabled. |
 | [`empty_text`](#mishka_gervaz-form-fields-field-ui-empty_text){: #mishka_gervaz-form-fields-field-ui-empty_text } | `String.t \| (-> any)` |  | The line the open list of a `:relation` field in `:search` (a search select), `:search_multi` or `:load_more` mode, or of a `:select` in `:search` mode, reads when it holds no option, such as `"No categories yet"`. String or `fn -> gettext(...) end`. "No records found" when not set. |
+| [`no_match_text`](#mishka_gervaz-form-fields-field-ui-no_match_text){: #mishka_gervaz-form-fields-field-ui-no_match_text } | `String.t \| (-> any)` |  | The line the same open list as `empty_text`'s reads while a typed search matches nothing, such as `"No category matches"`, so `empty_text` can say there is nothing to pick at all. String or `fn -> gettext(...) end`. `empty_text` when not set. |
 | [`extra`](#mishka_gervaz-form-fields-field-ui-extra){: #mishka_gervaz-form-fields-field-ui-extra } | `map` | `%{}` | Additional options for the field type. |
 
 
@@ -2907,6 +2908,7 @@ UI/presentation configuration for the field.
 | [`remove_label`](#mishka_gervaz-form-fields-auto_fields-override-ui-remove_label){: #mishka_gervaz-form-fields-auto_fields-override-ui-remove_label } | `String.t \| (-> any)` |  | Label for remove button in array/nested/string_list fields. String or `fn -> gettext(...) end`. |
 | [`disabled_prompt`](#mishka_gervaz-form-fields-auto_fields-override-ui-disabled_prompt){: #mishka_gervaz-form-fields-auto_fields-override-ui-disabled_prompt } | `String.t \| (-> any)` |  | Prompt text shown when field is disabled. |
 | [`empty_text`](#mishka_gervaz-form-fields-auto_fields-override-ui-empty_text){: #mishka_gervaz-form-fields-auto_fields-override-ui-empty_text } | `String.t \| (-> any)` |  | The line the open list of a `:relation` field in `:search` (a search select), `:search_multi` or `:load_more` mode, or of a `:select` in `:search` mode, reads when it holds no option, such as `"No categories yet"`. String or `fn -> gettext(...) end`. "No records found" when not set. |
+| [`no_match_text`](#mishka_gervaz-form-fields-auto_fields-override-ui-no_match_text){: #mishka_gervaz-form-fields-auto_fields-override-ui-no_match_text } | `String.t \| (-> any)` |  | The line the same open list as `empty_text`'s reads while a typed search matches nothing, such as `"No category matches"`, so `empty_text` can say there is nothing to pick at all. String or `fn -> gettext(...) end`. `empty_text` when not set. |
 | [`extra`](#mishka_gervaz-form-fields-auto_fields-override-ui-extra){: #mishka_gervaz-form-fields-auto_fields-override-ui-extra } | `map` | `%{}` | Additional options for the field type. |
 
 

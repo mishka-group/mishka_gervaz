@@ -2,9 +2,10 @@ defmodule MishkaGervaz.Form.Web.SearchMultiSelectedLiveTest do
   @moduledoc """
   The chips of a `:search_multi` relation on an edit form (`MishkaGervaz.Test.Web.CrateItem` on
   `MishkaGervaz.Test.Web.CratePageLive`): each picked record shows by its label, a record the
-  field's `load` leaves out of the options included. Its open list closes on Escape, wherever the
-  focus is, and the focus goes back to its search input. Its search input is a combobox over a
-  multi-select listbox. In a drawer (`/crates/drawer`), Escape on the open list closes the list and
+  field's `load` leaves out of the options included. Its open list reads the field's `empty_text`
+  when it holds no option and its `no_match_text` while a search matches nothing. It closes on
+  Escape, wherever the focus is, and the focus goes back to its search input. Its search input is a
+  combobox over a multi-select listbox. In a drawer (`/crates/drawer`), Escape on the open list closes the list and
   not the drawer.
   """
   use ExUnit.Case, async: false
@@ -81,6 +82,28 @@ defmodule MishkaGervaz.Form.Web.SearchMultiSelectedLiveTest do
 
       assert view |> element(@list) |> render() =~ "No tags yet"
       refute view |> element(@list) |> render() =~ "No records found"
+    end
+
+    test "reads the field's no_match_text while a search matches nothing" do
+      Ash.create!(CrateTag, %{name: "Heavy"})
+      view = edit(Ash.create!(CrateItem, %{title: "Glass"})) |> opened()
+      render_async(view)
+
+      view
+      |> element("#crate-form")
+      |> render_change(%{"_search_tag_ids" => "zzz", "_target" => ["_search_tag_ids"]})
+
+      list = view |> element(@list) |> render()
+      assert list =~ "No tag matches"
+      refute list =~ "No tags yet"
+
+      view
+      |> element("#crate-form")
+      |> render_change(%{"_search_tag_ids" => "Hea", "_target" => ["_search_tag_ids"]})
+
+      list = view |> element(@list) |> render()
+      assert list =~ "Heavy"
+      refute list =~ "No tag matches"
     end
 
     test "closes on Escape pressed anywhere on the page" do
