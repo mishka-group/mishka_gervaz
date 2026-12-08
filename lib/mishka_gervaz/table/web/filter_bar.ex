@@ -44,8 +44,11 @@ defmodule MishkaGervaz.Table.Web.FilterBar do
       def handle_info({:gervaz_filter, "events-filters", values}, socket),
         do: {:noreply, push_patch(socket, to: ~p"/events?\#{query(values)}")}
 
-  A filter whose input reads rows of its own (a `:relation` filter's options, a `:tabs` filter's
-  counts) is left out: the filter bar has no read of the table to run them on.
+  The filter bar holds only the filters the reader may use (`restricted` and `visible`, as the
+  table draws them), so a custom template's `render_filters/1` lays out `@static.filters` as they
+  are, and a value the reader may not set is never read from the form. A filter whose input reads
+  rows of its own (a `:relation` filter's options, a `:tabs` filter's counts) is left out: the
+  filter bar has no read of the table to run them on.
   """
 
   use Phoenix.LiveComponent
@@ -82,7 +85,13 @@ defmodule MishkaGervaz.Table.Web.FilterBar do
 
   defp opened(assigns) do
     state = State.init(assigns.id, assigns.resource, Map.get(assigns, :current_user))
-    filters = Enum.reject(state.static.filters, &reads_rows?/1)
+
+    filters =
+      Enum.filter(
+        state.static.filters,
+        &(MishkaGervaz.Helpers.accessible?(&1, state) and not reads_rows?(&1))
+      )
+
     %{state | static: %{state.static | filters: filters}, supports_archive: false}
   end
 

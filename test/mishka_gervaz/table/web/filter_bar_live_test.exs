@@ -70,9 +70,21 @@ defmodule MishkaGervaz.Table.Web.FilterBarLiveTest do
     assert chosen(view) == "[]"
   end
 
-  test "a master sees the master-only filter; a site's admin does not" do
-    assert has_element?(open("/lines"), ~s(#lines-filters select[name="site"]))
-    refute has_element?(open("/lines?site=shop"), ~s(#lines-filters select[name="site"]))
+  test "a master sees and sets the master-only filter; a site's admin neither sees nor sets it" do
+    master = open("/lines")
+    assert has_element?(master, ~s(#lines-filters select[name="site"]))
+
+    master |> form("#lines-filters form", %{"site" => "blog"}) |> render_change()
+    assert_patch(master, "/lines?site=blog")
+
+    admin = open("/lines?as=shop")
+    refute has_element?(admin, ~s(#lines-filters select[name="site"]))
+
+    admin
+    |> with_target("#lines-filters")
+    |> render_change("filter", %{"q" => "disk", "site" => "blog"})
+
+    assert_patch(admin, "/lines?as=shop&q=disk")
   end
 
   test "leaves out a relation filter and a tabs filter that counts its options" do

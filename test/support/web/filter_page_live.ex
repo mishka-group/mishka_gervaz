@@ -4,7 +4,7 @@ defmodule MishkaGervaz.Test.Web.FilterPageLive do
   `MishkaGervaz.Table.Web.FilterBar`, as a page with its own stream does: the values live in the
   URL, the filter bar's `{:gervaz_filter, id, values}` patches it, and the page hands the values
   back. `#chosen` shows the values the page holds and `#heard` how many changes it heard. A master
-  opens it; `?site=<id>` opens it as that site's admin.
+  opens it; `?as=<id>` opens it as that site's admin.
   """
 
   use Phoenix.LiveView
@@ -15,29 +15,31 @@ defmodule MishkaGervaz.Test.Web.FilterPageLive do
   def mount(params, _session, socket) do
     user =
       case params do
-        %{"site" => site_id} -> %{id: "admin-1", site_id: site_id, role: :admin}
+        %{"as" => site_id} -> %{id: "admin-1", site_id: site_id, role: :admin}
         _master -> %{id: "master-1", site_id: nil, role: :admin}
       end
 
-    {:ok, assign(socket, current_user: user, values: %{}, heard: 0)}
+    {:ok, assign(socket, current_user: user, values: %{}, heard: 0, as: nil)}
   end
 
   @impl true
   def handle_params(params, _uri, socket),
-    do: {:noreply, assign(socket, :values, Map.take(params, @names))}
+    do: {:noreply, assign(socket, values: Map.take(params, @names), as: params["as"])}
 
   @impl true
   def handle_info({:gervaz_filter, "lines-filters", values}, socket) do
     query = Map.new(values, fn {name, value} -> {to_string(name), value} end)
-    query = Map.merge(Map.take(socket.assigns.values, ["site"]), query)
 
     new_socket =
       socket
       |> update(:heard, &(&1 + 1))
-      |> push_patch(to: "/lines?" <> URI.encode_query(query))
+      |> push_patch(to: "/lines?" <> URI.encode_query(as(query, socket.assigns.as)))
 
     {:noreply, new_socket}
   end
+
+  defp as(query, nil), do: query
+  defp as(query, site_id), do: Map.put(query, "as", site_id)
 
   @impl true
   def render(assigns) do
