@@ -59,6 +59,43 @@ defmodule MishkaGervaz.Form.Web.FieldUnitsLiveTest do
     assert has_element?(view, ~s|##{id}|, "%")
   end
 
+  test "the units and the input are one box: the group holds the border and corners, the input none" do
+    view = open()
+    units = ~s|#{@form} [data-role="gervaz-input-units"]|
+
+    assert has_element?(
+             view,
+             ~s|#{units}.border.rounded-\\[11px\\].focus-within\\:border-\\[\\#c3c1f0\\]|
+           )
+
+    assert has_element?(view, ~s|#{units} input[name="form[discount]"].border-0\\!|)
+    assert has_element?(view, ~s|#{units} [data-role="gervaz-input-suffix"].border-s|)
+    refute has_element?(view, ~s|#{units} [data-role="gervaz-input-suffix"].rounded-e-\\[11px\\]|)
+  end
+
+  test "a field in error turns its whole group red, the units with the input" do
+    view = open()
+
+    html =
+      view
+      |> form(@form, %{"form" => %{"title" => "Kit", "price" => "0.10"}})
+      |> render_submit()
+
+    [box] =
+      html
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query(~s|#{@form} [data-invalid]:has(input[name="form[price]"])|)
+      |> Enum.to_list()
+
+    assert html =~ "must be 0.50 or more"
+    assert box |> LazyHTML.attribute("data-invalid") == ["true"]
+
+    assert box |> LazyHTML.attribute("class") |> hd() =~
+             "[&_[data-role=gervaz-input-units]]:border-[#c0392b]"
+
+    assert box |> LazyHTML.query(~s|[data-role="gervaz-input-units"]|) |> Enum.count() == 1
+  end
+
   test "a field without units draws its input alone" do
     view = open()
 

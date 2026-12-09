@@ -273,8 +273,10 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   attr :suffix, :string, default: nil
   slot :inner_block, required: true
 
-  # An input with a unit at its start, its end, or both: the units stand joined to the input as
-  # one box. Without either, the input alone.
+  # An input with a unit at its start, its end, or both: one box, whose border, corners and focus
+  # ring are the group's, the input inside it drawn without its own, and each unit an addon split
+  # from the value by a line. A field in error turns the group's border red (`field_wrapper/1`).
+  # Without either unit, the input alone.
   defp with_units(%{prefix: nil, suffix: nil} = assigns) do
     ~H"""
     {render_slot(@inner_block)}
@@ -283,12 +285,15 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
   defp with_units(assigns) do
     ~H"""
-    <div data-role="gervaz-input-units" class="flex items-stretch">
+    <div
+      data-role="gervaz-input-units"
+      class="flex h-11 items-stretch overflow-hidden rounded-[11px] border border-[#ecebe6] bg-[#faf9f6] transition-shadow focus-within:border-[#c3c1f0] focus-within:bg-white focus-within:shadow-[0_0_0_3px_rgba(91,87,214,0.1)]"
+    >
       <span
         :if={@prefix}
         id={@id && @id <> "-prefix"}
         data-role="gervaz-input-prefix"
-        class={[unit_class(), "rounded-s-[11px] border-e-0"]}
+        class={[unit_class(), "border-e"]}
       >
         {@prefix}
       </span>
@@ -297,7 +302,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         :if={@suffix}
         id={@id && @id <> "-suffix"}
         data-role="gervaz-input-suffix"
-        class={[unit_class(), "rounded-e-[11px] border-s-0"]}
+        class={[unit_class(), "border-s"]}
       >
         {@suffix}
       </span>
@@ -307,10 +312,16 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
   defp unit_class,
     do:
-      "flex flex-none items-center whitespace-nowrap border border-[#ecebe6] bg-[#f6f5f2] px-3 text-[12.5px] font-semibold text-[#8a877f]"
+      "flex flex-none items-center whitespace-nowrap border-[#ecebe6] bg-[#f6f5f2] px-3 text-[12.5px] font-semibold text-[#8a877f]"
+
+  defp units_class(nil, nil), do: nil
 
   defp units_class(prefix, suffix),
-    do: [prefix && "rounded-s-none", suffix && "rounded-e-none"]
+    do: [
+      "h-full! rounded-none! border-0! bg-transparent! shadow-none! focus:shadow-none!",
+      prefix && "rounded-s-none",
+      suffix && "rounded-e-none"
+    ]
 
   defp units_ids(nil, _prefix, _suffix), do: nil
 
@@ -3197,7 +3208,13 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         {@label}
         <span :if={@required} class="ms-0.5 text-[#e5484d]">*</span>
       </label>
-      <div class={[@has_errors && "rounded-[11px] ring-1 ring-[#f0dcd8]"]}>
+      <div
+        data-invalid={@has_errors && "true"}
+        class={[
+          @has_errors &&
+            "rounded-[11px] ring-1 ring-[#f0dcd8] [&_[data-role=gervaz-input-units]]:border-[#c0392b]"
+        ]}
+      >
         {render_slot(@inner_block)}
       </div>
       <.field_error :if={@has_errors} errors={@errors} {error_class(@error_class)} />
