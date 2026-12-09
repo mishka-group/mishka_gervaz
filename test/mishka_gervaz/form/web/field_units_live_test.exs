@@ -91,7 +91,7 @@ defmodule MishkaGervaz.Form.Web.FieldUnitsLiveTest do
     assert box |> LazyHTML.attribute("data-invalid") == ["true"]
 
     assert box |> LazyHTML.attribute("class") |> hd() =~
-             "[&_[data-role=gervaz-input-units]]:border-[#c0392b]"
+             "[&_[data-role=gervaz-input-units]]:border-[#c0392b]!"
 
     assert box |> LazyHTML.query(~s|[data-role="gervaz-input-units"]|) |> Enum.count() == 1
   end

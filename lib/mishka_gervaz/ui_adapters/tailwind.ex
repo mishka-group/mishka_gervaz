@@ -3212,7 +3212,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         data-invalid={@has_errors && "true"}
         class={[
           @has_errors &&
-            "rounded-[11px] ring-1 ring-[#f0dcd8] [&_[data-role=gervaz-input-units]]:border-[#c0392b]"
+            "rounded-[11px] ring-1 ring-[#f0dcd8] [&_[data-role=gervaz-input-units]]:border-[#c0392b]!"
         ]}
       >
         {render_slot(@inner_block)}
