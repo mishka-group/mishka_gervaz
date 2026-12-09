@@ -168,6 +168,35 @@ defmodule MishkaGervaz.Form.Types.Field.RelationTest do
       assert_received {:dispatched, :search_select, %{empty_text: nil}}
     end
 
+    test "the searchable modes hand the adapter the field's no_match_text, resolved" do
+      ui = stub_ui_module()
+      state_assigns = %{form_field: nil, field_values: %{}, myself: nil}
+
+      for {mode, adapter} <- [
+            search: :search_select,
+            load_more: :load_more_select,
+            search_multi: :multi_select
+          ],
+          {text, shown} <- [
+            {"No site matches", "No site matches"},
+            {fn -> "Nothing matches" end, "Nothing matches"}
+          ] do
+        field = %{
+          name: :site_id,
+          mode: mode,
+          ui: %{empty_text: "No sites yet", no_match_text: text}
+        }
+
+        Relation.render_input(field, %{search_term: "zz"}, state_assigns, ui)
+
+        assert_received {:dispatched, ^adapter,
+                         %{empty_text: "No sites yet", no_match_text: ^shown, search_term: "zz"}}
+      end
+
+      Relation.render_input(%{name: :site_id, mode: :search}, %{}, state_assigns, ui)
+      assert_received {:dispatched, :search_select, %{no_match_text: nil}}
+    end
+
     # A ui block that names no placeholder still holds the key, as nil: the box reads the mode's
     # default rather than nothing.
     test "a search box with no placeholder of its own reads Search..." do

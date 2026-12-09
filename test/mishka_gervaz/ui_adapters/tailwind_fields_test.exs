@@ -911,6 +911,54 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
       end
     end
 
+    test "a search that matches nothing reads no_match_text, and an empty list empty_text" do
+      texts = %{empty_text: "Every user has a role", no_match_text: "No user matches"}
+
+      for fun <- [:search_select, :multi_select, :load_more_select] do
+        empty = Map.merge(%{dropdown_open?: true, options: []}, texts)
+
+        searched = relation(fun, Map.put(empty, :search_term, "zzz"))
+        assert searched =~ "No user matches", "#{fun}"
+        refute searched =~ "Every user has a role", "#{fun}"
+
+        for term <- [nil, ""] do
+          html = relation(fun, Map.put(empty, :search_term, term))
+          assert html =~ "Every user has a role", "#{fun}"
+          refute html =~ "No user matches", "#{fun}"
+        end
+      end
+    end
+
+    test "a search that matches nothing reads empty_text, or No records found, with no no_match_text" do
+      for fun <- [:search_select, :multi_select, :load_more_select],
+          no_match <- [nil, ""] do
+        searched = %{
+          dropdown_open?: true,
+          options: [],
+          search_term: "zzz",
+          no_match_text: no_match
+        }
+
+        assert relation(fun, Map.put(searched, :empty_text, "No sites yet")) =~ "No sites yet",
+               "#{fun}"
+
+        assert relation(fun, searched) =~ "No records found", "#{fun}"
+      end
+    end
+
+    test "a search that finds options lists them, not no_match_text" do
+      html =
+        relation(:search_select, %{
+          dropdown_open?: true,
+          options: [{"Alice", "1"}],
+          search_term: "ali",
+          no_match_text: "No user matches"
+        })
+
+      assert html =~ "Alice"
+      refute html =~ "No user matches"
+    end
+
     test "a switched-off search select is never open" do
       assert relation(:search_select, %{dropdown_open?: true, disabled: true}) =~
                ~s(aria-expanded="false")

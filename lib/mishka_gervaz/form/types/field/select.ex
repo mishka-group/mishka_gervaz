@@ -43,8 +43,9 @@ defmodule MishkaGervaz.Form.Types.Field.Select do
 
   `options` takes what a native select takes, a list or a function of no arguments or of the form
   state; a bare value is its own label. `include_nil` adds its empty choice ahead of the first page,
-  and `ui` `placeholder` and `empty_text` are the box's and the empty list's words. A `required`
-  field shows no empty choice and no clear button.
+  and `ui` `placeholder` and `empty_text` are the box's and the empty list's words, `no_match_text`
+  the list's while a typed search matches nothing. A `required` field shows no empty choice and no
+  clear button.
 
   See `MishkaGervaz.Form.Behaviours.FieldType` and `MishkaGervaz.Form.Types.Field`.
   """

@@ -59,6 +59,7 @@ defmodule MishkaGervaz.Test.Web.CrateItem do
 
           ui do
             empty_text fn -> "No tags yet" end
+            no_match_text(fn -> "No tag matches" end)
           end
         end
       end

@@ -476,13 +476,16 @@ defmodule MishkaGervaz.Form.Entities.Field.Ui do
 
   `empty_text` is the line a searchable list reads when it holds no
   option, for a `:relation` field in `:search` (a search select),
-  `:search_multi` or `:load_more` mode, and for a `:select` in `:search` mode:
+  `:search_multi` or `:load_more` mode, and for a `:select` in `:search` mode.
+  `no_match_text` is the line the same list reads while a typed search
+  matches nothing; `empty_text` when not set:
 
       field :category_id, :relation do
         mode :search_multi
 
         ui do
           empty_text fn -> gettext("No categories yet") end
+          no_match_text fn -> gettext("No category matches") end
         end
       end
 
@@ -512,6 +515,7 @@ defmodule MishkaGervaz.Form.Entities.Field.Ui do
           remove_label: String.t() | (-> String.t()) | nil,
           disabled_prompt: String.t() | (-> String.t()) | nil,
           empty_text: String.t() | (-> String.t()) | nil,
+          no_match_text: String.t() | (-> String.t()) | nil,
           extra: map(),
           __spark_metadata__: map() | nil
         }
@@ -536,6 +540,7 @@ defmodule MishkaGervaz.Form.Entities.Field.Ui do
             remove_label: nil,
             disabled_prompt: nil,
             empty_text: nil,
+            no_match_text: nil,
             extra: %{},
             __spark_metadata__: nil
 
@@ -631,6 +636,11 @@ defmodule MishkaGervaz.Form.Entities.Field.Ui do
       type: {:or, [:string, {:fun, 0}]},
       doc:
         "The line the open list of a `:relation` field in `:search` (a search select), `:search_multi` or `:load_more` mode, or of a `:select` in `:search` mode, reads when it holds no option, such as `\"No categories yet\"`. String or `fn -> gettext(...) end`. \"No records found\" when not set."
+    ],
+    no_match_text: [
+      type: {:or, [:string, {:fun, 0}]},
+      doc:
+        "The line the same open list as `empty_text`'s reads while a typed search matches nothing, such as `\"No category matches\"`, so `empty_text` can say there is nothing to pick at all. String or `fn -> gettext(...) end`. `empty_text` when not set."
     ],
     extra: [
       type: :map,
