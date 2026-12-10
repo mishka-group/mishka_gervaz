@@ -415,6 +415,22 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
       end
     end
 
+    test "the hook selects the picked label on focus so typing replaces it" do
+      [js] =
+        [
+          Mix.Project.build_path(),
+          "phoenix-colocated/mishka_gervaz/MishkaGervaz.UIAdapters.Tailwind/*.js"
+        ]
+        |> Path.join()
+        |> Path.wildcard()
+        |> Enum.map(&File.read!/1)
+        |> Enum.filter(&(&1 =~ "gervaz-relation-list"))
+
+      assert js =~ ~s|addEventListener("focusin"|
+      assert js =~ ".select()"
+      assert js =~ "freeText"
+    end
+
     # A window listener in the capture phase runs before LiveView's window bindings, so a drawer
     # around the form never hears the Escape that closed the list, wherever the focus is.
     test "the hook stops Escape on the window ahead of LiveView only while its list is open" do
