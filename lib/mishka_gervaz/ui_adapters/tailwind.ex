@@ -617,6 +617,12 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   pressed while a list it asked to open is still on its way, or while a keyup's search waits out
   the debounce, still closes it: the hook sends that search first, then the close.
 
+  Focusing the input, by Tab or a click, selects its text, so typing replaces the picked label
+  instead of adding to it; a click that only moves the caret inside an input that already has the
+  focus keeps it. The picked value stays until another option is chosen, and a list closed without
+  a pick draws the box anew with the picked label. An input marked `data-free-text` keeps its text
+  unselected.
+
   The combobox and the form's calendar carry the same hook, so Escape closes just their list (a
   modal around the form stays open) and Tab out of them closes it.
 
@@ -919,6 +925,24 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
           this.el.addEventListener("click", show);
           this.listen();
+
+          const selectable = (input) =>
+            input.tagName === "INPUT" && input.getAttribute("role") === "combobox" && !input.disabled && !("freeText" in input.dataset);
+
+          let pressed = false;
+
+          this.el.addEventListener("mousedown", (e) => {
+            pressed = selectable(e.target) && document.activeElement !== e.target;
+          });
+
+          this.el.addEventListener("focusin", (e) => {
+            if (selectable(e.target)) e.target.select();
+          });
+
+          this.el.addEventListener("click", (e) => {
+            if (pressed && selectable(e.target)) e.target.select();
+            pressed = false;
+          });
 
           this.el.addEventListener("click", (e) => {
             if (!e.target.closest?.("[data-role=gervaz-search-clear]")) return;
