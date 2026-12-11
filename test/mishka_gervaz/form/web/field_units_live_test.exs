@@ -73,6 +73,14 @@ defmodule MishkaGervaz.Form.Web.FieldUnitsLiveTest do
     refute has_element?(view, ~s|#{units} [data-role="gervaz-input-suffix"].rounded-e-\\[11px\\]|)
   end
 
+  test "the input fills the group's height, so a number's value stands level with its units" do
+    view = open()
+    value = ~s|#{@form} [data-role="gervaz-input-units"] [data-role="gervaz-input-value"]|
+
+    assert has_element?(view, ~s|#{value}.\\*\\:h-full > div > input[name="form[discount]"]|)
+    assert has_element?(view, ~s|#{value}.\\*\\:h-full > div > input[name="form[slug]"]|)
+  end
+
   test "a field in error turns its whole group red, the units with the input" do
     view = open()
 

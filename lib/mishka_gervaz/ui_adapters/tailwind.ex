@@ -275,8 +275,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
   # An input with a unit at its start, its end, or both: one box, whose border, corners and focus
   # ring are the group's, the input inside it drawn without its own, and each unit an addon split
-  # from the value by a line. A field in error turns the group's border red (`field_wrapper/1`).
-  # Without either unit, the input alone.
+  # from the value by a line. The input, or the box an input draws around it (a number's icon),
+  # fills the group's height, so its value stands level with the units. A field in error turns
+  # the group's border red (`field_wrapper/1`). Without either unit, the input alone.
   defp with_units(%{prefix: nil, suffix: nil} = assigns) do
     ~H"""
     {render_slot(@inner_block)}
@@ -297,7 +298,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       >
         {@prefix}
       </span>
-      <div class="min-w-0 flex-1">{render_slot(@inner_block)}</div>
+      <div data-role="gervaz-input-value" class="min-w-0 flex-1 *:h-full">
+        {render_slot(@inner_block)}
+      </div>
       <span
         :if={@suffix}
         id={@id && @id <> "-suffix"}
