@@ -33,6 +33,13 @@ defmodule MishkaGervaz.Toast do
   toast with the same words as one already shown takes its place, so a button pressed twice shows
   its sentence once, with its time starting again. A toast stays 5 seconds, 8 with an Undo or a
   link; `ms:` sets its own time.
+
+  A toast with an action, an Undo or a link, is never taken away under the person's hand: while
+  the pointer is on it or focus is in one of its buttons its time does not run out, and when they
+  leave its time starts again, whole. The browser says so with the small `.Hold` hook on the
+  toast's wrapper (LiveView has no binding for the pointer coming and going), which sends
+  `"gervaz_toast_hold"` and `"gervaz_toast_release"`; each timer carries the toast's round, so a
+  timer started before a hold never takes it away. A toast with no action keeps its time.
   """
 
   use Phoenix.Component
@@ -41,6 +48,10 @@ defmodule MishkaGervaz.Toast do
   import MishkaGervaz.Helpers, only: [dynamic_component: 1]
 
   @max 4
+
+  # The `.Hold` hook below by its full name: a colocated hook is named after its module, and only a
+  # literal `phx-hook=".Hold"` is spelled out by the compiler, not one chosen per toast.
+  @hold "#{inspect(__MODULE__)}.Hold"
   @tones [:ok, :info, :warn, :error]
 
   @typedoc "A toast as the page keeps it."
@@ -52,7 +63,10 @@ defmodule MishkaGervaz.Toast do
           undo_label: String.t() | nil,
           navigate: String.t() | nil,
           href: String.t() | nil,
-          link_label: String.t() | nil
+          link_label: String.t() | nil,
+          ms: non_neg_integer(),
+          round: non_neg_integer(),
+          held?: boolean()
         }
 
   @doc """
@@ -86,12 +100,15 @@ defmodule MishkaGervaz.Toast do
           Phoenix.LiveView.Socket.t()
   def push(socket, tone, text, opts \\ []) do
     toast = new(tone, text, opts)
-
-    if Phoenix.LiveView.connected?(socket),
-      do: Process.send_after(self(), {:gervaz_toast_expire, toast.id}, opts[:ms] || ms(toast))
+    expire_later(socket, toast)
 
     kept = Enum.reject(list(socket), &(&1.text == text))
     assign(socket, :gervaz_toasts, Enum.take(kept ++ [toast], -@max))
+  end
+
+  defp expire_later(socket, toast) do
+    if Phoenix.LiveView.connected?(socket),
+      do: Process.send_after(self(), {:gervaz_toast_expire, toast.id, toast.round}, toast.ms)
   end
 
   @doc """
@@ -138,22 +155,55 @@ defmodule MishkaGervaz.Toast do
         "[body[data-gervaz-panel=drawer]_&]:bottom-[108px] [body[data-gervaz-panel=sheet]_&]:bottom-[108px] max-[640px]:[body[data-gervaz-panel=window]_&]:bottom-[108px]"
       ]}
     >
-      <.dynamic_component
+      <div
         :for={toast <- @toasts || []}
-        module={@ui}
-        function={:toast}
-        id={"#{@id}-#{toast.id}"}
-        toast_id={toast.id}
-        tone={toast.tone}
-        text={toast.text}
-        undo_label={toast.undo_label}
-        navigate={toast.navigate}
-        href={toast.href}
-        link_label={toast.link_label}
-      />
+        id={"#{@id}-#{toast.id}-hold"}
+        data-toast-id={toast.id}
+        phx-hook={action?(toast) && hold_hook()}
+        class="pointer-events-auto flex max-w-full justify-end max-[640px]:w-full"
+      >
+        <.dynamic_component
+          module={@ui}
+          function={:toast}
+          id={"#{@id}-#{toast.id}"}
+          toast_id={toast.id}
+          tone={toast.tone}
+          text={toast.text}
+          undo_label={toast.undo_label}
+          navigate={toast.navigate}
+          href={toast.href}
+          link_label={toast.link_label}
+        />
+      </div>
     </div>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".Hold">
+      export default {
+        mounted() {
+          this.inside = new Set();
+          const id = () => this.el.dataset.toastId;
+          const hold = (why) => {
+            if (this.inside.size === 0) this.pushEvent("gervaz_toast_hold", { id: id() });
+            this.inside.add(why);
+          };
+          const release = (why) => {
+            if (!this.inside.delete(why) || this.inside.size > 0) return;
+            this.pushEvent("gervaz_toast_release", { id: id() });
+          };
+          this.el.addEventListener("mouseenter", () => hold("pointer"));
+          this.el.addEventListener("mouseleave", () => release("pointer"));
+          this.el.addEventListener("focusin", () => hold("focus"));
+          this.el.addEventListener("focusout", (e) => {
+            if (!this.el.contains(e.relatedTarget)) release("focus");
+          });
+        }
+      };
+    </script>
     """
   end
+
+  defp action?(%{undo_label: undo, link_label: link}), do: is_binary(undo) or is_binary(link)
+
+  defp hold_hook, do: @hold
 
   defp new(tone, text, opts) do
     link? = is_binary(opts[:navigate]) or is_binary(opts[:href])
@@ -169,8 +219,11 @@ defmodule MishkaGervaz.Toast do
         ),
       navigate: opts[:navigate],
       href: opts[:href],
-      link_label: if(link?, do: opts[:link_label] || dgettext("mishka_gervaz", "Open"))
+      link_label: if(link?, do: opts[:link_label] || dgettext("mishka_gervaz", "Open")),
+      round: 0,
+      held?: false
     }
+    |> then(&Map.put(&1, :ms, opts[:ms] || ms(&1)))
   end
 
   defp tone(tone) when tone in @tones, do: tone
@@ -183,7 +236,14 @@ defmodule MishkaGervaz.Toast do
   defp ms(%{link_label: label}) when is_binary(label), do: 8_000
   defp ms(_plain), do: 5_000
 
-  defp heard({:gervaz_toast_expire, id}, socket), do: {:halt, dismiss(socket, id)}
+  defp heard({:gervaz_toast_expire, id, round}, socket) do
+    case Enum.find(list(socket), &(&1.id == id)) do
+      %{held?: false, round: ^round} -> {:halt, dismiss(socket, id)}
+      _held_restarted_or_gone -> {:halt, socket}
+    end
+  end
+
+  defp heard({:gervaz_toast_expire, id}, socket), do: heard({:gervaz_toast_expire, id, 0}, socket)
 
   defp heard({:gervaz_toast, tone, text, opts}, socket),
     do: {:halt, push(socket, tone, text, opts)}
@@ -206,7 +266,32 @@ defmodule MishkaGervaz.Toast do
     end
   end
 
+  defp pressed("gervaz_toast_hold", %{"id" => id}, socket),
+    do: {:halt, change(socket, id, &%{&1 | held?: true})}
+
+  defp pressed("gervaz_toast_release", %{"id" => id}, socket) do
+    new_socket =
+      change(socket, id, fn toast ->
+        restarted = %{toast | held?: false, round: toast.round + 1}
+        expire_later(socket, restarted)
+        restarted
+      end)
+
+    {:halt, new_socket}
+  end
+
   defp pressed(_event, _params, socket), do: {:cont, socket}
+
+  defp change(socket, id, fun) do
+    case Integer.parse(to_string(id)) do
+      {id, ""} ->
+        toasts = Enum.map(list(socket), &if(&1.id == id, do: fun.(&1), else: &1))
+        assign(socket, :gervaz_toasts, toasts)
+
+      _not_a_toast ->
+        socket
+    end
+  end
 
   defp take(socket, id) do
     case Integer.parse(to_string(id)) do

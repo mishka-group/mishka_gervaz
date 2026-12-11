@@ -67,7 +67,7 @@ defmodule MishkaGervaz.ToastLiveTest do
     :erlang.trace(view.pid, true, [:receive])
 
     press(view, "brief")
-    assert_receive {:trace, _page, :receive, {:gervaz_toast_expire, _id}}
+    assert_receive {:trace, _page, :receive, {:gervaz_toast_expire, _id, 0}}
     handled(view)
 
     refute has_element?(view, @toast)
@@ -163,5 +163,92 @@ defmodule MishkaGervaz.ToastLiveTest do
     handled(view)
 
     assert has_element?(view, "##{second}", "Saved.")
+  end
+end
+
+defmodule MishkaGervaz.ToastHoldTest do
+  @moduledoc """
+  A toast with an action (an Undo or a link) stays while the pointer is on it or focus is in it,
+  and its time starts again, whole, when they leave (#162). A toast with no action keeps its time.
+  """
+  use ExUnit.Case, async: true
+
+  import Phoenix.ConnTest
+  import Phoenix.LiveViewTest
+
+  @endpoint MishkaGervaz.Test.Web.Endpoint
+  @toast ~s|#gervaz-toasts [data-role="gervaz-toast"]|
+
+  defp open do
+    {:ok, view, _html} = live(build_conn(), "/toasts")
+    view
+  end
+
+  defp press(view, id), do: view |> element("##{id}") |> render_click()
+  defp handled(view), do: :sys.get_state(view.pid)
+
+  defp held(view) do
+    view
+    |> render()
+    |> LazyHTML.from_fragment()
+    |> LazyHTML.query(~s|#gervaz-toasts [phx-hook]|)
+  end
+
+  defp toast_id(view) do
+    [id] = view |> held() |> LazyHTML.attribute("data-toast-id")
+    String.to_integer(id)
+  end
+
+  defp hold(view, event, id),
+    do:
+      view
+      |> element(~s|#gervaz-toasts [data-toast-id="#{id}"]|)
+      |> render_hook(event, %{"id" => id})
+
+  test "only a toast with an Undo or a link is held by the pointer or focus" do
+    view = open()
+    press(view, "saved")
+    assert Enum.count(held(view)) == 0
+
+    press(view, "deleted")
+    press(view, "exported")
+
+    assert view |> held() |> LazyHTML.attribute("phx-hook") |> Enum.uniq() == [
+             "MishkaGervaz.Toast.Hold"
+           ]
+
+    assert Enum.count(held(view)) == 2
+  end
+
+  test "its time running out while it is held does not take it away; leaving starts it again" do
+    view = open()
+    press(view, "deleted")
+    id = toast_id(view)
+
+    hold(view, "gervaz_toast_hold", id)
+    send(view.pid, {:gervaz_toast_expire, id, 0})
+    handled(view)
+    assert has_element?(view, @toast, "Item deleted.")
+
+    hold(view, "gervaz_toast_release", id)
+
+    send(view.pid, {:gervaz_toast_expire, id, 0})
+    handled(view)
+    assert has_element?(view, @toast, "Item deleted."), "the old time no longer counts"
+
+    send(view.pid, {:gervaz_toast_expire, id, 1})
+    handled(view)
+    refute has_element?(view, @toast)
+  end
+
+  test "a hold or a release of a toast already gone changes nothing" do
+    view = open()
+    press(view, "deleted")
+    id = toast_id(view)
+    view |> element(~s|#gervaz-toasts [data-role="gervaz-toast-close"]|) |> render_click()
+
+    render_hook(view, "gervaz_toast_hold", %{"id" => id})
+    render_hook(view, "gervaz_toast_release", %{"id" => "nope"})
+    refute has_element?(view, @toast)
   end
 end
