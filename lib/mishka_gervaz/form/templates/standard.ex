@@ -1065,7 +1065,8 @@ defmodule MishkaGervaz.Form.Templates.Standard do
 
   # Draws one control per declared key through the UI adapter, reading each held value under
   # either a string or an atom key: one column on a narrow screen, two from `sm` up, so a select's
-  # longest option is not cut short on a phone.
+  # longest option is not cut short on a phone. A `:textarea` key, and one with `span: 2`, takes
+  # the whole row.
   defp key_map_inputs(assigns) do
     assigns =
       assigns
@@ -1081,7 +1082,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       role={@label_id && "group"}
       aria-labelledby={@label_id}
     >
-      <div :for={key <- @keys} class={(key.type == :textarea && "sm:col-span-2") || ""}>
+      <div :for={key <- @keys} class={key_span_class(key)}>
         <label
           class="mb-[5px] block text-[10px] font-bold text-[#8a877f]"
           for={"#{@input_id}_#{key.name}"}
@@ -1394,6 +1395,12 @@ defmodule MishkaGervaz.Form.Templates.Standard do
   defp nested_span_class(3), do: "col-span-full lg:col-span-3"
   defp nested_span_class(4), do: "col-span-full lg:col-span-4"
   defp nested_span_class(_), do: nil
+
+  # A key of a key map takes the whole row of its two-column grid when it is a `:textarea` or says
+  # `span: 2`.
+  defp key_span_class(%{type: :textarea}), do: "sm:col-span-2"
+  defp key_span_class(%{span: 2}), do: "sm:col-span-2"
+  defp key_span_class(_key), do: ""
 
   # What the submit reads while it runs: its `loading_label`, "Uploading…" while a chosen file has
   # not reached the server yet, which the save sends or waits for, and "Saving…" otherwise.

@@ -45,6 +45,7 @@ defmodule MishkaGervaz.Form.Types.Field.KeyMap do
   | `:mode`        | no (`:static`) | `:search` draws a `:select` key as a search picker, for a long list such as currencies (see below) |
   | `:page_size`   | no (15)       | the options a page of a `:search` key's list shows            |
   | `:required`    | no (`false`)  | marks the key's label as a required field's label is marked  |
+  | `:span`        | no (1)        | `2` gives the key the whole row from `sm` up, as a `:textarea` always has: a `:search` key whose options are long lines reads them on one line each |
 
   ## A long list in a key: `mode: :search`
 
@@ -158,7 +159,7 @@ defmodule MishkaGervaz.Form.Types.Field.KeyMap do
 
   @doc """
   The declared keys, normalised to maps with `:name`, `:type`, `:label`, `:placeholder`,
-  `:options`, `:mode`, `:page_size` and `:required`.
+  `:options`, `:mode`, `:page_size`, `:required` and `:span`.
 
   Reads `:keys` if the config carries one, `:options` otherwise. Keys with no `:name` are dropped,
   and so is `fn state -> keys end`, which only `keys/2` can read.
@@ -173,7 +174,8 @@ defmodule MishkaGervaz.Form.Types.Field.KeyMap do
           options: [],
           mode: :static,
           page_size: nil,
-          required: false
+          required: false,
+          span: 1
         }
       ]
   """
@@ -212,7 +214,8 @@ defmodule MishkaGervaz.Form.Types.Field.KeyMap do
       options: key[:options] || key["options"] || [],
       mode: key[:mode] || key["mode"] || :static,
       page_size: key[:page_size] || key["page_size"],
-      required: (key[:required] || key["required"]) == true
+      required: (key[:required] || key["required"]) == true,
+      span: if((key[:span] || key["span"]) == 2, do: 2, else: 1)
     }
   end
 
