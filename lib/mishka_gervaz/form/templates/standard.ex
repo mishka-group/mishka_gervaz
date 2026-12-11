@@ -548,7 +548,8 @@ defmodule MishkaGervaz.Form.Templates.Standard do
   end
 
   # Draws the groups in order, then the fields no group holds, with the `:before_fields` notices
-  # ahead of those fields.
+  # ahead of those fields. They stand apart by the gap the rows of a group keep, so a group's first
+  # label never touches the last field of the group above it.
   defp render_groups(assigns) do
     groups = assigns.static.groups
 
@@ -574,7 +575,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         |> assign(:ungrouped_fields, ungrouped_fields)
 
       ~H"""
-      <div>
+      <div data-role="gervaz-form-groups" class="space-y-4">
         <%= for group <- @all_groups do %>
           <% group_assigns = assign(assigns, :group, group) %>
           {render_notices_at(assigns, {:before_group, group.name})}
@@ -619,6 +620,8 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         aria-labelledby={@tabs? && @static.id <> "-tab-" <> to_string(step.name)}
         hidden={step.name != @state.current_step}
         data-panel-focus={step.name == @state.current_step}
+        data-role="gervaz-form-groups"
+        class="space-y-4"
       >
         <%= for group <- groups do %>
           <% ga = assign(assigns, :group, group) %>
@@ -1024,16 +1027,18 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         accessible?(field, assigns.state) and show_on_mode?(field, mode)
       end)
 
-    col_class =
+    {col_class, grid_columns} =
       if group_columns do
-        group_col_class(min(group_columns, max(length(visible_fields), 1)))
+        shown = min(group_columns, max(length(visible_fields), 1))
+        {group_col_class(shown), shown}
       else
-        global_col_class(columns)
+        {global_col_class(columns), columns}
       end
 
     assigns =
       assigns
       |> assign(:col_class, col_class)
+      |> assign(:grid_columns, grid_columns)
       |> assign(:render_fields, visible_fields)
 
     ~H"""
@@ -1042,7 +1047,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         <% fa = assign(assigns, :field, field) %>
         <div
           id={"#{@static.id}-field-#{field.name}"}
-          class={nested_span_class(get_in_map(field, [:ui, :span]))}
+          class={field_span_class(get_in_map(field, [:ui, :span]), @grid_columns)}
         >
           {render_field(fa)}
         </div>
@@ -1065,7 +1070,8 @@ defmodule MishkaGervaz.Form.Templates.Standard do
 
   # Draws one control per declared key through the UI adapter, reading each held value under
   # either a string or an atom key: one column on a narrow screen, two from `sm` up, so a select's
-  # longest option is not cut short on a phone.
+  # longest option is not cut short on a phone. A `:textarea` key, and one with `span: 2`, takes
+  # the whole row.
   defp key_map_inputs(assigns) do
     assigns =
       assigns
@@ -1081,7 +1087,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       role={@label_id && "group"}
       aria-labelledby={@label_id}
     >
-      <div :for={key <- @keys} class={(key.type == :textarea && "sm:col-span-2") || ""}>
+      <div :for={key <- @keys} class={key_span_class(key)}>
         <label
           class="mb-[5px] block text-[10px] font-bold text-[#8a877f]"
           for={"#{@input_id}_#{key.name}"}
@@ -1394,6 +1400,17 @@ defmodule MishkaGervaz.Form.Templates.Standard do
   defp nested_span_class(3), do: "col-span-full lg:col-span-3"
   defp nested_span_class(4), do: "col-span-full lg:col-span-4"
   defp nested_span_class(_), do: nil
+
+  # A field never spans more columns than its grid ever has: `span 2` on a one-column form is one
+  # column wide, so the browser adds no implicit column that squeezes the fields beside it.
+  defp field_span_class(nil, _grid_columns), do: nil
+  defp field_span_class(span, grid_columns), do: nested_span_class(min(span, grid_columns))
+
+  # A key of a key map takes the whole row of its two-column grid when it is a `:textarea` or says
+  # `span: 2`.
+  defp key_span_class(%{type: :textarea}), do: "sm:col-span-2"
+  defp key_span_class(%{span: 2}), do: "sm:col-span-2"
+  defp key_span_class(_key), do: ""
 
   # What the submit reads while it runs: its `loading_label`, "Uploading…" while a chosen file has
   # not reached the server yet, which the save sends or waits for, and "Saving…" otherwise.
@@ -2008,6 +2025,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
 
     debounce = get_in_map(field, [:ui, :debounce]) || assigns.static.debounce
     is_readonly = evaluate_readonly(field, assigns.state)
+    extra = field_extra(field, assigns.state)
 
     base =
       assigns
@@ -2021,9 +2039,9 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       |> assign(:disabled, is_readonly)
       |> assign(:module, ui)
       |> assign(:phx_debounce, debounce)
-      |> assign(:extra, get_in_map(field, [:ui, :extra]) || %{})
+      |> assign(:extra, extra)
       |> put_present(:rows, get_in_map(field, [:ui, :rows]))
-      |> put_present(:dir, get_in_map(field, [:ui, :extra, :dir]))
+      |> put_present(:dir, Map.get(extra, :dir))
       |> put_present(:maxlength, Map.get(field, :max_length))
       |> put_present(:class, control_class(field, assigns.static))
 
@@ -3307,6 +3325,18 @@ defmodule MishkaGervaz.Form.Templates.Standard do
 
   defp put_present(assigns, _key, nil), do: assigns
   defp put_present(assigns, key, value), do: assign(assigns, key, value)
+
+  # A field's `ui.extra`: its map, or what `fn state -> map end` gives for the state it is drawn
+  # with, so an option follows what the form holds.
+  defp field_extra(field, state) do
+    case get_in_map(field, [:ui, :extra]) do
+      fun when is_function(fun, 1) -> extra_map(fun.(state))
+      extra -> extra_map(extra)
+    end
+  end
+
+  defp extra_map(%{} = extra), do: extra
+  defp extra_map(_none), do: %{}
 
   defp get_in_map(map, keys) do
     Enum.reduce_while(keys, map, fn key, acc ->

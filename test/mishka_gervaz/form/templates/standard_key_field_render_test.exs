@@ -326,6 +326,28 @@ defmodule MishkaGervaz.Form.Templates.StandardKeyFieldRenderTest do
       assert grid =~ "sm:grid-cols-2"
     end
 
+    test "gives a key with span 2 the whole row from sm up, and the others one column", %{
+      field: field
+    } do
+      field =
+        Map.put(field, :options, [
+          [name: :theme, type: :select, mode: :search, options: ~w(light dark), span: 2],
+          [name: :compact, type: :toggle]
+        ])
+
+      doc = field |> render_form() |> LazyHTML.from_fragment()
+
+      span = fn name ->
+        doc
+        |> LazyHTML.query(~s|div:has(> label[for="form_settings_#{name}"])|)
+        |> LazyHTML.attribute("class")
+        |> List.first()
+      end
+
+      assert span.("theme") =~ "sm:col-span-2"
+      refute span.("compact") =~ "col-span-2"
+    end
+
     # There is nothing to add or remove — the keys are the declaration — so neither button is drawn
     # and neither marker is needed.
     test "and nothing to add or remove", %{field: field} do

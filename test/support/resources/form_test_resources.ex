@@ -2756,6 +2756,62 @@ defmodule MishkaGervaz.Test.Resources.LengthEntry do
   end
 end
 
+defmodule MishkaGervaz.Test.Resources.WideEntry do
+  @moduledoc """
+  A two-column form whose `:summary` spans both columns, beside `LengthEntry`'s one column, for
+  the span a field takes in the grid it is drawn in.
+  """
+  use Ash.Resource,
+    domain: MishkaGervaz.Test.Domain,
+    extensions: [MishkaGervaz.Resource],
+    data_layer: Ash.DataLayer.Ets
+
+  ets do
+    private? false
+  end
+
+  mishka_gervaz do
+    form do
+      identity do
+        name :wide_entry
+        route "/admin/wide-entries"
+      end
+
+      source do
+        actions do
+          create :create
+          update :update
+          read :read
+        end
+      end
+
+      fields do
+        field :title, :text
+
+        field :summary, :textarea do
+          ui do
+            span 2
+          end
+        end
+      end
+
+      layout do
+        columns 2
+      end
+    end
+  end
+
+  attributes do
+    uuid_primary_key :id
+    attribute :title, :string, public?: true
+    attribute :summary, :string, public?: true
+  end
+
+  actions do
+    defaults [:read, :destroy, create: [:title, :summary], update: [:title, :summary]]
+  end
+end
+
 defmodule MishkaGervaz.Test.Resources.LiveCheckEntry do
   @moduledoc """
   A form whose `:code` shows its own error as it is typed (`live_errors true`) while `:title`,

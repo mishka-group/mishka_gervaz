@@ -516,7 +516,7 @@ defmodule MishkaGervaz.Form.Entities.Field.Ui do
           disabled_prompt: String.t() | (-> String.t()) | nil,
           empty_text: String.t() | (-> String.t()) | nil,
           no_match_text: String.t() | (-> String.t()) | nil,
-          extra: map(),
+          extra: map() | (map() -> map()),
           __spark_metadata__: map() | nil
         }
 
@@ -588,7 +588,7 @@ defmodule MishkaGervaz.Form.Entities.Field.Ui do
     ],
     span: [
       type: :pos_integer,
-      doc: "Grid column span (1-4)."
+      doc: "Grid column span (1-4); wider than its grid, it takes the grid's columns."
     ],
     rows: [
       type: :integer,
@@ -643,9 +643,10 @@ defmodule MishkaGervaz.Form.Entities.Field.Ui do
         "The line the same open list as `empty_text`'s reads while a typed search matches nothing, such as `\"No category matches\"`, so `empty_text` can say there is nothing to pick at all. String or `fn -> gettext(...) end`. `empty_text` when not set."
     ],
     extra: [
-      type: :map,
+      type: {:or, [:map, {:fun, 1}]},
       default: %{},
-      doc: "Additional options for the field type."
+      doc:
+        "Additional options for the field type, handed to the UI adapter as `extra`. A map, or `fn state -> map end` read each time the field is drawn, so an option may follow what the form holds, such as a code field's language taken from another field (`state.form.params[\"language\"]`). Only a field of one value takes a function; a `:nested` field's extra stays a map."
     ]
   ]
 

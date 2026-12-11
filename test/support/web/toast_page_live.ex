@@ -7,6 +7,8 @@ defmodule MishkaGervaz.Test.Web.ToastPageLive do
     * `#brief` — "Copied.", with `ms: 0`, so its time is up at once;
     * `#deleted` — "Item deleted.", in the info tone, with an Undo that stands for `"item-42"`;
       the page shows what an Undo handed it in `#undone`;
+    * `#removed` — "Item 1 removed.", "Item 2 removed.", ..., each with an Undo that stands for
+      `"item-<n>"`;
     * `#exported` — "Your file is ready.", with a link to a file;
     * `#counted` — "Saved 1.", "Saved 2.", ..., a new sentence on each press;
     * `#from-component` — a button in `MishkaGervaz.Test.Web.ToastPageLive.Saver`, a component that
@@ -61,6 +63,17 @@ defmodule MishkaGervaz.Test.Web.ToastPageLive do
     {:noreply, new_socket}
   end
 
+  def handle_event("removed", _params, socket) do
+    count = socket.assigns.count + 1
+
+    new_socket =
+      socket
+      |> assign(:count, count)
+      |> Toast.push(:info, "Item #{count} removed.", undo: "item-#{count}")
+
+    {:noreply, new_socket}
+  end
+
   def handle_event("deleted", _params, socket),
     do: {:noreply, Toast.push(socket, :info, "Item deleted.", undo: "item-42")}
 
@@ -79,7 +92,12 @@ defmodule MishkaGervaz.Test.Web.ToastPageLive do
   def render(assigns) do
     ~H"""
     <p id="undone">{@undone}</p>
-    <button :for={id <- ~w(saved brief deleted exported counted)} id={id} type="button" phx-click={id}>
+    <button
+      :for={id <- ~w(saved brief deleted removed exported counted)}
+      id={id}
+      type="button"
+      phx-click={id}
+    >
       {id}
     </button>
     <.live_component module={Saver} id="saver" />
