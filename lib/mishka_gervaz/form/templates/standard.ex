@@ -2008,6 +2008,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
 
     debounce = get_in_map(field, [:ui, :debounce]) || assigns.static.debounce
     is_readonly = evaluate_readonly(field, assigns.state)
+    extra = field_extra(field, assigns.state)
 
     base =
       assigns
@@ -2021,9 +2022,9 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       |> assign(:disabled, is_readonly)
       |> assign(:module, ui)
       |> assign(:phx_debounce, debounce)
-      |> assign(:extra, get_in_map(field, [:ui, :extra]) || %{})
+      |> assign(:extra, extra)
       |> put_present(:rows, get_in_map(field, [:ui, :rows]))
-      |> put_present(:dir, get_in_map(field, [:ui, :extra, :dir]))
+      |> put_present(:dir, Map.get(extra, :dir))
       |> put_present(:maxlength, Map.get(field, :max_length))
       |> put_present(:class, control_class(field, assigns.static))
 
@@ -3307,6 +3308,18 @@ defmodule MishkaGervaz.Form.Templates.Standard do
 
   defp put_present(assigns, _key, nil), do: assigns
   defp put_present(assigns, key, value), do: assign(assigns, key, value)
+
+  # A field's `ui.extra`: its map, or what `fn state -> map end` gives for the state it is drawn
+  # with, so an option follows what the form holds.
+  defp field_extra(field, state) do
+    case get_in_map(field, [:ui, :extra]) do
+      fun when is_function(fun, 1) -> extra_map(fun.(state))
+      extra -> extra_map(extra)
+    end
+  end
+
+  defp extra_map(%{} = extra), do: extra
+  defp extra_map(_none), do: %{}
 
   defp get_in_map(map, keys) do
     Enum.reduce_while(keys, map, fn key, acc ->

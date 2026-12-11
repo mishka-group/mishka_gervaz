@@ -378,6 +378,10 @@ defmodule MishkaGervaz.Test.Resources.ReadonlyFnForm do
 
         field :content, :textarea do
           readonly true
+
+          ui do
+            extra fn state -> %{code: state.form.params["language"] || "lua"} end
+          end
         end
 
         field :status, :select do
