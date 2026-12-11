@@ -548,7 +548,8 @@ defmodule MishkaGervaz.Form.Templates.Standard do
   end
 
   # Draws the groups in order, then the fields no group holds, with the `:before_fields` notices
-  # ahead of those fields.
+  # ahead of those fields. They stand apart by the gap the rows of a group keep, so a group's first
+  # label never touches the last field of the group above it.
   defp render_groups(assigns) do
     groups = assigns.static.groups
 
@@ -574,7 +575,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         |> assign(:ungrouped_fields, ungrouped_fields)
 
       ~H"""
-      <div>
+      <div data-role="gervaz-form-groups" class="space-y-4">
         <%= for group <- @all_groups do %>
           <% group_assigns = assign(assigns, :group, group) %>
           {render_notices_at(assigns, {:before_group, group.name})}
@@ -619,6 +620,8 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         aria-labelledby={@tabs? && @static.id <> "-tab-" <> to_string(step.name)}
         hidden={step.name != @state.current_step}
         data-panel-focus={step.name == @state.current_step}
+        data-role="gervaz-form-groups"
+        class="space-y-4"
       >
         <%= for group <- groups do %>
           <% ga = assign(assigns, :group, group) %>
