@@ -115,6 +115,25 @@ defmodule MishkaGervaz.ToastLiveTest do
            )
   end
 
+  test "a toast with an Undo takes the place of an earlier one with an Undo, so they never stack" do
+    view = open()
+
+    press(view, "saved")
+    press(view, "exported")
+    press(view, "removed")
+    press(view, "removed")
+
+    assert Enum.count(shown(view)) == 3
+    assert has_element?(view, @toast, "Saved.")
+    assert has_element?(view, @toast, "Your file is ready.")
+    assert has_element?(view, @toast, "Item 2 removed.")
+    refute has_element?(view, @toast, "Item 1 removed.")
+    assert Enum.count(LazyHTML.query(shown(view), ~s|[data-role="gervaz-toast-undo"]|)) == 1
+
+    view |> element(~s|#gervaz-toasts [data-role="gervaz-toast-undo"]|) |> render_click()
+    assert has_element?(view, "#undone", "item-2")
+  end
+
   test "a component in the page sends one" do
     view = open()
 
@@ -232,12 +251,40 @@ defmodule MishkaGervaz.ToastHoldTest do
 
     hold(view, "gervaz_toast_release", id)
 
+    for round <- [0, 1], do: send(view.pid, {:gervaz_toast_expire, id, round})
+    handled(view)
+
+    assert has_element?(view, @toast, "Item deleted."),
+           "neither the old time nor the hold's limit counts once it is let go"
+
+    send(view.pid, {:gervaz_toast_expire, id, 2})
+    handled(view)
+    refute has_element?(view, @toast)
+  end
+
+  test "a hold that is never let go ends at its limit, so a stuck pointer cannot keep it" do
+    view = open()
+    :erlang.trace(view.pid, true, [:receive])
+    press(view, "deleted")
+    id = toast_id(view)
+
+    hold(view, "gervaz_toast_hold", id)
+    send(view.pid, {:gervaz_toast_expire, id, 1})
+    assert_receive {:trace, _page, :receive, {:gervaz_toast_expire, ^id, 1}}
+    handled(view)
+
+    refute has_element?(view, @toast)
+  end
+
+  test "a release of a toast that is not held leaves its time as it was" do
+    view = open()
+    press(view, "deleted")
+    id = toast_id(view)
+
+    hold(view, "gervaz_toast_release", id)
     send(view.pid, {:gervaz_toast_expire, id, 0})
     handled(view)
-    assert has_element?(view, @toast, "Item deleted."), "the old time no longer counts"
 
-    send(view.pid, {:gervaz_toast_expire, id, 1})
-    handled(view)
     refute has_element?(view, @toast)
   end
 

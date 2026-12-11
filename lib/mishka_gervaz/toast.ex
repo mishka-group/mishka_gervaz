@@ -31,15 +31,20 @@ defmodule MishkaGervaz.Toast do
 
   The toasts are kept in the socket's `:gervaz_toasts` assign, the newest last, at most four. A
   toast with the same words as one already shown takes its place, so a button pressed twice shows
-  its sentence once, with its time starting again. A toast stays 5 seconds, 8 with an Undo or a
-  link; `ms:` sets its own time.
+  its sentence once, with its time starting again. A toast with an Undo takes the place of an
+  earlier one with an Undo: only the newest change is offered back, so Undo toasts never stack. A
+  toast stays 5 seconds, 8 with an Undo or a link; `ms:` sets its own time.
 
   A toast with an action, an Undo or a link, is never taken away under the person's hand: while
   the pointer is on it or focus is in one of its buttons its time does not run out, and when they
   leave its time starts again, whole. The browser says so with the small `.Hold` hook on the
   toast's wrapper (LiveView has no binding for the pointer coming and going), which sends
-  `"gervaz_toast_hold"` and `"gervaz_toast_release"`; each timer carries the toast's round, so a
-  timer started before a hold never takes it away. A toast with no action keeps its time.
+  `"gervaz_toast_hold"` and `"gervaz_toast_release"`. The hook lets go when the tab is hidden or
+  the window loses focus, since no pointer can be on the toast then, so a toast in a background tab
+  leaves on time. A hold lasts at most 30 seconds, so a pointer that never leaves (a touch screen,
+  a pointer resting where the toast appeared) cannot keep it for ever. Each timer carries the
+  toast's round, which every hold and release moves on, so a timer started before them never takes
+  it away. A toast with no action keeps its time.
   """
 
   use Phoenix.Component
@@ -48,6 +53,7 @@ defmodule MishkaGervaz.Toast do
   import MishkaGervaz.Helpers, only: [dynamic_component: 1]
 
   @max 4
+  @hold_ms 30_000
 
   # The `.Hold` hook below by its full name: a colocated hook is named after its module, and only a
   # literal `phx-hook=".Hold"` is spelled out by the compiler, not one chosen per toast.
@@ -100,15 +106,18 @@ defmodule MishkaGervaz.Toast do
           Phoenix.LiveView.Socket.t()
   def push(socket, tone, text, opts \\ []) do
     toast = new(tone, text, opts)
-    expire_later(socket, toast)
+    expire_later(socket, toast, toast.ms)
 
-    kept = Enum.reject(list(socket), &(&1.text == text))
+    kept = Enum.reject(list(socket), &replaced_by?(&1, toast))
     assign(socket, :gervaz_toasts, Enum.take(kept ++ [toast], -@max))
   end
 
-  defp expire_later(socket, toast) do
+  defp replaced_by?(%{text: text}, %{text: text}), do: true
+  defp replaced_by?(%{undo_label: old}, %{undo_label: new}), do: is_binary(old) and is_binary(new)
+
+  defp expire_later(socket, toast, ms) do
     if Phoenix.LiveView.connected?(socket),
-      do: Process.send_after(self(), {:gervaz_toast_expire, toast.id, toast.round}, toast.ms)
+      do: Process.send_after(self(), {:gervaz_toast_expire, toast.id, toast.round}, ms)
   end
 
   @doc """
@@ -182,6 +191,7 @@ defmodule MishkaGervaz.Toast do
           this.inside = new Set();
           const id = () => this.el.dataset.toastId;
           const hold = (why) => {
+            if (document.hidden) return;
             if (this.inside.size === 0) this.pushEvent("gervaz_toast_hold", { id: id() });
             this.inside.add(why);
           };
@@ -189,12 +199,24 @@ defmodule MishkaGervaz.Toast do
             if (!this.inside.delete(why) || this.inside.size > 0) return;
             this.pushEvent("gervaz_toast_release", { id: id() });
           };
+          this.letGo = () => {
+            if (this.inside.size === 0) return;
+            this.inside.clear();
+            this.pushEvent("gervaz_toast_release", { id: id() });
+          };
+          this.onVisibility = () => document.hidden && this.letGo();
+          document.addEventListener("visibilitychange", this.onVisibility);
+          window.addEventListener("blur", this.letGo);
           this.el.addEventListener("mouseenter", () => hold("pointer"));
           this.el.addEventListener("mouseleave", () => release("pointer"));
           this.el.addEventListener("focusin", () => hold("focus"));
           this.el.addEventListener("focusout", (e) => {
             if (!this.el.contains(e.relatedTarget)) release("focus");
           });
+        },
+        destroyed() {
+          document.removeEventListener("visibilitychange", this.onVisibility);
+          window.removeEventListener("blur", this.letGo);
         }
       };
     </script>
@@ -238,8 +260,8 @@ defmodule MishkaGervaz.Toast do
 
   defp heard({:gervaz_toast_expire, id, round}, socket) do
     case Enum.find(list(socket), &(&1.id == id)) do
-      %{held?: false, round: ^round} -> {:halt, dismiss(socket, id)}
-      _held_restarted_or_gone -> {:halt, socket}
+      %{round: ^round} -> {:halt, dismiss(socket, id)}
+      _restarted_or_gone -> {:halt, socket}
     end
   end
 
@@ -267,20 +289,25 @@ defmodule MishkaGervaz.Toast do
   end
 
   defp pressed("gervaz_toast_hold", %{"id" => id}, socket),
-    do: {:halt, change(socket, id, &%{&1 | held?: true})}
+    do: {:halt, change(socket, id, &next_round(socket, &1, true, @hold_ms))}
 
   defp pressed("gervaz_toast_release", %{"id" => id}, socket) do
     new_socket =
-      change(socket, id, fn toast ->
-        restarted = %{toast | held?: false, round: toast.round + 1}
-        expire_later(socket, restarted)
-        restarted
+      change(socket, id, fn
+        %{held?: true} = toast -> next_round(socket, toast, false, toast.ms)
+        not_held -> not_held
       end)
 
     {:halt, new_socket}
   end
 
   defp pressed(_event, _params, socket), do: {:cont, socket}
+
+  defp next_round(socket, toast, held?, ms) do
+    moved = %{toast | held?: held?, round: toast.round + 1}
+    expire_later(socket, moved, ms)
+    moved
+  end
 
   defp change(socket, id, fun) do
     case Integer.parse(to_string(id)) do
