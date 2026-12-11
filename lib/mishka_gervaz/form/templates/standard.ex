@@ -1024,16 +1024,18 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         accessible?(field, assigns.state) and show_on_mode?(field, mode)
       end)
 
-    col_class =
+    {col_class, grid_columns} =
       if group_columns do
-        group_col_class(min(group_columns, max(length(visible_fields), 1)))
+        shown = min(group_columns, max(length(visible_fields), 1))
+        {group_col_class(shown), shown}
       else
-        global_col_class(columns)
+        {global_col_class(columns), columns}
       end
 
     assigns =
       assigns
       |> assign(:col_class, col_class)
+      |> assign(:grid_columns, grid_columns)
       |> assign(:render_fields, visible_fields)
 
     ~H"""
@@ -1042,7 +1044,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         <% fa = assign(assigns, :field, field) %>
         <div
           id={"#{@static.id}-field-#{field.name}"}
-          class={nested_span_class(get_in_map(field, [:ui, :span]))}
+          class={field_span_class(get_in_map(field, [:ui, :span]), @grid_columns)}
         >
           {render_field(fa)}
         </div>
@@ -1395,6 +1397,11 @@ defmodule MishkaGervaz.Form.Templates.Standard do
   defp nested_span_class(3), do: "col-span-full lg:col-span-3"
   defp nested_span_class(4), do: "col-span-full lg:col-span-4"
   defp nested_span_class(_), do: nil
+
+  # A field never spans more columns than its grid ever has: `span 2` on a one-column form is one
+  # column wide, so the browser adds no implicit column that squeezes the fields beside it.
+  defp field_span_class(nil, _grid_columns), do: nil
+  defp field_span_class(span, grid_columns), do: nested_span_class(min(span, grid_columns))
 
   # A key of a key map takes the whole row of its two-column grid when it is a `:textarea` or says
   # `span: 2`.

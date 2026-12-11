@@ -588,7 +588,7 @@ defmodule MishkaGervaz.Form.Entities.Field.Ui do
     ],
     span: [
       type: :pos_integer,
-      doc: "Grid column span (1-4)."
+      doc: "Grid column span (1-4); wider than its grid, it takes the grid's columns."
     ],
     rows: [
       type: :integer,

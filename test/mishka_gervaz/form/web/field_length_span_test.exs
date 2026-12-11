@@ -2,7 +2,8 @@ defmodule MishkaGervaz.Form.Web.FieldLengthSpanTest do
   @moduledoc """
   What a field's input carries for the browser: a text field stops at the `max_length` of its
   attribute (or the field's own `max_length`), and a field that spans two columns takes the whole
-  row on a phone, where the grid has one column, so it never makes a second, implicit one.
+  row on a phone, where the grid has one column, and never more columns than its grid has, so it
+  never makes a second, implicit one.
   """
   use ExUnit.Case, async: false
 
@@ -11,9 +12,9 @@ defmodule MishkaGervaz.Form.Web.FieldLengthSpanTest do
   import Phoenix.LiveViewTest, only: [render_component: 2]
 
   alias MishkaGervaz.Form.Web.{Live, Renderer}
-  alias MishkaGervaz.Test.Resources.LengthEntry
+  alias MishkaGervaz.Test.Resources.{LengthEntry, WideEntry}
 
-  defp html do
+  defp html(resource \\ LengthEntry) do
     socket = %Phoenix.LiveView.Socket{
       assigns: %{__changed__: %{}, flash: %{}},
       transport_pid: self()
@@ -21,7 +22,7 @@ defmodule MishkaGervaz.Form.Web.FieldLengthSpanTest do
 
     {:ok, socket} =
       Live.update(
-        %{id: "length-entry", resource: LengthEntry, current_user: %{id: "u", site_id: nil}},
+        %{id: "length-entry", resource: resource, current_user: %{id: "u", site_id: nil}},
         socket
       )
 
@@ -40,10 +41,24 @@ defmodule MishkaGervaz.Form.Web.FieldLengthSpanTest do
     assert attr(html, ~s(textarea[name="form[summary]"]), "maxlength") == nil
   end
 
-  test "a field of two columns is the whole row below the breakpoint and two columns from it" do
-    classes = html() |> LazyHTML.query("div.col-span-full") |> LazyHTML.attribute("class")
+  defp summary_classes(html) do
+    html
+    |> attr("#length-entry-field-summary", "class")
+    |> to_string()
+    |> String.split()
+  end
 
-    assert Enum.any?(classes, &(&1 =~ "md:col-span-2"))
-    refute Enum.any?(classes, &(&1 |> String.split() |> Enum.member?("col-span-2")))
+  test "a field of two columns on a two-column form is the whole row below the breakpoint and two columns from it" do
+    classes = summary_classes(html(WideEntry))
+
+    assert "col-span-full" in classes
+    assert "md:col-span-2" in classes
+    refute "col-span-2" in classes
+  end
+
+  test "a field of two columns on a one-column form is one column wide, so the grid gets no implicit column" do
+    classes = summary_classes(html())
+
+    assert classes == ["col-span-1"]
   end
 end
