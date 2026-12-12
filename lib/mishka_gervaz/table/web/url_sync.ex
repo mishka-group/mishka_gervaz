@@ -564,7 +564,7 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
   # A filter's value as its type takes it.
   @spec decode_filter(term(), map(), pos_integer()) :: {:ok, term()} | :error
   defp decode_filter(value, %{type_module: type}, max) when type in @text_filters,
-    do: text(value, max)
+    do: plain(value, max)
 
   defp decode_filter(value, %{type_module: Filter.Relation, mode: :search_multi}, max)
        when is_list(value),
@@ -597,7 +597,8 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
     with {:ok, text} <- text(value, max), do: {:ok, decode_value(text)}
   end
 
-  # A text within `max`, its tags taken out.
+  # A text within `max`, its tags taken out: for a value that names a choice. A searched text
+  # stays as typed (`plain/2`): a tag in it is letters to find.
   @spec text(term(), pos_integer()) :: {:ok, String.t()} | :error
   defp text(value, max) do
     with {:ok, text} <- plain(value, max), do: {:ok, strip_tags(text)}
@@ -694,7 +695,7 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
 
   @spec decode_search(map(), String.t() | nil, pos_integer()) :: String.t() | nil
   defp decode_search(params, prefix, max) do
-    case params |> Map.get(build_key(prefix, "search")) |> text(max) do
+    case params |> Map.get(build_key(prefix, "search")) |> plain(max) do
       {:ok, text} -> text
       :error -> nil
     end
