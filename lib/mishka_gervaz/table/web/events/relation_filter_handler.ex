@@ -261,7 +261,41 @@ defmodule MishkaGervaz.Table.Web.Events.RelationFilterHandler do
     end
   end
 
-  def do_handle("select", params, state, socket) do
+  def do_handle(action, params, state, socket) when action in ["select", "clear", "toggle"] do
+    case picked(action, params, state) do
+      {:ok, new_state} ->
+        new_socket =
+          socket
+          |> Phoenix.Component.assign(:table_state, new_state)
+          |> DataLoader.load_async(new_state, page: 1, reset: true)
+
+        {:noreply, new_socket}
+
+      :error ->
+        {:noreply, socket}
+    end
+  end
+
+  def do_handle(_action, _params, _state, socket) do
+    {:noreply, socket}
+  end
+
+  @doc """
+  The table state once the reader's `"select"`, `"clear"` or `"toggle"` of a relation filter
+  (`params` name it with `"filter"`) is taken: the filter's new value in `filter_values`, the
+  label of what is picked in `relation_filter_state`, and the filters that depend on it cleared.
+  It reads nothing, so a page that draws the filters without the table
+  (`MishkaGervaz.Table.Web.FilterBar`) takes the pick the same way the table does and reads its
+  own rows. `:error` when `params` name no filter of the table.
+
+    * `"select"` picks `"id"` (or `"value"`) with its `"label"`; picking the value the filter
+      already holds clears it;
+    * `"clear"` clears the filter;
+    * `"toggle"` adds `"id"` to a `:search_multi` filter's picks, or takes it off, and keeps the
+      list open.
+  """
+  @spec picked(String.t(), params(), state()) :: {:ok, state()} | :error
+  def picked("select", params, state) do
     with {:ok, filter_atom, _filter} <- get_filter(params, state) do
       value = sanitize(state, params["id"] || params["value"])
       label = sanitize(state, params["label"] || "")
@@ -274,77 +308,21 @@ defmodule MishkaGervaz.Table.Web.Events.RelationFilterHandler do
           {Map.put(state.filter_values, filter_atom, value), [{label, value}]}
         end
 
-      new_relation_filter_state =
-        Map.put(state.relation_filter_state, filter_atom, %{
-          options: [],
-          has_more?: false,
-          page: 1,
-          selected_options: new_selected_options,
-          dropdown_open?: false
-        })
-
-      {new_filter_values, cleaned_relation_state} =
-        MishkaGervaz.Helpers.invalidate_dependents(
-          new_filter_values,
-          state.filter_values,
-          state
-        )
-
-      new_relation_filter_state =
-        Map.merge(cleaned_relation_state, new_relation_filter_state)
-
-      new_state = %{
-        state
-        | filter_values: new_filter_values,
-          relation_filter_state: new_relation_filter_state
-      }
-
-      socket = Phoenix.Component.assign(socket, :table_state, new_state)
-      socket = DataLoader.load_async(socket, new_state, page: 1, reset: true)
-      {:noreply, socket}
+      {:ok, closed(state, filter_atom, new_filter_values, new_selected_options)}
     else
-      _ -> {:noreply, socket}
+      _ -> :error
     end
   end
 
-  def do_handle("clear", params, state, socket) do
+  def picked("clear", params, state) do
     with {:ok, filter_atom, _filter} <- get_filter(params, state) do
-      new_filter_values = Map.delete(state.filter_values, filter_atom)
-
-      new_relation_filter_state =
-        Map.put(state.relation_filter_state, filter_atom, %{
-          options: [],
-          has_more?: false,
-          page: 1,
-          selected_options: [],
-          dropdown_open?: false
-        })
-
-      {new_filter_values, cleaned_relation_state} =
-        MishkaGervaz.Helpers.invalidate_dependents(
-          new_filter_values,
-          state.filter_values,
-          state
-        )
-
-      new_relation_filter_state =
-        Map.merge(cleaned_relation_state, new_relation_filter_state)
-
-      new_state = %{
-        state
-        | filter_values: new_filter_values,
-          relation_filter_state: new_relation_filter_state
-      }
-
-      socket = Phoenix.Component.assign(socket, :table_state, new_state)
-      socket = DataLoader.load_async(socket, new_state, page: 1, reset: true)
-      {:noreply, socket}
+      {:ok, closed(state, filter_atom, Map.delete(state.filter_values, filter_atom), [])}
     else
-      _ -> {:noreply, socket}
+      _ -> :error
     end
   end
 
-  def do_handle("toggle", params, state, socket) do
+  def picked("toggle", params, state) do
     with {:ok, filter_atom, _filter} <- get_filter(params, state),
          {:ok, value, label} <- get_toggle_params(params, state) do
       current_list = get_current_selected_list(state, filter_atom)
@@ -358,32 +336,36 @@ defmodule MishkaGervaz.Table.Web.Events.RelationFilterHandler do
       {new_filter_values, new_relation_filter_state} =
         build_toggle_state(state, filter_atom, new_list, new_selected_options)
 
-      {new_filter_values, cleaned_relation_state} =
-        MishkaGervaz.Helpers.invalidate_dependents(
-          new_filter_values,
-          state.filter_values,
-          state
-        )
-
-      new_relation_filter_state =
-        Map.merge(cleaned_relation_state, new_relation_filter_state)
-
-      new_state = %{
-        state
-        | relation_filter_state: new_relation_filter_state,
-          filter_values: new_filter_values
-      }
-
-      socket = Phoenix.Component.assign(socket, :table_state, new_state)
-      socket = DataLoader.load_async(socket, new_state, page: 1, reset: true)
-      {:noreply, socket}
+      {:ok, settled(state, new_filter_values, new_relation_filter_state)}
     else
-      _ -> {:noreply, socket}
+      _ -> :error
     end
   end
 
-  def do_handle(_action, _params, _state, socket) do
-    {:noreply, socket}
+  def picked(_action, _params, _state), do: :error
+
+  defp closed(state, filter_atom, new_filter_values, selected_options) do
+    new_relation_filter_state =
+      Map.put(state.relation_filter_state, filter_atom, %{
+        options: [],
+        has_more?: false,
+        page: 1,
+        selected_options: selected_options,
+        dropdown_open?: false
+      })
+
+    settled(state, new_filter_values, new_relation_filter_state)
+  end
+
+  defp settled(state, new_filter_values, new_relation_filter_state) do
+    {new_filter_values, cleaned_relation_state} =
+      MishkaGervaz.Helpers.invalidate_dependents(new_filter_values, state.filter_values, state)
+
+    %{
+      state
+      | filter_values: new_filter_values,
+        relation_filter_state: Map.merge(cleaned_relation_state, new_relation_filter_state)
+    }
   end
 
   @doc false

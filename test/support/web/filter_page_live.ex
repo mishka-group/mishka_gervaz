@@ -9,7 +9,7 @@ defmodule MishkaGervaz.Test.Web.FilterPageLive do
 
   use Phoenix.LiveView
 
-  @names ~w(q by site level kind owner)
+  @names ~w(q by site level kind owner item)
 
   @impl true
   def mount(params, _session, socket) do

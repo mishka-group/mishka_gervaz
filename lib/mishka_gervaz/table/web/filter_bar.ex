@@ -46,9 +46,33 @@ defmodule MishkaGervaz.Table.Web.FilterBar do
 
   The filter bar holds only the filters the reader may use (`restricted` and `visible`, as the
   table draws them), so a custom template's `render_filters/1` lays out `@static.filters` as they
-  are, and a value the reader may not set is never read from the form. A filter whose input reads
-  rows of its own (a `:relation` filter's options, a `:tabs` filter's counts) is left out: the
-  filter bar has no read of the table to run them on.
+  are, and a value the reader may not set is never read from the form. A filter whose input needs
+  the table's read (a `:relation` filter in `:static` mode, whose options come with the table's
+  rows, or a `:tabs` filter's counts) is left out: the filter bar has no read of the table to run
+  them on.
+
+  ## A searchable relation filter
+
+  A `:relation` filter in `:search` or `:search_multi` mode reads its own options, a page at a
+  time, so the filter bar keeps it: a combobox that searches as it is typed and shows "Load more"
+  past `page_size`, for a list that may grow long, such as a master's sites:
+
+      filter :site, :relation do
+        restricted true
+        resource MyApp.Site
+        mode :search
+        display_field :name
+        search_field :name
+        page_size 15
+      end
+
+  Its pushes (`"relation_focus"`, `"relation_search"`, `"relation_load_more"`,
+  `"relation_close_dropdown"`) read its options as the table's do
+  (`MishkaGervaz.Table.Web.Events.RelationFilterHandler`); a pick (`"relation_select"`,
+  `"relation_clear"`, `"relation_toggle"`) is taken by
+  `MishkaGervaz.Table.Web.Events.RelationFilterHandler.picked/3` and told to the page as any other
+  change. A value the page hands it, from its URL say, is labelled once with one read of the
+  related resource; a value the reader picked already has its label.
   """
 
   use Phoenix.LiveComponent
@@ -56,6 +80,11 @@ defmodule MishkaGervaz.Table.Web.FilterBar do
   import MishkaGervaz.Helpers, only: [dynamic_component: 1]
 
   alias MishkaGervaz.Table.Web.{Events, State}
+  alias MishkaGervaz.Table.Web.Events.RelationFilterHandler
+  alias MishkaGervaz.Table.Web.State.Helpers, as: StateHelpers
+
+  @reads ~w(focus search load_more close_dropdown)
+  @picks ~w(select clear toggle)
 
   @impl true
   def mount(socket), do: {:ok, assign(socket, table_state: nil, filter_actions: nil)}
@@ -67,7 +96,7 @@ defmodule MishkaGervaz.Table.Web.FilterBar do
     state =
       case Map.fetch(assigns, :values) do
         {:ok, values} when is_map(values) ->
-          %{state | filter_values: Events.given_values(state, values)}
+          labelled(%{state | filter_values: Events.given_values(state, values)})
 
         _not_given ->
           state
@@ -94,6 +123,9 @@ defmodule MishkaGervaz.Table.Web.FilterBar do
 
     %{state | static: %{state.static | filters: filters}, supports_archive: false}
   end
+
+  defp reads_rows?(%{type: :relation, mode: mode}) when mode in [:search, :search_multi],
+    do: false
 
   defp reads_rows?(%{type: :relation}), do: true
   defp reads_rows?(%{type: :tabs, counts: counts}) when counts not in [false, nil], do: true
@@ -149,7 +181,55 @@ defmodule MishkaGervaz.Table.Web.FilterBar do
 
   def handle_event("clear_filters", _params, socket), do: chosen(%{}, socket)
 
+  def handle_event("relation_" <> action, params, socket) when action in @reads do
+    state = socket.assigns.table_state
+    Events.relation_filter_handler(state).handle(action, params, state, socket)
+  end
+
+  def handle_event("relation_" <> action, params, socket) when action in @picks do
+    state = socket.assigns.table_state
+
+    case RelationFilterHandler.picked(action, params, state) do
+      {:ok, new_state} -> told(new_state, socket)
+      :error -> {:noreply, socket}
+    end
+  end
+
   def handle_event(_event, _params, socket), do: {:noreply, socket}
+
+  defp told(new_state, socket) do
+    new_socket = assign(socket, :table_state, new_state)
+
+    if new_state.filter_values != socket.assigns.table_state.filter_values,
+      do: send(self(), {:gervaz_filter, socket.assigns.id, new_state.filter_values})
+
+    {:noreply, new_socket}
+  end
+
+  defp labelled(state) do
+    relation_state =
+      state.static.filters
+      |> Enum.filter(&(&1.type == :relation))
+      |> Enum.reject(&labelled?(&1, state))
+      |> Enum.reduce(
+        state.relation_filter_state || %{},
+        &StateHelpers.hydrate_filter(&1, &2, state)
+      )
+
+    %{state | relation_filter_state: relation_state}
+  end
+
+  defp labelled?(filter, state) do
+    known =
+      state.relation_filter_state
+      |> Map.get(filter.name, %{})
+      |> Map.get(:selected_options, [])
+      |> MapSet.new(fn {_label, value} -> to_string(value) end)
+
+    state.filter_values
+    |> StateHelpers.extract_selected_ids(filter.name)
+    |> Enum.all?(&MapSet.member?(known, &1))
+  end
 
   defp chosen(values, socket) do
     state = socket.assigns.table_state
