@@ -38,7 +38,8 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
   page's own. The page also subscribes to `tally_page`, a topic no table follows, and counts every
   `%Phoenix.Socket.Broadcast{}` its own `handle_info/2` sees in `#heard`. With `?pass=1` that
   `handle_info/2` also forwards each broadcast by hand (`MishkaGervaz.Table.Realtime.forward/1`), and
-  the page counts the notifications the `/tally` table is handed in `#handed`.
+  the page counts the notifications the `/tally` table is handed in `#handed`. `?pass=see` attaches
+  with `halt: false` too, but the page's `handle_info/2` forwards nothing by hand.
 
   On `/items/bare` the page hands the table no `url_state` at all, as a page that mounts it with
   `url_sync={false}` and nothing of the URL does.
@@ -85,7 +86,7 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
         picked: nil,
         url_state: nil
       )
-      |> MishkaGervaz.Table.Realtime.attach(halt: params["pass"] != "1")
+      |> MishkaGervaz.Table.Realtime.attach(halt: params["pass"] not in ["1", "see"])
 
     {:ok, new_socket}
   end

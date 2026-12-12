@@ -106,6 +106,25 @@ defmodule MishkaGervaz.Table.RealtimeTest do
     assert has_element?(view, "#handed", ~r/^\s*1\s*$/)
   end
 
+  test "with halt: false and no forwarding by hand, the same broadcast heard twice is handed twice" do
+    view = open("/tally?pass=see")
+
+    arrived = Ash.create!(TallyItem, %{title: "b arrived"})
+
+    message = %Phoenix.Socket.Broadcast{
+      topic: "tally_item:created",
+      event: "created",
+      payload: created(arrived)
+    }
+
+    send(view.pid, message)
+    send(view.pid, message)
+    settle(view)
+
+    assert heard?(view, 2)
+    assert has_element?(view, "#handed", ~r/^\s*2\s*$/)
+  end
+
   test "a page's own topic that starts with a table's prefix goes to the page, not the table" do
     view = open()
     Phoenix.PubSub.subscribe(MishkaGervaz.Test.PubSub, "tally_item:one-run")

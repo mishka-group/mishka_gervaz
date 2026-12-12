@@ -26,7 +26,8 @@ defmodule MishkaGervaz.Table.Realtime do
   is never called for them and can be deleted. A page that needs those broadcasts itself as well,
   for a count beside the table say, attaches with `halt: false`: its `handle_info/2` then sees
   every broadcast after the forwarder has handed it on, and must no longer send it to the tables
-  itself. A row handed twice in one burst is read and drawn once, but the table's `on_realtime`
+  itself. The forwarder marks a broadcast as handed only until the page's next message, so the
+  same broadcast heard again later is handed again. A row handed twice in one burst is read and drawn once, but the table's `on_realtime`
   hook would run twice and the work is done for nothing. A page that keeps its hand forwarding
   does not attach at all, and may call `forward/1` from its `handle_info/2` instead of naming each
   table.
@@ -151,14 +152,18 @@ defmodule MishkaGervaz.Table.Realtime do
   end
 
   defp heard(message, socket, true) do
-    case forward(message) do
+    Process.delete(@handed)
+
+    case hand(message) do
       [_ | _] -> {:halt, socket}
       [] -> {:cont, socket}
     end
   end
 
   defp heard(message, socket, false) do
-    case forward(message) do
+    Process.delete(@handed)
+
+    case hand(message) do
       [_ | _] = ids -> Process.put(@handed, {message, ids})
       [] -> :ok
     end
