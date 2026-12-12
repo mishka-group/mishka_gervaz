@@ -789,6 +789,27 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
       end
     end
 
+    test "collapsible with no label draws a hidden summary, for a button of its own to open it" do
+      headless = group_html(%{collapsible: true, collapsed: true})
+
+      assert [summary] = Regex.run(~r/<summary[^>]*>/, headless)
+      assert summary =~ ~r/class="[^"]*\bhidden\b/
+      assert summary =~ ~s(data-role="gervaz-group-headless")
+      assert headless =~ "<details"
+      refute headless =~ ~s(<details open)
+      refute fields_box(headless) =~ "mt-4"
+    end
+
+    test "collapsible with a label keeps its summary to press" do
+      labelled = group_html(%{collapsible: true, collapsed: true, label: "Quiet hours"})
+
+      assert [summary] = Regex.run(~r/<summary[^>]*>/, labelled)
+      refute summary =~ "hidden"
+      refute summary =~ "gervaz-group-headless"
+      assert labelled =~ "Quiet hours"
+      assert fields_box(labelled) =~ "mt-4"
+    end
+
     test "keeps a gap under its label or its description" do
       assert fields_box(group_html(%{label: "Basics"})) =~ "mt-4"
       assert fields_box(group_html(%{description: "About the post"})) =~ "mt-4"

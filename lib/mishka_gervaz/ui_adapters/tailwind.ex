@@ -3320,6 +3320,10 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
   A collapsible group keeps the reader's open or closed choice while the form redraws: its
   `<details>` ignores the server's `open` attribute once mounted (`Phoenix.LiveView.JS.ignore_attributes/1`).
+
+  A collapsible group with no label draws no summary to press (the summary is hidden), so the group
+  is opened and closed by something else, such as a button running
+  `Phoenix.LiveView.JS.toggle_attribute({"open", ""}, to: "[data-group=name] details")`.
   """
   @impl true
   def field_group(assigns) do
@@ -3340,13 +3344,19 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     <fieldset class={["min-w-0", @class]}>
       <%= if @collapsible do %>
         <details open={!@collapsed} phx-mounted={JS.ignore_attributes("open")}>
-          <summary class="cursor-pointer select-none px-2 text-[13px] font-bold text-[#17161a]">
+          <summary
+            class={[
+              "cursor-pointer select-none px-2 text-[13px] font-bold text-[#17161a]",
+              !@label && "hidden"
+            ]}
+            data-role={!@label && "gervaz-group-headless"}
+          >
             {@label}
           </summary>
           <p :if={@description} class="mt-1 text-[12px] font-medium text-[#8a877f]">
             {@description}
           </p>
-          <div class="mt-4 space-y-4">
+          <div class={[(@label || @description) && "mt-4", "space-y-4"]}>
             {render_slot(@inner_block)}
           </div>
         </details>
