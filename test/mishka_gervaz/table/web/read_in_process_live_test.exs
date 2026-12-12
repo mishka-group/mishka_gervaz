@@ -114,6 +114,39 @@ defmodule MishkaGervaz.Table.Web.ReadInProcessLiveTest do
     assert shown(view) == ["lamp", "chair"]
   end
 
+  test "Clear filters and the form's reset tell the page through on_filter, as a filter does" do
+    {:ok, view, _html} = live(build_conn(), "/pins")
+    view |> element("#board-home") |> render_click()
+    search(view, "rug")
+    assert view |> element("#filters") |> render() =~ "rug"
+
+    view |> with_target("#pins") |> render_click("clear_filters", %{})
+    assert shown(view) == ["lamp", "chair", "plant", "rug"]
+    assert view |> element("#filters") |> render() =~ "%{}"
+
+    search(view, "desk")
+    assert view |> element("#filters") |> render() =~ "desk"
+
+    view
+    |> element("#pins form[phx-change='filter']")
+    |> render_change(%{"_target" => ["reset"]})
+
+    assert view |> element("#filters") |> render() =~ "%{}"
+  end
+
+  test "remove_filter and set_filter never change a filter the mount fixed" do
+    {:ok, view, _html} = live(build_conn(), "/pins?fixed=work")
+
+    view |> with_target("#pins") |> render_click("remove_filter", %{"name" => "board"})
+    assert shown(view) == ["lamp", "chair"]
+
+    view |> element("#board-home") |> render_click()
+    assert shown(view) == ["lamp", "chair"]
+
+    view |> element("#board-every") |> render_click()
+    assert shown(view) == ["lamp", "chair"]
+  end
+
   test "an empty table with only its fixed filters set says its message, not the filtered one" do
     {:ok, view, _html} = live(build_conn(), "/pins?fixed=garden")
     assert shown(view) == []
