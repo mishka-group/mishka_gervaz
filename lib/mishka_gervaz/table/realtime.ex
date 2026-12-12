@@ -36,21 +36,24 @@ defmodule MishkaGervaz.Table.Realtime do
 
   @tables :mishka_gervaz_realtime_tables
   @topics :mishka_gervaz_topics
+  @handed :mishka_gervaz_realtime_handed
   @events ["created", "updated", "destroyed"]
 
   @doc "The event names a table subscribes to unless its `realtime` names its own `events`."
   @spec events() :: [String.t()]
   def events, do: @events
 
-  @typedoc "What a table follows: its topic prefixes and the resources of its notifications."
-  @type followed :: %{prefixes: [String.t()], resources: [module()]}
+  @typedoc "What a table follows: the topics it subscribed to and the resources of its notifications."
+  @type followed :: %{topics: MapSet.t(String.t()), resources: [module()]}
 
   @doc """
   Puts the forwarder on the page's socket. Run it once, in the page's `mount/3`.
 
   ## Options
     * `:halt` - stop a broadcast handed to a table, so the page's `handle_info/2` does not see it
-      (default `true`); `false` lets the page see it too
+      (default `true`); `false` lets the page see it too, for a count or a read of its own on the
+      same topic. A `forward/1` of that broadcast from the page's `handle_info/2` then hands it to
+      no table again, so the page may keep forwarding by hand.
   """
   @spec attach(Phoenix.LiveView.Socket.t(), keyword()) :: Phoenix.LiveView.Socket.t()
   def attach(socket, opts \\ []) do
@@ -73,6 +76,13 @@ defmodule MishkaGervaz.Table.Realtime do
   """
   @spec forward(term()) :: [String.t()]
   def forward(message) do
+    case Process.delete(@handed) do
+      {^message, ids} -> ids
+      _first -> hand(message)
+    end
+  end
+
+  defp hand(message) do
     case notification(message) do
       {match, %Ash.Notifier.Notification{} = notification} ->
         ids = for {id, followed} <- tables(), follows?(followed, match), do: id
@@ -91,8 +101,9 @@ defmodule MishkaGervaz.Table.Realtime do
 
   @doc """
   Subscribes the page's process to the topics of `prefixes` for `user`, each topic once however
-  many tables follow it, and notes the table `table_id` as following them and `resources`, for
-  `forward/1`. A prefix is a string, whose topics are `events/0`'s, or `{prefix, events}`. The
+  many tables follow it, and notes the table `table_id` as following those topics and
+  `resources`, for `forward/1`: a broadcast goes to the table only on a topic it subscribed to,
+  never on another topic of the page that merely starts with its prefix. A prefix is a string, whose topics are `events/0`'s, or `{prefix, events}`. The
   table calls it as it first connects.
   """
   @spec follow(
@@ -104,20 +115,15 @@ defmodule MishkaGervaz.Table.Realtime do
         ) ::
           :ok
   def follow(table_id, pubsub, prefixes, resources, user) do
-    prefixes
-    |> Enum.flat_map(fn
-      {prefix, events} -> topics(prefix, user, events)
-      prefix -> topics(prefix, user)
-    end)
-    |> Enum.each(&subscribe_once(pubsub, &1))
-
-    names =
-      Enum.map(prefixes, fn
-        {prefix, _events} -> prefix
-        prefix -> prefix
+    topics =
+      Enum.flat_map(prefixes, fn
+        {prefix, events} -> topics(prefix, user, events)
+        prefix -> topics(prefix, user)
       end)
 
-    followed = %{prefixes: Enum.uniq(names), resources: Enum.uniq(resources)}
+    Enum.each(topics, &subscribe_once(pubsub, &1))
+
+    followed = %{topics: MapSet.new(topics), resources: Enum.uniq(resources)}
     Process.put(@tables, Map.put(tables(), table_id, followed))
     :ok
   end
@@ -144,11 +150,20 @@ defmodule MishkaGervaz.Table.Realtime do
     for scope <- scopes, event <- events, do: "#{scope}:#{event}"
   end
 
-  defp heard(message, socket, halt?) do
+  defp heard(message, socket, true) do
     case forward(message) do
-      [_ | _] when halt? -> {:halt, socket}
-      _not_stopped -> {:cont, socket}
+      [_ | _] -> {:halt, socket}
+      [] -> {:cont, socket}
     end
+  end
+
+  defp heard(message, socket, false) do
+    case forward(message) do
+      [_ | _] = ids -> Process.put(@handed, {message, ids})
+      [] -> :ok
+    end
+
+    {:cont, socket}
   end
 
   defp notification(%{topic: topic, payload: %Ash.Notifier.Notification{} = notification})
@@ -160,8 +175,7 @@ defmodule MishkaGervaz.Table.Realtime do
 
   defp notification(_other), do: :none
 
-  defp follows?(%{prefixes: prefixes}, {:topic, topic}),
-    do: Enum.any?(prefixes, &String.starts_with?(topic, &1 <> ":"))
+  defp follows?(%{topics: topics}, {:topic, topic}), do: MapSet.member?(topics, topic)
 
   defp follows?(%{resources: resources}, {:resource, resource}), do: resource in resources
 

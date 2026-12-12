@@ -36,7 +36,9 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
   Every route puts `MishkaGervaz.Table.Realtime.attach/2` on the page, with `halt: false` when the
   URL carries `?pass=1`, so the realtime broadcasts reach the tables with no forwarding of the
   page's own. The page also subscribes to `tally_page`, a topic no table follows, and counts every
-  `%Phoenix.Socket.Broadcast{}` its own `handle_info/2` sees in `#heard`.
+  `%Phoenix.Socket.Broadcast{}` its own `handle_info/2` sees in `#heard`. With `?pass=1` that
+  `handle_info/2` also forwards each broadcast by hand (`MishkaGervaz.Table.Realtime.forward/1`), and
+  the page counts the notifications the `/tally` table is handed in `#handed`.
 
   On `/items/bare` the page hands the table no `url_state` at all, as a page that mounts it with
   `url_sync={false}` and nothing of the URL does.
@@ -74,7 +76,15 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
 
     new_socket =
       socket
-      |> assign(current_user: user(params), activity: 0, heard: 0, picked: nil, url_state: nil)
+      |> assign(
+        current_user: user(params),
+        activity: 0,
+        heard: 0,
+        handed: 0,
+        pass: params["pass"] == "1",
+        picked: nil,
+        url_state: nil
+      )
       |> MishkaGervaz.Table.Realtime.attach(halt: params["pass"] != "1")
 
     {:ok, new_socket}
@@ -115,8 +125,13 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
     {:noreply, socket}
   end
 
-  def handle_info(%Phoenix.Socket.Broadcast{}, socket),
-    do: {:noreply, update(socket, :heard, &(&1 + 1))}
+  def handle_info(%Phoenix.Socket.Broadcast{} = broadcast, socket) do
+    if socket.assigns.pass, do: MishkaGervaz.Table.Realtime.forward(broadcast)
+    {:noreply, update(socket, :heard, &(&1 + 1))}
+  end
+
+  def handle_info({:tally_realtime, _id}, socket),
+    do: {:noreply, update(socket, :handed, &(&1 + 1))}
 
   def handle_info(:recount, socket) do
     MishkaGervaz.Table.Web.Live.recount("items")
@@ -147,6 +162,7 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
       <:rail>
         <p id="activity">{@activity}</p>
         <p id="heard">{@heard}</p>
+        <p id="handed">{@handed}</p>
         <p id="picked">{@picked}</p>
       </:rail>
       <:before_table :let={table} :if={@live_action == :queue}>
