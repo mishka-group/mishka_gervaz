@@ -30,6 +30,9 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
   a button that sends the table `set_filter` for it, in `#pick-tiles`; `send(view.pid, :recount)`
   hands the table `MishkaGervaz.Table.Web.Live.recount/1`.
 
+  On `/pick` the table is of `MishkaGervaz.Test.Web.PickItem`, whose rows send `"pick_row"`; the
+  page shows the last title it heard in `#picked`.
+
   Every route puts `MishkaGervaz.Table.Realtime.attach/2` on the page, with `halt: false` when the
   URL carries `?pass=1`, so the realtime broadcasts reach the tables with no forwarding of the
   page's own. The page also subscribes to `tally_page`, a topic no table follows, and counts every
@@ -56,6 +59,7 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
     LedgerItem,
     MixedItem,
     OffsetItem,
+    PickItem,
     PlainItem,
     QueueItem,
     ShelfItem,
@@ -70,7 +74,7 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
 
     new_socket =
       socket
-      |> assign(current_user: user(params), activity: 0, heard: 0, url_state: nil)
+      |> assign(current_user: user(params), activity: 0, heard: 0, picked: nil, url_state: nil)
       |> MishkaGervaz.Table.Realtime.attach(halt: params["pass"] != "1")
 
     {:ok, new_socket}
@@ -91,6 +95,9 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
   @impl true
   def handle_event(event, _params, socket) when event in ["add_item", "copy_item"],
     do: {:noreply, update(socket, :activity, &(&1 + 1))}
+
+  def handle_event("pick_row", %{"title" => title}, socket),
+    do: {:noreply, assign(socket, :picked, title)}
 
   @impl true
   def handle_info(:activity, socket), do: {:noreply, update(socket, :activity, &(&1 + 1))}
@@ -140,6 +147,7 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
       <:rail>
         <p id="activity">{@activity}</p>
         <p id="heard">{@heard}</p>
+        <p id="picked">{@picked}</p>
       </:rail>
       <:before_table :let={table} :if={@live_action == :queue}>
         <div id="pick-tiles">
@@ -185,5 +193,6 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
   defp resource(:ledger), do: LedgerItem
   defp resource(:tally), do: TallyItem
   defp resource(:queue), do: QueueItem
+  defp resource(:pick), do: PickItem
   defp resource(_items), do: GatedItem
 end

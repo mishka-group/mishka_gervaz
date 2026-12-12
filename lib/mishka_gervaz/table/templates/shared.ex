@@ -1367,6 +1367,32 @@ defmodule MishkaGervaz.Table.Templates.Shared do
   def row_path(_static, _record, _state), do: nil
 
   @doc """
+  The event the row of `record` sends when it is pressed, with its values, from the resource's
+  `row do event … end`: `{event, values}`, where the values are `payload` (a map, or
+  `fn record -> map end`) or `%{id: record.id}` when it names none; `nil` when it declares no
+  event. A row with a `path` opens its path and sends no event.
+  """
+  @spec row_event(map(), map()) :: {String.t(), map()} | nil
+  def row_event(%{config: config}, record) do
+    case get_in(config, [:row]) do
+      %{path: path} when path != nil ->
+        nil
+
+      %{event: event} = row when is_binary(event) and event != "" ->
+        {event, row_values(row, record)}
+
+      _absent ->
+        nil
+    end
+  end
+
+  def row_event(_static, _record), do: nil
+
+  defp row_values(%{payload: payload}, record) when is_function(payload, 1), do: payload.(record)
+  defp row_values(%{payload: payload}, _record) when is_map(payload), do: payload
+  defp row_values(_row, record), do: %{id: record.id}
+
+  @doc """
   Draws what the table opens over its rows, inside the template's root element: the row drawer a
   `:drawer` row action opened (`render_row_drawer/1`) and the question window a row or bulk action
   asks (`MishkaGervaz.Question.window/1`, with the id `"<table id>-question"`). Nothing while none

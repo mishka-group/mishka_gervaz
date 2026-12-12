@@ -75,6 +75,7 @@ defmodule MishkaGervaz.Test.Web.Router do
     live "/ledger", MishkaGervaz.Test.Web.TablePageLive, :ledger
     live "/tally", MishkaGervaz.Test.Web.TablePageLive, :tally
     live "/queue", MishkaGervaz.Test.Web.TablePageLive, :queue
+    live "/pick", MishkaGervaz.Test.Web.TablePageLive, :pick
     live "/orders", MishkaGervaz.Test.Web.ViewsPageLive
     live "/wizard", MishkaGervaz.Test.Web.FormPageLive
     live "/plans", MishkaGervaz.Test.Web.PlanPageLive, :page

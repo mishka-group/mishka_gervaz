@@ -1204,8 +1204,8 @@ Row styling and behavior.
 
 | Name | Type | Default | Docs |
 |------|------|---------|------|
-| [`event`](#mishka_gervaz-table-row-event){: #mishka_gervaz-table-row-event } | `String.t` |  | Event name triggered on row click. |
-| [`payload`](#mishka_gervaz-table-row-payload){: #mishka_gervaz-table-row-payload } | `(any -> any) \| map` |  | Payload for row click. Map or `fn record -> map`. |
+| [`event`](#mishka_gervaz-table-row-event){: #mishka_gervaz-table-row-event } | `String.t` |  | The event the whole row sends to the LiveView that mounts the table when it is pressed. The default table template draws it as a button over the row, reached with Tab and pressed with Enter; the row's checkbox, caret and actions stay above it. A row with a `path` opens its path instead. |
+| [`payload`](#mishka_gervaz-table-row-payload){: #mishka_gervaz-table-row-payload } | `(any -> any) \| map` |  | The values the row's `event` sends: a map, or `fn record -> map end`. `%{id: record.id}` when left out. |
 | [`path`](#mishka_gervaz-table-row-path){: #mishka_gervaz-table-row-path } | `(any -> any) \| (any, any -> any)` |  | The path the whole row opens, `fn record -> path end` or `fn record, state -> path end`; `nil` leaves that row without one. The default table template draws it as a link over the row, reached with Tab and opened with Enter; the row's checkbox, caret and actions stay above it. |
 | [`selectable`](#mishka_gervaz-table-row-selectable){: #mishka_gervaz-table-row-selectable } | `boolean` | `false` | Enable row selection checkboxes. |
 
