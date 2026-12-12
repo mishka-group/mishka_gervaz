@@ -1098,15 +1098,23 @@ defmodule MishkaGervaz.Form.Templates.Standard do
             class="ms-0.5 text-[#e5484d]"
           >*</span>
         </label>
-        {key_map_input(
-          @ui,
-          key,
-          "#{@input_name}[#{key.name}]",
-          "#{@input_id}_#{key.name}",
-          Map.get(@held, to_string(key.name), Map.get(@held, key.name)),
-          @drawn,
-          @picker
-        )}
+        <div
+          data-invalid={Map.get(@key_errors, to_string(key.name), []) != [] && "true"}
+          class={
+            Map.get(@key_errors, to_string(key.name), []) != [] &&
+              "rounded-[11px] ring-1 ring-[#f0dcd8]"
+          }
+        >
+          {key_map_input(
+            @ui,
+            key,
+            "#{@input_name}[#{key.name}]",
+            "#{@input_id}_#{key.name}",
+            Map.get(@held, to_string(key.name), Map.get(@held, key.name)),
+            @drawn,
+            @picker
+          )}
+        </div>
         <.dynamic_component
           :if={Map.get(@key_errors, to_string(key.name), []) != []}
           module={@ui}
@@ -1899,6 +1907,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
           resolve_dynamic(get_in_map(field, [:ui, :description]), assigns.state)
         )
         |> assign(:wrapper_for, labelled_control(field, form_field, assigns))
+        |> assign(:wrapper_group, grouped_control?(field))
         |> assign(:rendered_input, render_input(ui, field, form_field, assigns))
 
       ~H"""
@@ -1910,6 +1919,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         label_id={@label_id}
         description={@wrapper_description}
         errors={@wrapper_errors}
+        group={@wrapper_group}
         required={@wrapper_required}
         {@wrapper_classes}
       >
@@ -1944,6 +1954,9 @@ defmodule MishkaGervaz.Form.Templates.Standard do
   @grouped_controls [:string_list, :key_map, :key_list, :nested, :choice_cards, :segmented]
   @typed_types ~w(text email url tel number textarea)a
   @one_value_types ~w(password text email url tel hidden number textarea select date datetime time range search_select combobox)a
+
+  # A control drawn as a group of elements, whose wrapper rings no box round the whole group.
+  defp grouped_control?(%{type: type}), do: type in @grouped_controls
 
   # The id of the one element a field's label names: none for a control that is a group of
   # elements, named by the label's id instead, nor for a checkbox, which carries its own label.

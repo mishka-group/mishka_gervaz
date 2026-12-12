@@ -3241,7 +3241,10 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     * `:field_name` - the input's id, used as the label's `for`; leave it out for a control that is
       not one labelable element, and name the control with `:label_id` instead
     * `:label_id` - the label's own id, for a control that names itself with `aria-labelledby`
-    * `:errors` - error messages, rendered below the input
+    * `:errors` - error messages, rendered below the input; a field in error rings its input red
+    * `:group` - true when the control is a group of inputs (a key map, a key list, nested rows,
+      cards); its error is said below it and no ring is drawn round the whole group, since each
+      input of the group with an error of its own is ringed by itself
     * `:description` - help text, rendered below the errors
     * `:class` - the wrapper's classes (`flex flex-col gap-[7px]`)
     * `:label_class` - the label's classes (`block text-[10.5px] font-bold text-[#8a877f]`); the
@@ -3262,6 +3265,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:label_id, fn -> nil end)
       |> assign_new(:required, fn -> false end)
       |> assign_new(:errors, fn -> [] end)
+      |> assign_new(:group, fn -> false end)
       |> assign_new(:description, fn -> nil end)
       |> assign_new(:class, fn -> "flex flex-col gap-[7px]" end)
       |> assign_new(:label_class, fn -> "block text-[10.5px] font-bold text-[#8a877f]" end)
@@ -3271,7 +3275,11 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       end)
 
     has_errors = assigns.errors != []
-    assigns = assign(assigns, :has_errors, has_errors)
+
+    assigns =
+      assigns
+      |> assign(:has_errors, has_errors)
+      |> assign(:ringed, has_errors and not assigns.group)
 
     ~H"""
     <div class={@class}>
@@ -3287,7 +3295,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       <div
         data-invalid={@has_errors && "true"}
         class={[
-          @has_errors &&
+          @ringed &&
             "rounded-[11px] ring-1 ring-[#f0dcd8] [&_[data-role=gervaz-input-units]]:border-[#c0392b]!"
         ]}
       >
