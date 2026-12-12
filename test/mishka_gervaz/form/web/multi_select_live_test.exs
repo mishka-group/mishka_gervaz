@@ -5,7 +5,8 @@ defmodule MishkaGervaz.Form.Web.MultiSelectLiveTest do
   `MishkaGervaz.Test.Web.PlanPageLive`).
 
   It draws one checkbox per option, all named `form[channels][]`, an option's second line under its
-  label. A save stores the ticked values as a list, and an empty list once none is ticked.
+  label. A save stores the ticked values as a list, and an empty list once none is ticked. With
+  `page_size 2` it shows two choices and every picked one; "+1 more" shows the rest.
   """
   use ExUnit.Case, async: false
 
@@ -92,5 +93,40 @@ defmodule MishkaGervaz.Form.Web.MultiSelectLiveTest do
     save(view, [""])
 
     assert [%{channels: []}] = Ash.read!(PlanItem)
+  end
+
+  test "shows page_size choices and every picked one; +N more shows the rest and stays shown" do
+    view = open()
+
+    assert has_element?(
+             view,
+             ~s|#{@boxes} [data-role="gervaz-more-option"][hidden] input[value="feed"]|
+           )
+
+    refute has_element?(view, ~s|#{@boxes} [hidden] input[value="email"]|)
+    assert has_element?(view, ~s|#{@boxes} [data-role="gervaz-more-options"]|, "+1 more")
+
+    [press] =
+      view
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query(~s|#{@boxes} [data-role="gervaz-more-options"]|)
+      |> LazyHTML.attribute("phx-click")
+
+    assert press =~ ~s|"remove_attr"|
+    assert press =~ ~s|[data-role=gervaz-more-option]|
+
+    view |> form(@form, %{"form" => %{"channels" => ["", "feed"]}}) |> render_change()
+
+    refute has_element?(view, ~s|#{@boxes} [hidden] input[value="feed"]|)
+    refute has_element?(view, ~s|#{@boxes} [data-role="gervaz-more-options"]|)
+  end
+
+  test "a picked choice past page_size is shown on an edit" do
+    plan = Ash.create!(PlanItem, %{title: "Kit", channels: [:feed]})
+    view = open("/plans?id=#{plan.id}")
+
+    assert ticked(view) == ["feed"]
+    refute has_element?(view, ~s|#{@boxes} [hidden] input[value="feed"]|)
   end
 end

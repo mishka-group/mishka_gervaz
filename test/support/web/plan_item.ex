@@ -109,6 +109,8 @@ defmodule MishkaGervaz.Test.Web.PlanItem do
         end
 
         field :channels, :multi_select do
+          page_size 2
+
           options [
             [label: "Store", value: :store, description: "The public store page"],
             [label: "Email", value: :email, description: "The newsletter"],

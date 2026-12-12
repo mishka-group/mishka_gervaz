@@ -306,7 +306,7 @@ defmodule MishkaGervaz.Form.Entities.Field do
                 page_size: [
                   type: :pos_integer,
                   doc:
-                    "How many options a page of a paged field shows before its Load more: the records of a `:relation` in `:load_more`, `:search` or `:search_multi` mode, 20 when not set, and the options of a picker over its own `options` (a `:select` in `:search` mode, or a `:relation` with `options` and no `resource` in one of those modes), 15 when not set."
+                    "How many options a page of a paged field shows before its Load more: the records of a `:relation` in `:load_more`, `:search` or `:search_multi` mode, 20 when not set, and the options of a picker over its own `options` (a `:select` in `:search` mode, or a `:relation` with `options` and no `resource` in one of those modes), 15 when not set. A `:multi_select` shows this many choices, and every picked one, and a \"+N more\" press shows the rest; all of them when not set."
                 ],
                 load_action: [
                   type: {:or, [:atom, {:tuple, [:atom, :atom]}]},

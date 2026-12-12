@@ -2112,6 +2112,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         base
         |> assign(:options, choice_options(field, assigns.state))
         |> assign(:picked, picked_values(assigns.state.form, field.name))
+        |> assign(:shown, Map.get(field, :page_size))
         |> render_multi_select()
 
       :checkbox ->
@@ -2254,26 +2255,62 @@ defmodule MishkaGervaz.Form.Templates.Standard do
   # A `:multi_select` draws one checkbox per option, each named `name[]`, so a save sends the ticked
   # values as a list. An option's second line stands under its label. The empty value before them stands for none: with nothing ticked the save
   # still sends the field, as an empty list. A read-only field leaves it out, so its values are kept.
+  # With `page_size` it shows that many options and every picked one; the others wait in the page,
+  # `hidden`, until the "+N more" press shows them (`Phoenix.LiveView.JS`, kept across redraws).
   defp render_multi_select(assigns) do
+    options =
+      assigns.options
+      |> Enum.with_index()
+      |> Enum.map(fn {option, index} ->
+        {option, index, more_option?(index, option, assigns.picked, assigns.shown)}
+      end)
+
+    assigns =
+      assigns
+      |> assign(:indexed, options)
+      |> assign(:more, Enum.count(options, &elem(&1, 2)))
+
     ~H"""
     <div id={@id} data-role="gervaz-multi-select" class="flex flex-col gap-2 py-1">
       <input :if={!@disabled} type="hidden" name={@name <> "[]"} value="" />
-      <.dynamic_component
-        :for={{option, index} <- Enum.with_index(@options)}
-        module={@module}
-        function={:checkbox}
-        id={"#{@id}-#{index}"}
-        name={@name <> "[]"}
-        value={option.value}
-        label={option.label}
-        description={option.description}
-        icon={option.icon}
-        checked={option.value in @picked}
-        disabled={@disabled}
-      />
+      <div
+        :for={{option, index, more?} <- @indexed}
+        class="contents"
+        data-role={more? && "gervaz-more-option"}
+        hidden={more?}
+      >
+        <.dynamic_component
+          module={@module}
+          function={:checkbox}
+          id={"#{@id}-#{index}"}
+          name={@name <> "[]"}
+          value={option.value}
+          label={option.label}
+          description={option.description}
+          icon={option.icon}
+          checked={option.value in @picked}
+          disabled={@disabled}
+        />
+      </div>
+      <button
+        :if={@more > 0}
+        type="button"
+        data-role="gervaz-more-options"
+        class="self-start rounded-[9px] px-[11px] py-1.5 text-[12px] font-bold text-[#4f4bcc] hover:bg-[#f2f1fc] focus-visible:ring-2 focus-visible:ring-[#c3c1f0] focus-visible:outline-none"
+        phx-click={
+          JS.remove_attribute("hidden", to: "##{@id} [data-role=gervaz-more-option]")
+          |> JS.hide()
+        }
+      >
+        {dgettext("mishka_gervaz", "+%{count} more", count: @more)}
+      </button>
     </div>
     """
   end
+
+  defp more_option?(_index, _option, _picked, nil), do: false
+  defp more_option?(index, _option, _picked, shown) when index < shown, do: false
+  defp more_option?(_index, option, picked, _shown), do: option.value not in picked
 
   defp choice_component(:choice_cards), do: :choice_cards
   defp choice_component(:segmented), do: :segmented_control
