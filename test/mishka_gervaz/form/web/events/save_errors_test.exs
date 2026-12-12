@@ -127,6 +127,12 @@ defmodule MishkaGervaz.Form.Web.Events.SaveErrorsTest do
 
       assert state.form_errors == ["Title is required"]
     end
+
+    test "so does an error on a hidden field, which draws none" do
+      state = save([], fields: [@labels, %{@title | type: :hidden}], title: nil)
+
+      assert state.form_errors == ["Title is required"]
+    end
   end
 
   describe "in Persian" do

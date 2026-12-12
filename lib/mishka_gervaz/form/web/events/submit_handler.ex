@@ -19,7 +19,7 @@ defmodule MishkaGervaz.Form.Web.Events.SubmitHandler do
       end
 
   Top-level helpers (`format_form_errors/1`, `extract_form_level_errors/2`,
-  `save_errors/2`, `add_field_type_errors/2`, `cleanup_temp_uploads/1`, `push_js_hook/4`, `reopening/3`,
+  `save_errors/2`, `error_fields/1`, `add_field_type_errors/2`, `cleanup_temp_uploads/1`, `push_js_hook/4`, `reopening/3`,
   `merge_defaults/3`, `drop_protected_fields/2`, `field_protected?/2`, `field_restricted?/2`,
   `field_readonly?/2`)
   are public so user overrides can reuse them — they live outside the
@@ -92,10 +92,21 @@ defmodule MishkaGervaz.Form.Web.Events.SubmitHandler do
   end
 
   @doc """
+  The names of the fields of `state` that draw their own errors, the `field_names` a failed save
+  passes to `save_errors/2`. A `:hidden` field draws none, so it is left out and its errors are
+  said on the form.
+  """
+  @spec error_fields(State.t()) :: MapSet.t()
+  def error_fields(state) do
+    for field <- state.static.fields, field.type != :hidden, into: MapSet.new(), do: field.name
+  end
+
+  @doc """
   The errors a failed save shows, as `{field_errors, form_errors}`.
 
   `field_errors` maps a field name to its messages and `form_errors` lists the messages no field
-  shows. An error under a field that has no nested form, such as one id of a relation field's
+  shows; the `save` event passes `error_fields/1`, so an error on a `:hidden` field, such as a
+  refusal an action says on an id the page hands the form, is said on the form. An error under a field that has no nested form, such as one id of a relation field's
   `[:tag_ids, 0]`, is shown on that field. When the save failed and none of its errors can be shown,
   `form_errors` holds one message saying the changes were not saved.
 
@@ -353,6 +364,7 @@ defmodule MishkaGervaz.Form.Web.Events.SubmitHandler do
           format_form_errors: 1,
           extract_form_level_errors: 2,
           save_errors: 2,
+          error_fields: 1,
           cleanup_temp_uploads: 1,
           push_js_hook: 4,
           reopening: 3,
@@ -426,8 +438,7 @@ defmodule MishkaGervaz.Form.Web.Events.SubmitHandler do
                 after_save(state, record, saved_socket)
 
               {:error, updated_form} ->
-                field_names = MapSet.new(state.static.fields, & &1.name)
-                {errors, form_errors} = save_errors(updated_form, field_names)
+                {errors, form_errors} = save_errors(updated_form, error_fields(state))
                 failed_form = Phoenix.Component.to_form(updated_form)
 
                 state =
