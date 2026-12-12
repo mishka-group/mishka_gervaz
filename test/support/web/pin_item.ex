@@ -68,6 +68,8 @@ defmodule MishkaGervaz.Test.Web.PinItem do
         end
       end
 
+      empty_state message: "No pin yet", filtered_message: "No pin matches"
+
       realtime do
         enabled false
       end

@@ -21,6 +21,7 @@ defmodule MishkaGervaz.Table.Templates.Shared do
   use MishkaGervaz.Messages
 
   alias Phoenix.LiveView.JS
+  alias MishkaGervaz.Table.Web.State
   alias MishkaGervaz.UIAdapters.Tailwind
 
   import MishkaGervaz.Helpers,
@@ -103,7 +104,7 @@ defmodule MishkaGervaz.Table.Templates.Shared do
       assigns
       |> assign(:filters, filters)
       |> assign(:all_filters, all_filters)
-      |> assign(:has_active_filters, map_size(state.filter_values) > 0)
+      |> assign(:has_active_filters, map_size(State.reader_filter_values(state)) > 0)
       |> assign(:filter_mode, filter_mode)
       |> assign(:groups, groups)
       |> assign(:has_groups, has_groups)
@@ -2369,8 +2370,9 @@ defmodule MishkaGervaz.Table.Templates.Shared do
   the table's, or the mounted view's own when that view sets one
   (`MishkaGervaz.Table.Web.State.apply_view/2`).
 
-  While a filter or a search is set (the state's `filter_values` holds one) it says the
-  `filtered_message` when the table sets one, so `message` can say nothing exists yet.
+  While the reader has set a filter or a search (`MishkaGervaz.Table.Web.State.reader_filter_values/1`
+  holds one; a mount's `fixed_filters` do not count) it says the `filtered_message` when the
+  table sets one, so `message` can say nothing exists yet.
 
   On a page past the table's last one (`MishkaGervaz.Table.Web.Renderer.past_last_page?/1`) it
   says the page has no rows and its action is a button that opens page 1, in place of the
@@ -2406,9 +2408,16 @@ defmodule MishkaGervaz.Table.Templates.Shared do
     """
   end
 
-  defp empty_message(%{filtered_message: filtered}, %{filter_values: values})
-       when not is_nil(filtered) and map_size(values) > 0,
-       do: filtered
+  defp empty_message(
+         %{filtered_message: filtered} = empty_state,
+         %{filter_values: _values} = state
+       )
+       when not is_nil(filtered) do
+    case map_size(State.reader_filter_values(state)) do
+      0 -> Map.get(empty_state, :message, dgettext("mishka_gervaz", "No records found"))
+      _set -> filtered
+    end
+  end
 
   defp empty_message(empty_state, _state),
     do: Map.get(empty_state, :message, dgettext("mishka_gervaz", "No records found"))
@@ -2574,7 +2583,8 @@ defmodule MishkaGervaz.Table.Templates.Shared do
   Returns `{visible_chips, has_any_active_filters}` where:
   - `visible_chips` excludes `visible: false` filters (hidden from UI but still active in state)
     and `:tabs` filters, whose chosen tab already shows the value
-  - `has_any_active_filters` is true if any filter has a value (including hidden ones)
+  - `has_any_active_filters` is true if any filter has a value (including hidden ones), leaving
+    out the values the mount fixed (`fixed_filters`), which the reader cannot clear
 
   Use `has_any_active_filters` for the "Clear all" button visibility so users can always
   clear hidden filters (e.g., `id` filter from URL).
@@ -2582,7 +2592,7 @@ defmodule MishkaGervaz.Table.Templates.Shared do
   @spec build_active_filter_chips(map(), map()) :: {list(map()), boolean()}
   def build_active_filter_chips(state, static) do
     all_active =
-      Enum.filter(state.filter_values, fn {_k, v} -> has_chip_value?(v) end)
+      Enum.filter(State.reader_filter_values(state), fn {_k, v} -> has_chip_value?(v) end)
 
     has_any = all_active != []
 

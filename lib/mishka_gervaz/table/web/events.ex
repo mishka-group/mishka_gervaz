@@ -379,7 +379,10 @@ defmodule MishkaGervaz.Table.Web.Events do
 
   def do_handle("filter", %{"_target" => ["reset"]} = _params, state, socket) do
     socket =
-      %{State.update(state, filter_values: %{}) | relation_filter_state: %{}}
+      %{
+        State.update(state, filter_values: state.fixed_filters || %{})
+        | relation_filter_state: %{}
+      }
       |> then(&DataLoader.load_async(socket, &1, page: 1, reset: true))
 
     {:noreply, socket}
@@ -426,7 +429,10 @@ defmodule MishkaGervaz.Table.Web.Events do
 
   def do_handle("clear_filters", _params, state, socket) do
     socket =
-      %{State.update(state, filter_values: %{}) | relation_filter_state: %{}}
+      %{
+        State.update(state, filter_values: state.fixed_filters || %{})
+        | relation_filter_state: %{}
+      }
       |> then(&DataLoader.load_async(socket, &1, page: 1, reset: true))
 
     {:noreply, socket}

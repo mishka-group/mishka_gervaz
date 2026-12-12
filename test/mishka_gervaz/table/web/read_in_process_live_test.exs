@@ -3,8 +3,9 @@ defmodule MishkaGervaz.Table.Web.ReadInProcessLiveTest do
   A table that reads in the LiveView's own process (`read_in_process true`), driven the way a
   reader sees it (`MishkaGervaz.Test.Web.PinItem` on `MishkaGervaz.Test.Web.PinPageLive`): its rows
   are in the first render, before and after the socket connects, and in the render that answers a
-  filter; `set_filter` sets one filter and keeps the rest; and a mount's `filters` open the table
-  with the reader's choices when the page draws it again.
+  filter; `set_filter` sets one filter and keeps the rest; a mount's `filters` open the table
+  with the reader's choices when the page draws it again; and a mount's `fixed_filters` keep it
+  to what the page is about, whatever the reader clears.
   """
   use ExUnit.Case, async: true
 
@@ -90,6 +91,34 @@ defmodule MishkaGervaz.Table.Web.ReadInProcessLiveTest do
     view |> element("#toggle") |> render_click()
     assert shown(view) == ["rug"]
     assert view |> element("#pins input[name='search']") |> render() =~ ~s(value="rug")
+  end
+
+  test "a mount's fixed_filters keep the table to them, are no filter of the reader's and no clear drops them" do
+    {:ok, view, _html} = live(build_conn(), "/pins?fixed=work")
+    assert shown(view) == ["lamp", "chair"]
+    refute has_element?(view, "#pins", "Clear filters")
+
+    search(view, "rug")
+    assert shown(view) == []
+    assert has_element?(view, "#pins", "No pin matches")
+    assert has_element?(view, "#pins", "Clear filters")
+
+    view
+    |> element("#pins form[phx-change='filter']")
+    |> render_change(%{"_target" => ["reset"]})
+
+    assert shown(view) == ["lamp", "chair"]
+    refute has_element?(view, "#pins", "Clear filters")
+
+    view |> with_target("#pins") |> render_click("clear_filters", %{})
+    assert shown(view) == ["lamp", "chair"]
+  end
+
+  test "an empty table with only its fixed filters set says its message, not the filtered one" do
+    {:ok, view, _html} = live(build_conn(), "/pins?fixed=garden")
+    assert shown(view) == []
+    assert has_element?(view, "#pins", "No pin yet")
+    refute has_element?(view, "#pins", "No pin matches")
   end
 
   test "the mount's filters are read once: a later render keeps the reader's own choice" do

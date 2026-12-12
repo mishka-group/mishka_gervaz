@@ -236,6 +236,7 @@ defmodule MishkaGervaz.Table.Web.State do
     :expanded_id,
     :expanded_data,
     :path_params,
+    :fixed_filters,
     :base_path,
     :preserved_params,
     :saved_active_state,
@@ -283,6 +284,7 @@ defmodule MishkaGervaz.Table.Web.State do
           expanded_id: String.t() | nil,
           expanded_data: struct() | nil,
           path_params: map(),
+          fixed_filters: map(),
           base_path: String.t() | nil,
           preserved_params: map(),
           saved_active_state: map() | nil,
@@ -353,6 +355,17 @@ defmodule MishkaGervaz.Table.Web.State do
 
   @spec get_preloads(t()) :: list(atom())
   defdelegate get_preloads(state), to: __MODULE__.Default
+
+  @doc """
+  The filter values the reader set: `filter_values` without the ones the mount fixed
+  (`fixed_filters`, `MishkaGervaz.Table.Web.Live`'s `fixed_filters` assign). A table draws
+  "Clear filters" and says its `filtered_message` only when this holds a value.
+  """
+  @spec reader_filter_values(t() | map()) :: map()
+  def reader_filter_values(%{filter_values: values} = state) when is_map(values),
+    do: Map.drop(values, Map.keys(Map.get(state, :fixed_filters) || %{}))
+
+  def reader_filter_values(_state), do: %{}
 
   defmacro __using__(opts) do
     quote bind_quoted: [opts: opts] do
@@ -512,6 +525,7 @@ defmodule MishkaGervaz.Table.Web.State do
           expanded_id: nil,
           expanded_data: nil,
           path_params: %{},
+          fixed_filters: %{},
           base_path: nil,
           preserved_params: %{},
           saved_active_state: nil,

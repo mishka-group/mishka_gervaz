@@ -37,6 +37,12 @@ defmodule MishkaGervaz.Table.Web.Live do
     choices stand on every later render. A page that draws the table again after taking it away,
     such as a tab shown again, hands it what the reader had chosen, which it hears in the table's
     `on_filter` hook (`MishkaGervaz.Table.Dsl.Hooks`).
+  - `fixed_filters` - Filter values the page fixes for this mount, by filter name, parsed as
+    `filters` are and read once as they are: what the table is about, such as one workflow's
+    entries on that workflow's page (`%{workflow: id}`, a `visible false` filter). The reader
+    cannot clear them: "Clear filters" and `clear_filters` keep them, and they do not count as a
+    filter the reader set, so the Clear button is not drawn for them alone and an empty table says
+    its `message`, not its `filtered_message` (`MishkaGervaz.Table.Web.State.reader_filter_values/1`).
 
   ## Slots
 
@@ -371,6 +377,7 @@ defmodule MishkaGervaz.Table.Web.Live do
             |> State.apply_presentation(assigns)
             |> State.apply_url_state(url_state)
             |> opening_filters(Map.get(assigns, :filters))
+            |> fixed_filters(Map.get(assigns, :fixed_filters))
             |> State.hydrate_relation_filter_labels()
 
           {state, true}
@@ -477,6 +484,15 @@ defmodule MishkaGervaz.Table.Web.Live do
     }
 
   defp opening_filters(state, _filters), do: state
+
+  # The mount's `fixed_filters`: set over every other value, and kept in `fixed_filters` so a
+  # clear keeps them and they do not count as the reader's own.
+  defp fixed_filters(state, filters) when is_map(filters) and map_size(filters) > 0 do
+    fixed = Events.given_values(state, filters)
+    %{state | filter_values: Map.merge(state.filter_values, fixed), fixed_filters: fixed}
+  end
+
+  defp fixed_filters(state, _filters), do: state
 
   # A table reads once the socket is connected, or in the first render as well when it reads in
   # the LiveView's own process (`read_in_process true`).
