@@ -27,7 +27,8 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
 
   On `/queue` the table is of `MishkaGervaz.Test.Web.QueueItem`, whose `:tabs` filters count their
   options. Its `before_table` slot draws a tile per status from the `:pick` filter's counts, each
-  a button that sends the table `set_filter` for it, in `#pick-tiles`.
+  a button that sends the table `set_filter` for it, in `#pick-tiles`; `send(view.pid, :recount)`
+  hands the table `MishkaGervaz.Table.Web.Live.recount/1`.
 
   Every route puts `MishkaGervaz.Table.Realtime.attach/2` on the page, with `halt: false` when the
   URL carries `?pass=1`, so the realtime broadcasts reach the tables with no forwarding of the
@@ -109,6 +110,11 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
 
   def handle_info(%Phoenix.Socket.Broadcast{}, socket),
     do: {:noreply, update(socket, :heard, &(&1 + 1))}
+
+  def handle_info(:recount, socket) do
+    MishkaGervaz.Table.Web.Live.recount("items")
+    {:noreply, socket}
+  end
 
   def handle_info({:touch, ids}, socket) do
     MishkaGervaz.Table.Web.Live.touch("items", ids)

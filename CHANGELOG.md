@@ -2,6 +2,7 @@
 
 ### Features:
 - Any table filter counts its options with a `counts` function, a `:select` as well as a `:tabs`, read after each load and each burst of realtime changes under the table's other filters but not its own, into `filter_counts`; `fn query, context -> … end` also gets the context an `apply` function gets, and the function may hand back other facts of the same read, so a page draws summary tiles from the table's own read (`MishkaGervaz.Table.Web.DataLoader.count_filters/1`)
+- `MishkaGervaz.Table.Web.Live.recount/1` asks a table to count its filters' options again without reading its rows, for a page that hears a change of another resource its counts read
 - The `before_table` slot is given the table, `%{state: state, static: static, myself: myself}`, so a page draws from its state (a filter's counts) and sends it events such as `set_filter` (`MishkaGervaz.Table.Web.Live`)
 - A `:multi_select` field takes `page_size`: it shows that many choices and every picked one, and a "+N more" press shows the rest in place (`Phoenix.LiveView.JS`, kept while the form redraws), so a list that grows with what is installed stays short (`MishkaGervaz.Form.Templates.Standard`)
 - A form field of type `:time`, inferred for an Ash `:time` attribute: the browser's time input, its hours and minutes completed to the `"22:00:00"` a `:time` attribute takes, `ui` `step` the minutes between the times it offers, and an edit showing the stored time (`MishkaGervaz.Form.Types.Field.Time`, `MishkaGervaz.UIAdapters.Tailwind.time_input/1`)

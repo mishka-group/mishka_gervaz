@@ -260,6 +260,17 @@ defmodule MishkaGervaz.Table.Web.Live do
         slide_in: Keyword.get(opts, :slide_in, false)
       )
 
+  @doc """
+  Asks the table `id` to count its filters' options again (`state.filter_counts`), as it does
+  after a burst of its own realtime changes, without reading its rows: for a page that hears a
+  change of another resource its counts read, such as a counts function that also reads the
+  open cards of the rows.
+
+      MishkaGervaz.Table.Web.Live.recount("runs-table")
+  """
+  @spec recount(String.t()) :: :ok
+  def recount(id) when is_binary(id), do: send_update(__MODULE__, id: id, recount: true)
+
   @impl true
   def mount(socket) do
     {:ok,
@@ -302,6 +313,8 @@ defmodule MishkaGervaz.Table.Web.Live do
   end
 
   def update(%{realtime_flush: true}, socket), do: {:ok, flush_realtime(socket)}
+
+  def update(%{recount: true}, socket), do: {:ok, DataLoader.count_filters(socket)}
 
   def update(%{reorder: moved}, %{assigns: %{table_state: %State{}}} = socket),
     do: {:ok, place_in_order(socket, moved)}

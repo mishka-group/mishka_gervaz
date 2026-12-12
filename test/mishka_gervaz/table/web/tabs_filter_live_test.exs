@@ -224,6 +224,24 @@ defmodule MishkaGervaz.Table.Web.TabsFilterLiveTest do
       assert has_element?(view, row(alpha_open))
     end
 
+    test "recount/1 counts again without reading the rows" do
+      view = open()
+      assert_received {:pick_counts, _query, _context}
+
+      {_row, _unsent} =
+        Ash.create!(QueueItem, %{title: "delta done", status: :done}, return_notifications?: true)
+
+      render(view)
+      refute tile?(view, "done", 2)
+
+      send(view.pid, :recount)
+      render(view)
+      render_async(view)
+
+      assert_received {:pick_counts, _query, _context}
+      assert tile?(view, "done", 2)
+    end
+
     test "its counts follow the table's other filters, not its own value" do
       view = open()
 
