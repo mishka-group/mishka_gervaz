@@ -1177,4 +1177,43 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
       assert render(:number_input, %{value: 2.5}) =~ ~s(value="2.5")
     end
   end
+
+  describe "combobox/1" do
+    @steps for key <- ~w(approval caught condition notify send_email tool_call),
+               do: {"Step type: " <> key, key}
+
+    defp shown(html),
+      do:
+        html
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("[role=option]")
+        |> Enum.map(&(&1 |> LazyHTML.text() |> String.trim()))
+
+    test "a typed value narrows the list to the options that hold it, case aside" do
+      html = render(:combobox, %{value: "NOTI", options: @steps, placeholder: nil})
+      assert shown(html) == ["Step type: notify"]
+      refute html =~ ~s(data-role="gervaz-combobox-none")
+    end
+
+    test "an empty value or a picked one shows every option" do
+      assert length(shown(render(:combobox, %{value: "", options: @steps, placeholder: nil}))) ==
+               6
+
+      assert length(
+               shown(render(:combobox, %{value: "caught", options: @steps, placeholder: nil}))
+             ) == 6
+    end
+
+    test "a value no option holds is kept, and the list says so" do
+      html = render(:combobox, %{value: "blog:*:destroy", options: @steps, placeholder: nil})
+      assert shown(html) == []
+      assert html =~ "what you typed is kept"
+    end
+
+    test "past its limit the list says how many more there are" do
+      html = render(:combobox, %{value: "", options: @steps, limit: 4, placeholder: nil})
+      assert length(shown(html)) == 4
+      assert html =~ "2 more: type to narrow the list"
+    end
+  end
 end

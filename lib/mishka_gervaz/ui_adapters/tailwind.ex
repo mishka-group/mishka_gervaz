@@ -4280,14 +4280,21 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   closes it on Escape and Tab out, and moves a highlight through it with ArrowDown and ArrowUp;
   Enter picks the highlighted option, and with none highlighted submits the form as usual, so a
   typed value is never swapped for the first option.
+
+  A typed value that is not one of the options narrows the list to the options whose label or
+  value holds it, case aside, and the list shows at most `limit` options (50 by default) with a
+  line that says how many more there are, so a long list stays short and is found by typing.
   """
   @impl true
   def combobox(assigns) do
     normalized = normalize_options(assigns[:options] || [])
+    {shown, more} = narrowed(normalized, shown_value(assigns[:value]), assigns[:limit] || 50)
 
     assigns =
       assigns
-      |> assign(:options, normalized)
+      |> assign(:options, shown)
+      |> assign(:more, more)
+      |> assign(:no_match?, shown == [] and normalized != [])
       |> assign_new(:class, fn ->
         "h-[42px] w-full rounded-[11px] border border-[#ecebe6] bg-white px-[13px] text-[12.5px] font-medium text-[#3a382f] outline-none transition-shadow focus:border-[#c3c1f0] focus:shadow-[0_0_0_3px_rgba(91,87,214,0.1)] w-full"
       end)
@@ -4373,10 +4380,49 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
             {label}
           </button>
         <% end %>
+        <p
+          :if={@more > 0}
+          data-role="gervaz-combobox-more"
+          class="m-0 px-3 py-2 text-[11.5px] font-medium text-[#8a877f]"
+        >
+          {dngettext(
+            "mishka_gervaz",
+            "1 more: type to narrow the list",
+            "%{count} more: type to narrow the list",
+            @more
+          )}
+        </p>
+        <p
+          :if={@no_match?}
+          data-role="gervaz-combobox-none"
+          class="m-0 px-3 py-2 text-[11.5px] font-medium text-[#8a877f]"
+        >
+          {dgettext("mishka_gervaz", "Nothing in the list holds it: what you typed is kept.")}
+        </p>
       </div>
     </div>
     """
   end
+
+  # The options a typed `value` leaves: all of them while it is empty or one of them, else those
+  # whose label or value holds it, case aside; at most `limit`, and how many more there are.
+  defp narrowed(options, value, limit) do
+    value = to_string(value)
+    typed = value |> String.trim() |> String.downcase()
+
+    kept =
+      case typed == "" or List.keymember?(options, value, 1) do
+        true -> options
+        false -> Enum.filter(options, &holds?(&1, typed))
+      end
+
+    {Enum.take(kept, limit), max(length(kept) - limit, 0)}
+  end
+
+  defp holds?({label, value}, typed),
+    do:
+      String.contains?(String.downcase(label), typed) or
+        String.contains?(String.downcase(value), typed)
 
   defp calendar(assigns) do
     {day, {hour, minute}} = DateTimeField.parts(assigns[:value])
