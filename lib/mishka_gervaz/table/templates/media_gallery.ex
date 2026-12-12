@@ -499,6 +499,10 @@ defmodule MishkaGervaz.Table.Templates.MediaGallery do
   @doc """
   The URL of a record's thumbnail, or nil when it has none to show.
 
+  A plain path gets `?v=<updated_at>` so a replaced file shows at once. A URL that carries a
+  query already is returned as it is, since the column that built it versions it (a signed URL's
+  signature covers its query), and so is a `data:` URL.
+
   The thumbnail is the first column visible to this template. Visibility is always asked as
   `:media_gallery`, whichever template is drawing, so a template that borrows the card — by
   delegating `render_item/1` or by calling this — still sees the columns a resource gated with
@@ -683,10 +687,14 @@ defmodule MishkaGervaz.Table.Templates.MediaGallery do
 
   defp cache_bust_url(nil, _record), do: nil
 
+  defp cache_bust_url("data:" <> _payload = url, _record), do: url
+
   defp cache_bust_url(url, record) when is_binary(url) do
-    case Map.get(record, :updated_at) do
-      %DateTime{} = dt -> url <> "?v=#{DateTime.to_unix(dt)}"
-      _ -> url
+    with false <- String.contains?(url, "?"),
+         %DateTime{} = updated_at <- Map.get(record, :updated_at) do
+      url <> "?v=#{DateTime.to_unix(updated_at)}"
+    else
+      _versioned_or_unknown -> url
     end
   end
 
