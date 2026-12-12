@@ -106,7 +106,7 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
   @spec count_filters(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   defdelegate count_filters(socket), to: __MODULE__.Default
 
-  @spec load_filter_counts(State.t()) :: %{atom() => %{String.t() => non_neg_integer()}}
+  @spec load_filter_counts(State.t()) :: %{atom() => %{String.t() => term()}}
   defdelegate load_filter_counts(state), to: __MODULE__.Default
 
   @spec in_view?(State.t(), term()) :: boolean()
@@ -637,12 +637,13 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
       def refresh_total(socket), do: count_filters(socket)
 
       @doc """
-      Counts the rows behind each option of the table's `:tabs` filters again, in a task of its
+      Counts the rows behind each option of the table's counted filters again (`:tabs` filters,
+      and any filter with a `counts` function), in a task of its
       own (`:filter_counts`), so the rows are drawn first and the counts follow; the counts land in
       the state's `filter_counts`. A count started earlier is stopped, so only the last one lands.
       The table calls it after each load that starts the list afresh and with every
-      `refresh_total/1`, after a burst of realtime changes; a table with no counted `:tabs` filter
-      reads nothing.
+      `refresh_total/1`, after a burst of realtime changes; a table with no counted filter reads
+      nothing.
       """
       @spec count_filters(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
       def count_filters(%{assigns: %{table_state: %State{} = state}} = socket) do
@@ -661,7 +662,7 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
       def count_filters(socket), do: socket
 
       @doc """
-      The count of rows behind each option of the table's `:tabs` filters, by filter name, each a
+      The count of rows behind each option of the table's counted filters, by filter name, each a
       map by the option's value as text with `""` for the All option. Each filter is counted under
       the table's read — its other filters, search, view, `path_params`, `on_load` hook, archive
       view and tenant — without its own value.
@@ -669,20 +670,29 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
       A filter counts its options in one `Ash.aggregate/3` call, one count per option filtered as
       the filter filters, which a data layer such as AshPostgres reads in one query; when the
       data layer cannot, each option is counted with `Ash.count/2`. A filter with
-      `counts fn query -> %{value => count} end` is given the read query instead. A filter whose
-      read cannot be counted gets an empty map, and draws no counts.
+      `counts fn query -> %{value => count} end` is given the read query instead, and with
+      `fn query, context -> … end` the context an `apply` function gets too; what it returns is
+      kept under each key as text, other facts of the same read included, a `nil` left out. A
+      filter whose read cannot be counted gets an empty map, and draws no counts.
       """
-      @spec load_filter_counts(State.t()) :: %{atom() => %{String.t() => non_neg_integer()}}
+      @spec load_filter_counts(State.t()) :: %{atom() => %{String.t() => term()}}
       def load_filter_counts(state),
         do: Map.new(counted_filters(state), &{&1.name, count_options(state, &1)})
 
       @spec counted_filters(State.t()) :: [map()]
       defp counted_filters(%State{static: %{filters: filters}} = state) do
-        Enum.filter(filters || [], fn filter ->
-          filter.type == :tabs and Map.get(filter, :counts, true) != false and
-            MishkaGervaz.Helpers.accessible?(filter, state)
-        end)
+        Enum.filter(
+          filters || [],
+          &(counted?(&1) and MishkaGervaz.Helpers.accessible?(&1, state))
+        )
       end
+
+      # A `:tabs` filter counts unless its `counts` is `false`; any other filter only with a
+      # `counts` function.
+      @spec counted?(map()) :: boolean()
+      defp counted?(%{counts: counts}) when is_function(counts), do: true
+      defp counted?(%{type: :tabs} = filter), do: Map.get(filter, :counts, true) != false
+      defp counted?(_filter), do: false
 
       @spec count_options(State.t(), map()) :: %{String.t() => non_neg_integer()}
       defp count_options(state, filter) do
@@ -695,15 +705,29 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
         filter
         |> option_counts(base, action, opts, others)
         |> Enum.reduce(%{}, fn
-          {key, count}, acc when is_integer(count) -> Map.put(acc, count_key(key), count)
-          _not_a_count, acc -> acc
+          {_key, nil}, acc -> acc
+          {key, value}, acc -> Map.put(acc, count_key(key), value)
         end)
       end
 
       @spec option_counts(map(), Ash.Query.t(), atom(), keyword(), State.t()) :: map()
-      defp option_counts(%{counts: counts}, base, action, opts, _state)
-           when is_function(counts, 1) do
-        case counts.(Ash.Query.for_read(base, action, %{}, opts)) do
+      defp option_counts(%{counts: counts}, base, action, opts, state)
+           when is_function(counts, 1) or is_function(counts, 2) do
+        query = Ash.Query.for_read(base, action, %{}, opts)
+
+        counted =
+          case counts do
+            counts when is_function(counts, 1) ->
+              counts.(query)
+
+            counts ->
+              counts.(
+                query,
+                resolve_query_builder(state.static.resource).build_apply_context(state)
+              )
+          end
+
+        case counted do
           {:ok, %{} = counted} -> counted
           %{} = counted -> counted
           _no_counts -> %{}

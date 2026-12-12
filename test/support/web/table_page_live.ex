@@ -26,7 +26,8 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
   `send(view.pid, {:touch, ids, opts})` to `MishkaGervaz.Table.Web.Live.touch/3`.
 
   On `/queue` the table is of `MishkaGervaz.Test.Web.QueueItem`, whose `:tabs` filters count their
-  options.
+  options. Its `before_table` slot draws a tile per status from the `:pick` filter's counts, each
+  a button that sends the table `set_filter` for it, in `#pick-tiles`.
 
   Every route puts `MishkaGervaz.Table.Realtime.attach/2` on the page, with `halt: false` when the
   URL carries `?pass=1`, so the realtime broadcasts reach the tables with no forwarding of the
@@ -134,6 +135,23 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
         <p id="activity">{@activity}</p>
         <p id="heard">{@heard}</p>
       </:rail>
+      <:before_table :let={table} :if={@live_action == :queue}>
+        <div id="pick-tiles">
+          <button
+            :for={value <- ~w(open done held)}
+            id={"tile-" <> value}
+            type="button"
+            phx-click="set_filter"
+            phx-value-name="pick"
+            phx-value-value={if table.state.filter_values[:pick] == value, do: "", else: value}
+            phx-target={table.myself}
+            aria-pressed={to_string(table.state.filter_values[:pick] == value)}
+          >
+            {value} {table.state.filter_counts[:pick][value] || 0}
+          </button>
+          <span id="tile-titles">{Enum.join(table.state.filter_counts[:pick]["titles"] || [], ",")}</span>
+        </div>
+      </:before_table>
       <:table_footer :let={counts} :if={@live_action in [:shelf, :offset, :ledger]}>
         <span id="counts">{counts.shown} of {counts.total}</span>
         <span :if={counts.more?} id="more">more</span>

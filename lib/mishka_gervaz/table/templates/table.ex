@@ -190,7 +190,7 @@ defmodule MishkaGervaz.Table.Templates.Table do
 
           {render_notices_at(assigns, :before_table)}
           <%= if @before_table do %>
-            {render_slot(@before_table)}
+            {render_slot(@before_table, %{state: @state, static: @static, myself: @myself})}
           <% end %>
 
           <Shared.render_load_earlier

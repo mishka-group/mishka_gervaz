@@ -36,7 +36,7 @@ defmodule MishkaGervaz.Table.Web.State do
   empties it.
 
   `filter_counts` holds, by filter name, the count of rows behind each option of the table's
-  `:tabs` filters, keyed by the option's value as text and `""` for its All option, read after
+  counted filters (`:tabs`, and any filter with a `counts` function), keyed by the option's value as text and `""` for its All option, read after
   each load by `MishkaGervaz.Table.Web.DataLoader.count_filters/1`; a filter not yet counted has
   no entry.
 
@@ -275,7 +275,7 @@ defmodule MishkaGervaz.Table.Web.State do
           sort_fields: list({atom(), :asc | :desc}),
           archive_status: archive_status(),
           relation_filter_state: %{atom() => map()},
-          filter_counts: %{atom() => %{String.t() => non_neg_integer()}},
+          filter_counts: %{atom() => %{String.t() => term()}},
           selected_ids: MapSet.t(any()),
           excluded_ids: MapSet.t(any()),
           hidden_ids: MapSet.t(any()),

@@ -41,7 +41,9 @@ defmodule MishkaGervaz.Table.Web.Live do
   ## Slots
 
   - `rail` - drawn beside the table, under its filters
-  - `before_table` - drawn above the rows
+  - `before_table` - drawn above the rows by the default table template, given the table as
+    `%{state: state, static: static, myself: myself}`, so it can draw from the state, such as a
+    filter's counts (`state.filter_counts`), and send the table events (`phx-target={myself}`)
   - `filter_actions` - drawn at the end of the filter bar
   - `table_footer` - drawn under the rows by the default table template, given the table's counts,
     `%{shown: shown, total: total}` (`MishkaGervaz.Table.Templates.Shared.table_counts/1`); it may
