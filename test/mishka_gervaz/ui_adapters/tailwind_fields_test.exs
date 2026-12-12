@@ -865,9 +865,10 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
       end
     end
 
-    # A sheet's body scrolls under its sticky Cancel and Save, so an open list floating over the body
-    # hung past it and covered them on a phone; inside a panel's body it takes its place in the flow.
-    test "inside a panel's body takes its place in the flow, so it never covers the panel's buttons" do
+    # In a window's form the open list took its place in the body's flow and pushed every field
+    # under it down. It floats inside a panel's body too, at the level of the body's sticky Cancel
+    # and Save, which come after it and so stay over it.
+    test "floats over the fields below it inside a panel's body, under the panel's buttons" do
       for fun <- [:search_select, :multi_select, :load_more_select] do
         [list] =
           relation(fun, %{dropdown_open?: true})
@@ -877,8 +878,9 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
 
         classes = list |> LazyHTML.attribute("class") |> hd() |> String.split()
 
-        assert "absolute" in classes, "#{fun} floats elsewhere"
-        assert "in-data-[role=gervaz-panel-body]:static" in classes, "#{fun}"
+        assert "absolute" in classes, "#{fun} takes room in the flow"
+        refute Enum.any?(classes, &String.ends_with?(&1, ":static")), "#{fun} is static somewhere"
+        assert "in-data-[role=gervaz-panel-body]:z-[1]" in classes, "#{fun}"
         assert "in-data-[role=gervaz-panel-body]:max-h-60" in classes, "#{fun}"
       end
     end
