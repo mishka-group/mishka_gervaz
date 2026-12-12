@@ -193,6 +193,9 @@ defmodule MishkaGervaz.Form.Transformers.ResolveFields do
       type == Ash.Type.Date ->
         :date
 
+      type == Ash.Type.Time ->
+        :time
+
       type in [Ash.Type.DateTime, Ash.Type.UtcDatetime, Ash.Type.UtcDatetimeUsec] ->
         :datetime
 
@@ -471,6 +474,7 @@ defmodule MishkaGervaz.Form.Transformers.ResolveFields do
       Ash.Type.Decimal -> :number
       Ash.Type.Boolean -> :checkbox
       Ash.Type.Date -> :date
+      Ash.Type.Time -> :time
       Ash.Type.DateTime -> :datetime
       Ash.Type.UtcDatetime -> :datetime
       Ash.Type.UtcDatetimeUsec -> :datetime

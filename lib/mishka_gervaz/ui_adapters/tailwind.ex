@@ -1550,6 +1550,55 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   end
 
   @doc """
+  A time of day input: the browser's time input, as a form's `:time` field draws it.
+
+  ## Assigns
+    * `:name`, `:value`, `:id` - the input's attributes; `:value` is the hours and minutes
+      (`"22:00"`, `MishkaGervaz.Form.Types.Field.Time.shown/1`)
+    * `:step` - the minutes between the times it offers
+    * `:icon` - an icon inside the input's leading edge
+    * `:disabled`, `:readonly` - switch the input off
+    * `:class` - replaces the input's classes
+  """
+  @impl true
+  def time_input(assigns) do
+    assigns =
+      assigns
+      |> assign_new(:class, fn -> input_class(assigns[:search] == true) end)
+      |> assign_new(:icon, fn -> nil end)
+      |> assign_new(:disabled, fn -> false end)
+      |> assign_new(:readonly, fn -> false end)
+      |> assign_new(:id, fn -> nil end)
+      |> assign_new(:value, fn -> nil end)
+      |> assign(:step, assigns[:step] && assigns[:step] * 60)
+
+    ~H"""
+    <div class="relative">
+      <.render_icon
+        :if={@icon}
+        name={@icon}
+        class="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#a8a5a0]"
+      />
+      <input
+        type="time"
+        id={@id}
+        name={@name}
+        value={@value}
+        step={@step}
+        disabled={@disabled}
+        readonly={@readonly}
+        class={[
+          @class,
+          @icon && "ps-9",
+          @value in [nil, ""] && "text-[#a8a5a0]",
+          (@disabled || @readonly) && disabled_class()
+        ]}
+      />
+    </div>
+    """
+  end
+
+  @doc """
   A number input, `type="number"` unless `:type` says otherwise.
 
   ## Assigns

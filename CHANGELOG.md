@@ -1,6 +1,7 @@
 # Changelog for MishkaGervaz 0.0.15
 
 ### Features:
+- A form field of type `:time`, inferred for an Ash `:time` attribute: the browser's time input, its hours and minutes completed to the `"22:00:00"` a `:time` attribute takes, `ui` `step` the minutes between the times it offers, and an edit showing the stored time (`MishkaGervaz.Form.Types.Field.Time`, `MishkaGervaz.UIAdapters.Tailwind.time_input/1`)
 - A table's `source` takes `read_in_process true` to read its rows in the LiveView's own process as it is drawn, the render before the socket connects included, instead of in a task: for a read that costs nothing, such as rows handed to `Ash.DataLayer.Simple` in memory, the rows are in the first paint and in the render that answers each filter, search, sort or page, with no loading state between (`MishkaGervaz.Table.Web.DataLoader.load_async/3`)
 - A table answers `set_filter` with a filter's `name` and `value`: that filter takes the value, an empty one clears it, and every other filter keeps what it holds, so a custom template's tabs or chips beside its search box no longer clear the words typed in it, as the whole-form `filter` event does (`MishkaGervaz.Table.Web.Events`)
 - A page mounting a table passes `filters`, the values it opens with by filter name, read when the component mounts and never again, so a table the page takes away and draws again (a tab shown again) opens with what the reader chose, which the page hears in the table's `on_filter` hook (`MishkaGervaz.Table.Web.Live`)

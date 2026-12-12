@@ -26,6 +26,7 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
     "password_input",
     "date_input",
     "datetime_input",
+    "time_input",
     "number_input",
     "textarea"
   ]
@@ -60,7 +61,7 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
     # A FORM FIELD SITS IN A FIELD CARD (44px, #faf9f6); a filter sits on the page (42px, white).
     # These four asked for neither — they hardcoded the filter one and wore it in both places.
     test "a field with no opinion gets the form variant" do
-      for fun <- [:number_input, :date_input, :datetime_input, :password_input] do
+      for fun <- [:number_input, :date_input, :datetime_input, :time_input, :password_input] do
         html = render(fun, %{})
 
         assert html =~ "h-11", "#{fun} is not the form height"

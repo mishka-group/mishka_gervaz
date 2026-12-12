@@ -46,6 +46,7 @@ defmodule MishkaGervaz.Form.Types.Field do
       number: {Field.Number, [Ash.Type.Integer, Ash.Type.Float, Ash.Type.Decimal]},
       checkbox: {Field.Checkbox, [Ash.Type.Boolean]},
       date: {Field.Date, [Ash.Type.Date]},
+      time: {Field.Time, [Ash.Type.Time]},
       datetime:
         {Field.DateTime, [Ash.Type.DateTime, Ash.Type.UtcDatetime, Ash.Type.UtcDatetimeUsec]},
       select: {Field.Select, []},

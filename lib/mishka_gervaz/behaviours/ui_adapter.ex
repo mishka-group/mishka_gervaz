@@ -93,6 +93,7 @@ defmodule MishkaGervaz.Behaviours.UIAdapter do
     {:checkbox, "Render a checkbox"},
     {:date_input, "Render a date input"},
     {:datetime_input, "Render a datetime input"},
+    {:time_input, "Render a time of day input"},
     {:number_input, "Render a number input"},
     {:textarea, "Render a multi-line text input"},
     {:json_editor, "Render a JSON editor (textarea with formatting)"},

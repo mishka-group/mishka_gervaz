@@ -162,6 +162,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
 
   alias MishkaGervaz.Form.Types.Field.DateTime, as: DateTimeField
   alias MishkaGervaz.Form.Types.Field.Nested
+  alias MishkaGervaz.Form.Types.Field.Time, as: TimeField
   alias MishkaGervaz.Form.Web.Events.StepHandler
   alias MishkaGervaz.Form.Web.State
   alias MishkaGervaz.Form.Web.UploadHelpers
@@ -1942,7 +1943,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
 
   @grouped_controls [:string_list, :key_map, :key_list, :nested, :choice_cards, :segmented]
   @typed_types ~w(text email url tel number textarea)a
-  @one_value_types ~w(password text email url tel hidden number textarea select date datetime range search_select combobox)a
+  @one_value_types ~w(password text email url tel hidden number textarea select date datetime time range search_select combobox)a
 
   # The id of the one element a field's label names: none for a control that is a group of
   # elements, named by the label's id instead, nor for a checkbox, which carries its own label.
@@ -2150,6 +2151,14 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         |> assign(:max, DateTimeField.bound(field, :max, kind))
         |> put_present(:step, get_in_map(field, [:ui, :step]))
         |> put_present(:first_day_of_week, get_in_map(field, [:ui, :first_day_of_week]))
+        |> dynamic_component()
+
+      :time ->
+        base
+        |> assign(:readonly, is_readonly)
+        |> assign(:value, TimeField.shown(base.value))
+        |> assign(:function, :time_input)
+        |> put_present(:step, get_in_map(field, [:ui, :step]))
         |> dynamic_component()
 
       :range ->

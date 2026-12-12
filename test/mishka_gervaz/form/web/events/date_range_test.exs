@@ -256,4 +256,24 @@ defmodule MishkaGervaz.Form.Web.Events.DateRangeTest do
                Ash.read!(ScheduledEntry)
     end
   end
+
+  describe "a :time field" do
+    test "is the browser's time input, and a save stores the time it sends; an edit shows it" do
+      html = render_form(create_form())
+
+      assert html =~ ~r/<input[^>]*type="time"[^>]*name="form\[remind_at\]"[^>]*step="1800"/
+
+      save(create_form(), %{"title" => "Remind", "remind_at" => "07:30"})
+      assert [%{remind_at: ~T[07:30:00]} = entry] = Ash.read!(ScheduledEntry)
+
+      assert render_form(edit_form(entry)) =~
+               ~r/<input[^>]*type="time"[^>]*name="form\[remind_at\]"[^>]*value="07:30"/
+    end
+
+    test "refuses what is not a time with the field's error" do
+      refused = save(create_form(), %{"title" => "Odd", "remind_at" => "25:00"})
+      assert Map.has_key?(refused.assigns.form_state.errors, :remind_at)
+      assert Ash.read!(ScheduledEntry) == []
+    end
+  end
 end
