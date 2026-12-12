@@ -811,7 +811,9 @@ defmodule MishkaGervaz.Table.Transformers.BuildRuntimeConfig do
       :on_filter,
       :on_event,
       :on_select,
-      :on_sort
+      :on_sort,
+      :on_template_switch,
+      :on_load_group
     ]
 
     globals = Map.new(global_keys, &{&1, get_opt(dsl_state, path, &1)})

@@ -47,6 +47,8 @@ defmodule MishkaGervaz.Test.Web.Router do
       `MishkaGervaz.Test.Web.PinItem`, which reads its rows in memory in the LiveView's own process.
     * `/lines` — `MishkaGervaz.Test.Web.FilterPageLive`, a page that lists
       `MishkaGervaz.Test.Web.LineItem` itself and draws its table's filters with a filter bar.
+    * `/lanes` — `MishkaGervaz.Test.Web.LanePageLive`, a page that owns its URL, with a table of
+      `MishkaGervaz.Test.Web.LaneItem` whose board loads more of one lane in place.
   """
 
   use Phoenix.Router
@@ -88,5 +90,6 @@ defmodule MishkaGervaz.Test.Web.Router do
     live "/crates/drawer", MishkaGervaz.Test.Web.CratePageLive, :drawer
     live "/pins", MishkaGervaz.Test.Web.PinPageLive
     live "/lines", MishkaGervaz.Test.Web.FilterPageLive
+    live "/lanes", MishkaGervaz.Test.Web.LanePageLive
   end
 end
