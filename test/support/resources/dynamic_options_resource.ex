@@ -6,6 +6,7 @@ defmodule MishkaGervaz.Test.Resources.DynamicOptionsResource do
   - `:category` — explicit static list options
   - `:language` — runtime callback function (fn -> [...] end)
   - `:priority` — no options, auto-detected from attribute one_of constraint
+  - `:site_category` — a function of the table state (fn state -> [...] end)
   """
   use Ash.Resource,
     domain: MishkaGervaz.Test.Domain,
@@ -44,7 +45,7 @@ defmodule MishkaGervaz.Test.Resources.DynamicOptionsResource do
 
         filter :language, :select do
           options fn ->
-            [{"English", "en"}, {"Persian", "fa"}, {"Arabic", "ar"}]
+            [{"English", "en"}, {"French", "fr"}, {"Arabic", "ar"}]
           end
         end
 
@@ -57,9 +58,22 @@ defmodule MishkaGervaz.Test.Resources.DynamicOptionsResource do
 
         filter :priority, :select do
         end
+
+        filter :site_category, :select do
+          source :category
+
+          options fn state ->
+            MishkaGervaz.Test.Resources.DynamicOptionsResource.site_categories(state)
+          end
+        end
       end
     end
   end
+
+  @doc false
+  def site_categories(%{master_user?: true}), do: [{"Every site", "every"}]
+  def site_categories(%{current_user: %{site_id: site_id}}), do: [{"Site " <> site_id, site_id}]
+  def site_categories(_state), do: []
 
   actions do
     read :master_read

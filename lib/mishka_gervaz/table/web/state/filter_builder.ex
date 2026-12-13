@@ -59,6 +59,18 @@ defmodule MishkaGervaz.Table.Web.State.FilterBuilder do
 
   def maybe_resolve_options(filter), do: filter
 
+  @doc """
+  A filter whose `options` is a function of the table state, with the list it gives for `state`;
+  any other filter as it is. `MishkaGervaz.Table.Web.State` calls it once the table's state is
+  built, so the options can follow `state.current_user` and `state.master_user?`.
+  """
+  @spec resolve_state_options(map(), map()) :: map()
+  def resolve_state_options(%{options: options} = filter, state) when is_function(options, 1) do
+    Map.put(filter, :options, options.(state))
+  end
+
+  def resolve_state_options(filter, _state), do: filter
+
   defmacro __using__(_opts) do
     quote do
       alias MishkaGervaz.Table.Types.Filter, as: FilterType

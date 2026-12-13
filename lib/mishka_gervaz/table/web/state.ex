@@ -498,7 +498,7 @@ defmodule MishkaGervaz.Table.Web.State do
           read_in_process: get_in(config, [:source, :read_in_process]) == true
         }
 
-        %State{
+        state = %State{
           static: static,
           current_user: current_user,
           master_user?: master_user?,
@@ -541,6 +541,19 @@ defmodule MishkaGervaz.Table.Web.State do
           first_page: 1,
           groups: %{}
         }
+
+        with_state_options(state)
+      end
+
+      @spec with_state_options(State.t()) :: State.t()
+      defp with_state_options(%State{static: static} = state) do
+        filters =
+          Enum.map(
+            static.filters,
+            &MishkaGervaz.Table.Web.State.FilterBuilder.resolve_state_options(&1, state)
+          )
+
+        %{state | static: %{static | filters: filters}}
       end
 
       @spec update(State.t(), keyword() | map()) :: State.t()

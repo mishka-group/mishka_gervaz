@@ -30,7 +30,7 @@ defmodule MishkaGervaz.Table.Entities.Filter do
           depends_on: atom() | nil,
           visible: boolean() | (map() -> boolean()),
           restricted: boolean() | (map() -> boolean()),
-          options: list() | (-> list()) | nil,
+          options: list() | (-> list()) | (map() -> list()) | nil,
           default: any() | nil,
           presets: list() | nil,
           display_field:
@@ -144,21 +144,35 @@ defmodule MishkaGervaz.Table.Entities.Filter do
       doc: "Master-only filter. Boolean or `fn user -> boolean`."
     ],
     options: [
-      type: {:or, [{:list, :any}, {:fun, 0}]},
+      type: {:or, [{:list, :any}, {:fun, 0}, {:fun, 1}]},
       doc: """
-      Manual options list, or a zero-arity function that returns one.
+      Manual options list, or a function that returns one.
 
       An option is `{label, value}`, `[label: label, value: value]`, or a bare value that is its
       own label.
 
-      A function is resolved once at mount time (page load), useful for dynamic options:
+      A zero-arity function is resolved once at mount time (page load), useful for dynamic options:
+
+          filter :category, :select do
+            options fn -> MyApp.Catalog.category_options() end
+          end
+
+      A one-arity function takes the table state, resolved once when the table is mounted, so the
+      options can follow who is looking: `state.current_user` (its `site_id` is the site the table
+      reads, or `nil` for a master across every site) and `state.master_user?`. A site admin is
+      then offered only their own site's values:
 
           filter :language, :select do
-            options fn ->
-              # query DB for distinct values
-              [{"English", "en"}, {"Persian", "fa"}]
+            options fn
+              %{current_user: %{site_id: site_id}} when is_binary(site_id) ->
+                MyApp.Languages.options(site_id)
+
+              _master_across_sites ->
+                MyApp.Languages.options_of_every_site()
             end
           end
+
+      It runs as the table mounts, so read what it needs from a cache rather than querying.
       """
     ],
     default: [
