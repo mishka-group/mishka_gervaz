@@ -131,6 +131,41 @@ defmodule MishkaGervaz.Form.Web.UploadSubmitLiveTest do
     end
   end
 
+  describe "a save the action refuses with a sentence on the form" do
+    @form_errors "#crate-form-errors"
+
+    defp refused(view) do
+      view |> drop("manifest.txt", "refused") |> save(%{"title" => "Spare parts"})
+      assert has_element?(view, @form_errors, "This manifest is refused.")
+      view
+    end
+
+    test "takes the sentence away once another file is chosen" do
+      view = open() |> refused()
+
+      second =
+        file_input(view, @form, :manifest_crate, [
+          %{name: "second.txt", content: "second contents", type: "text/plain"}
+        ])
+
+      view |> form(@form) |> render_change(second)
+      refute has_element?(view, @form_errors)
+    end
+
+    test "takes the sentence away once a field is changed" do
+      view = open() |> refused()
+
+      view |> form(@form, %{"form" => %{"title" => "Other parts"}}) |> render_change()
+      refute has_element?(view, @form_errors)
+    end
+
+    test "takes the sentence away once the file is removed" do
+      view = open() |> refused() |> remove_file()
+
+      refute has_element?(view, @form_errors)
+    end
+  end
+
   describe "a save with a file still on its way" do
     test "is refused under the upload's field and saves nothing, and goes through once the file is there" do
       view = open()

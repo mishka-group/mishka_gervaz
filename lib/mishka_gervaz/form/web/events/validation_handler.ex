@@ -41,6 +41,10 @@ defmodule MishkaGervaz.Form.Web.Events.ValidationHandler do
       change arrived (`state.start_values`), or a file waits on one of its uploads, so a change
       put back holds none.
 
+      A change takes away `state.form_errors`, the sentences of the last refused save that no
+      field shows, so a refusal of a file or a value the person has since changed is not left on
+      the form; a save refused again says it again.
+
       The params are parsed with `keep_blank: true`, so a `:key_list` row Add just put in is still
       drawn while it is filled; a save drops it if it is still blank.
       """
@@ -110,7 +114,9 @@ defmodule MishkaGervaz.Form.Web.Events.ValidationHandler do
               end
 
             start = state.start_values || State.Helpers.held_values(state)
-            validated_state = State.update(state, form: validated, errors: errors)
+
+            validated_state =
+              State.update(state, form: validated, errors: errors, form_errors: [])
 
             dirty? =
               MishkaGervaz.Form.Web.UploadHelpers.pending?(state, socket.assigns) or

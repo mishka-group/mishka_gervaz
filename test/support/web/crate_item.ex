@@ -131,19 +131,26 @@ defmodule MishkaGervaz.Test.Web.CrateItem do
   end
 
   @doc """
-  Keeps the client name, path and contents of the manifest file the form hands over, and refuses a
-  manifest whose file is gone.
+  Keeps the client name, path and contents of the manifest file the form hands over, refuses a
+  manifest whose file is gone under the upload's field, and refuses a manifest that reads
+  `refused` with a sentence on the form, as an action says a refusal no field shows.
   """
   def put_manifest(changeset, _context) do
     with [%{path: path, client_name: name} | _] <-
            Ash.Changeset.get_argument(changeset, :manifest),
-         {:ok, body} <- File.read(path) do
+         {:ok, body} when body != "refused" <- File.read(path) do
       Ash.Changeset.change_attributes(changeset,
         manifest_name: name,
         manifest_path: path,
         manifest_body: body
       )
     else
+      {:ok, "refused"} ->
+        Ash.Changeset.add_error(changeset,
+          field: :manifest_body,
+          message: "This manifest is refused. Pick another file."
+        )
+
       {:error, _reason} ->
         Ash.Changeset.add_error(changeset, field: :manifest, message: "could not be read")
 
