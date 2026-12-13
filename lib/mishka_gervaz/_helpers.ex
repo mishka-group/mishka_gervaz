@@ -221,6 +221,33 @@ defmodule MishkaGervaz.Helpers do
   def resolve_confirm(confirm, _record), do: translate_text(confirm)
 
   @doc """
+  Writes a date, a time or both for a `Calendar.strftime/2` format, through the
+  `:date_formatter` hook when one is set.
+
+  `Calendar.strftime/2` writes month and weekday names (`%b`, `%B`, `%a`, `%A`) and `%p` in
+  English. An application that writes them in the reader's language names a function that takes
+  the value and the format and returns the string:
+
+      config :mishka_gervaz, :date_formatter, {MyApp.Dates, :format}
+
+  Mishka CMS sets its own when it starts. With no hook the value is written by
+  `Calendar.strftime/2`.
+
+  ## Examples
+
+      iex> MishkaGervaz.Helpers.format_date(~D[2026-08-13], "%Y-%m-%d")
+      "2026-08-13"
+  """
+  @spec format_date(Calendar.date() | Calendar.time() | Calendar.datetime(), String.t()) ::
+          String.t()
+  def format_date(value, format) do
+    case Application.get_env(:mishka_gervaz, :date_formatter) do
+      {module, function} -> apply(module, function, [value, format])
+      nil -> Calendar.strftime(value, format)
+    end
+  end
+
+  @doc """
   Resolves a bulk action's `confirm`.
 
   A string is translated in the caller's locale with `count` as its `%{count}` binding

@@ -41,7 +41,7 @@ defmodule MishkaGervaz.Table.Types.Column.DateTime do
       render_relative(value, extra, ui)
     else
       format = extra[:format] || @default_format
-      formatted = Calendar.strftime(value, format)
+      formatted = MishkaGervaz.Helpers.format_date(value, format)
 
       ui.cell_datetime(%{
         __changed__: %{},

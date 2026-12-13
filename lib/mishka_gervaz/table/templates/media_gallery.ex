@@ -60,7 +60,13 @@ defmodule MishkaGervaz.Table.Templates.MediaGallery do
   use MishkaGervaz.Messages
 
   import MishkaGervaz.Helpers,
-    only: [dynamic_component: 1, get_visible_columns: 2, accessible?: 2, translate_text: 1]
+    only: [
+      dynamic_component: 1,
+      get_visible_columns: 2,
+      accessible?: 2,
+      translate_text: 1,
+      format_date: 2
+    ]
 
   alias MishkaGervaz.Table.Templates.Shared
   alias Phoenix.LiveView.JS
@@ -639,13 +645,14 @@ defmodule MishkaGervaz.Table.Templates.MediaGallery do
   end
 
   @doc """
-  The date a file was added, formatted for a card, or `nil` when it is not loaded.
+  The date a file was added, formatted for a card (`MishkaGervaz.Helpers.format_date/2`), or `nil`
+  when it is not loaded.
 
       iex> media_date(%{inserted_at: ~U[2026-08-13 10:00:00Z]})
       "Aug 13, 2026"
   """
-  def media_date(%{inserted_at: %DateTime{} = at}), do: Calendar.strftime(at, "%b %d, %Y")
-  def media_date(%{inserted_at: %NaiveDateTime{} = at}), do: Calendar.strftime(at, "%b %d, %Y")
+  def media_date(%{inserted_at: %DateTime{} = at}), do: format_date(at, "%b %d, %Y")
+  def media_date(%{inserted_at: %NaiveDateTime{} = at}), do: format_date(at, "%b %d, %Y")
   def media_date(_record), do: nil
 
   @doc "Whether this file is featured — the star, and the card's gold ring."
