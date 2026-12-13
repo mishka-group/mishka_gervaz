@@ -30,7 +30,7 @@ defmodule MishkaGervaz.Table.Entities.Filter do
           depends_on: atom() | nil,
           visible: boolean() | (map() -> boolean()),
           restricted: boolean() | (map() -> boolean()),
-          options: list() | (-> list()) | nil,
+          options: list() | (-> list()) | (map() -> list()) | nil,
           default: any() | nil,
           presets: list() | nil,
           display_field:
@@ -48,7 +48,7 @@ defmodule MishkaGervaz.Table.Entities.Filter do
           mode: relation_mode(),
           page_size: pos_integer(),
           include_all: boolean() | String.t(),
-          counts: boolean() | (Ash.Query.t() -> map()),
+          counts: boolean() | (Ash.Query.t() -> map()) | (Ash.Query.t(), map() -> map()),
           style: :tabs | :segments,
           ui: __MODULE__.Ui.t() | nil,
           preload: __MODULE__.Preload.t() | nil,
@@ -144,21 +144,35 @@ defmodule MishkaGervaz.Table.Entities.Filter do
       doc: "Master-only filter. Boolean or `fn user -> boolean`."
     ],
     options: [
-      type: {:or, [{:list, :any}, {:fun, 0}]},
+      type: {:or, [{:list, :any}, {:fun, 0}, {:fun, 1}]},
       doc: """
-      Manual options list, or a zero-arity function that returns one.
+      Manual options list, or a function that returns one.
 
       An option is `{label, value}`, `[label: label, value: value]`, or a bare value that is its
       own label.
 
-      A function is resolved once at mount time (page load), useful for dynamic options:
+      A zero-arity function is resolved once at mount time (page load), useful for dynamic options:
+
+          filter :category, :select do
+            options fn -> MyApp.Catalog.category_options() end
+          end
+
+      A one-arity function takes the table state, resolved once when the table is mounted, so the
+      options can follow who is looking: `state.current_user` (its `site_id` is the site the table
+      reads, or `nil` for a master across every site) and `state.master_user?`. A site admin is
+      then offered only their own site's values:
 
           filter :language, :select do
-            options fn ->
-              # query DB for distinct values
-              [{"English", "en"}, {"Persian", "fa"}]
+            options fn
+              %{current_user: %{site_id: site_id}} when is_binary(site_id) ->
+                MyApp.Languages.options(site_id)
+
+              _master_across_sites ->
+                MyApp.Languages.options_of_every_site()
             end
           end
+
+      It runs as the table mounts, so read what it needs from a cache rather than querying.
       """
     ],
     default: [
@@ -256,15 +270,22 @@ defmodule MishkaGervaz.Table.Entities.Filter do
       """
     ],
     counts: [
-      type: {:or, [:boolean, {:fun, 1}]},
+      type: {:or, [:boolean, {:fun, 1}, {:fun, 2}]},
       default: true,
       doc: """
-      For a `:tabs` filter: the count of rows drawn beside each option, read after each load under
-      the table's other filters. `true` counts them in one `Ash.aggregate/3` call, one count per
-      option (one query on a data layer such as AshPostgres). A function
-      `fn query -> %{value => count} end` counts them itself, from the table's read query without
-      this filter, for a resource that gives its own aggregate; `""` (or `:all`) keys the All
-      option's count. `false` counts nothing.
+      The count of rows behind each option, read after each load and after each burst of realtime
+      changes, under the table's other filters but not this one, so each option says how many rows
+      picking it shows. They land in the table state's `filter_counts` under the filter's name.
+
+      For a `:tabs` filter, `true` counts every option in one `Ash.aggregate/3` call (one query on a
+      data layer such as AshPostgres) and draws the counts beside the options; `false` counts
+      nothing. Any filter, a `:select` too, counts with a function, given the table's read query
+      without this filter: `fn query -> %{value => count} end`, or
+      `fn query, context -> %{value => count} end` with the context an `apply` function gets
+      (`current_user`, `master_user?`, `filter_values`, `path_params`, `archive_status`). `""` (or
+      `:all`) keys the count with no option picked. The function may hand other facts of the same
+      read under keys of its own, for a page that draws the counts itself (in the `filter_actions`
+      or `before_table` slot).
       """
     ],
     style: [

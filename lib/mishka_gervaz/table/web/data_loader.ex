@@ -5,6 +5,7 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
   This module manages:
   - Initial data loading
   - Pagination (load more, and load earlier above a page opened past the first)
+  - A group's Load more, for a template that draws its rows in groups (`load_group/3`)
   - Filtering and sorting
   - Stream management
   - Async result handling
@@ -91,7 +92,7 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
           Phoenix.LiveView.Socket.t()
   defdelegate load_async(socket, state, opts \\ []), to: __MODULE__.Default
 
-  @spec handle_async(atom(), {:ok, any()} | {:exit, any()}, Phoenix.LiveView.Socket.t()) ::
+  @spec handle_async(atom() | tuple(), {:ok, any()} | {:exit, any()}, Phoenix.LiveView.Socket.t()) ::
           Phoenix.LiveView.Socket.t()
   defdelegate handle_async(name, result, socket), to: __MODULE__.Default
 
@@ -105,7 +106,7 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
   @spec count_filters(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   defdelegate count_filters(socket), to: __MODULE__.Default
 
-  @spec load_filter_counts(State.t()) :: %{atom() => %{String.t() => non_neg_integer()}}
+  @spec load_filter_counts(State.t()) :: %{atom() => %{String.t() => term()}}
   defdelegate load_filter_counts(state), to: __MODULE__.Default
 
   @spec in_view?(State.t(), term()) :: boolean()
@@ -132,6 +133,10 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
 
   @spec load_earlier(Phoenix.LiveView.Socket.t(), State.t()) :: Phoenix.LiveView.Socket.t()
   defdelegate load_earlier(socket, state), to: __MODULE__.Default
+
+  @spec load_group(Phoenix.LiveView.Socket.t(), State.t(), String.t()) ::
+          Phoenix.LiveView.Socket.t()
+  defdelegate load_group(socket, state, group), to: __MODULE__.Default
 
   @spec apply_filters(Phoenix.LiveView.Socket.t(), State.t(), map()) ::
           Phoenix.LiveView.Socket.t()
@@ -241,6 +246,7 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
         page = Keyword.get(opts, :page, 1)
         sync_url? = Keyword.get(opts, :sync_url, true)
         loading_type = loading_type(opts)
+        state = fresh_groups(state, loading_type)
 
         query = read_query(state)
 
@@ -278,6 +284,11 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
           false -> Phoenix.Component.assign(socket, :skip_next_url_sync?, true)
         end
       end
+
+      # A load that starts the list afresh draws no row a group's Load more added.
+      @spec fresh_groups(State.t(), State.loading_type()) :: State.t()
+      defp fresh_groups(state, :reset), do: State.update(state, groups: %{})
+      defp fresh_groups(state, _loading_type), do: state
 
       @spec loading_type(keyword()) :: State.loading_type()
       defp loading_type(opts) do
@@ -626,12 +637,13 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
       def refresh_total(socket), do: count_filters(socket)
 
       @doc """
-      Counts the rows behind each option of the table's `:tabs` filters again, in a task of its
+      Counts the rows behind each option of the table's counted filters again (`:tabs` filters,
+      and any filter with a `counts` function), in a task of its
       own (`:filter_counts`), so the rows are drawn first and the counts follow; the counts land in
       the state's `filter_counts`. A count started earlier is stopped, so only the last one lands.
       The table calls it after each load that starts the list afresh and with every
-      `refresh_total/1`, after a burst of realtime changes; a table with no counted `:tabs` filter
-      reads nothing.
+      `refresh_total/1`, after a burst of realtime changes; a table with no counted filter reads
+      nothing.
       """
       @spec count_filters(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
       def count_filters(%{assigns: %{table_state: %State{} = state}} = socket) do
@@ -650,7 +662,7 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
       def count_filters(socket), do: socket
 
       @doc """
-      The count of rows behind each option of the table's `:tabs` filters, by filter name, each a
+      The count of rows behind each option of the table's counted filters, by filter name, each a
       map by the option's value as text with `""` for the All option. Each filter is counted under
       the table's read — its other filters, search, view, `path_params`, `on_load` hook, archive
       view and tenant — without its own value.
@@ -658,20 +670,29 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
       A filter counts its options in one `Ash.aggregate/3` call, one count per option filtered as
       the filter filters, which a data layer such as AshPostgres reads in one query; when the
       data layer cannot, each option is counted with `Ash.count/2`. A filter with
-      `counts fn query -> %{value => count} end` is given the read query instead. A filter whose
-      read cannot be counted gets an empty map, and draws no counts.
+      `counts fn query -> %{value => count} end` is given the read query instead, and with
+      `fn query, context -> … end` the context an `apply` function gets too; what it returns is
+      kept under each key as text, other facts of the same read included, a `nil` left out. A
+      filter whose read cannot be counted gets an empty map, and draws no counts.
       """
-      @spec load_filter_counts(State.t()) :: %{atom() => %{String.t() => non_neg_integer()}}
+      @spec load_filter_counts(State.t()) :: %{atom() => %{String.t() => term()}}
       def load_filter_counts(state),
         do: Map.new(counted_filters(state), &{&1.name, count_options(state, &1)})
 
       @spec counted_filters(State.t()) :: [map()]
       defp counted_filters(%State{static: %{filters: filters}} = state) do
-        Enum.filter(filters || [], fn filter ->
-          filter.type == :tabs and Map.get(filter, :counts, true) != false and
-            MishkaGervaz.Helpers.accessible?(filter, state)
-        end)
+        Enum.filter(
+          filters || [],
+          &(counted?(&1) and MishkaGervaz.Helpers.accessible?(&1, state))
+        )
       end
+
+      # A `:tabs` filter counts unless its `counts` is `false`; any other filter only with a
+      # `counts` function.
+      @spec counted?(map()) :: boolean()
+      defp counted?(%{counts: counts}) when is_function(counts), do: true
+      defp counted?(%{type: :tabs} = filter), do: Map.get(filter, :counts, true) != false
+      defp counted?(_filter), do: false
 
       @spec count_options(State.t(), map()) :: %{String.t() => non_neg_integer()}
       defp count_options(state, filter) do
@@ -684,15 +705,29 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
         filter
         |> option_counts(base, action, opts, others)
         |> Enum.reduce(%{}, fn
-          {key, count}, acc when is_integer(count) -> Map.put(acc, count_key(key), count)
-          _not_a_count, acc -> acc
+          {_key, nil}, acc -> acc
+          {key, value}, acc -> Map.put(acc, count_key(key), value)
         end)
       end
 
       @spec option_counts(map(), Ash.Query.t(), atom(), keyword(), State.t()) :: map()
-      defp option_counts(%{counts: counts}, base, action, opts, _state)
-           when is_function(counts, 1) do
-        case counts.(Ash.Query.for_read(base, action, %{}, opts)) do
+      defp option_counts(%{counts: counts}, base, action, opts, state)
+           when is_function(counts, 1) or is_function(counts, 2) do
+        query = Ash.Query.for_read(base, action, %{}, opts)
+
+        counted =
+          case counts do
+            counts when is_function(counts, 1) ->
+              counts.(query)
+
+            counts ->
+              counts.(
+                query,
+                resolve_query_builder(state.static.resource).build_apply_context(state)
+              )
+          end
+
+        case counted do
           {:ok, %{} = counted} -> counted
           %{} = counted -> counted
           _no_counts -> %{}
@@ -858,7 +893,11 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
       @doc """
       Handle async result from data loading.
       """
-      @spec handle_async(atom(), {:ok, any()} | {:exit, any()}, Phoenix.LiveView.Socket.t()) ::
+      @spec handle_async(
+              atom() | tuple(),
+              {:ok, any()} | {:exit, any()},
+              Phoenix.LiveView.Socket.t()
+            ) ::
               Phoenix.LiveView.Socket.t()
       def handle_async(:load_data, {:ok, {page, page_result, reset, pagination_info}}, socket) do
         state = socket.assigns.table_state
@@ -909,6 +948,12 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
 
       def handle_async(:load_data, {:exit, reason}, socket),
         do: show_failed_load(socket, load_failed(socket.assigns.table_state, reason))
+
+      def handle_async({:load_group, group, token}, {:ok, answer}, socket),
+        do: group_read(socket, group, token, answer)
+
+      def handle_async({:load_group, group, token}, {:exit, _reason}, socket),
+        do: group_read(socket, group, token, :exited)
 
       def handle_async(:refresh_total, {:ok, {marker, result}}, socket),
         do: refresh_total_done(socket, marker, result)
@@ -1037,6 +1082,115 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
         do: load_async(socket, state, page: first_page - 1, earlier: true, sync_url: false)
 
       def load_earlier(socket, _state), do: socket
+
+      @doc """
+      Reads the next rows of the group `group` and adds them to the table's stream, for a template
+      that draws its rows in groups, such as the columns of a board (`"load_more_group"`, see
+      `MishkaGervaz.Table.Web.Events`).
+
+      The read is the table's own (`read_query/1`: its filters, search, sort, `on_load` hook, read
+      action and tenant), narrowed to the group's rows by the `on_load_group` hook, less the rows
+      the view shows (`shown_ids`). It reads one page of the table's page size, in a task: one read,
+      and one more for each preload. `handle_async/3` adds its rows to the stream and notes in
+      `state.groups` how many it added and whether the group has more.
+
+      It reads nothing for a table without an `on_load_group` hook, for a group whose read runs or
+      that has no more rows. A load that starts the list afresh while it runs drops its answer.
+      """
+      @spec load_group(Phoenix.LiveView.Socket.t(), State.t(), String.t()) ::
+              Phoenix.LiveView.Socket.t()
+      def load_group(socket, %State{static: %{hooks: %{on_load_group: hook}}} = state, group)
+          when is_function(hook, 3) do
+        case Map.get(state.groups, group, %{rows: 0, more?: true, reading: nil}) do
+          %{reading: nil, more?: true} = held -> start_group(socket, state, group, held)
+          _reading_or_done -> socket
+        end
+      end
+
+      def load_group(socket, _state, _group), do: socket
+
+      @spec start_group(Phoenix.LiveView.Socket.t(), State.t(), String.t(), State.group()) ::
+              Phoenix.LiveView.Socket.t()
+      defp start_group(socket, state, group, held) do
+        token = System.unique_integer([:positive, :monotonic])
+        size = state.current_page_size || state.static.page_size || 20
+        query = group_query(state, group)
+
+        reading =
+          State.update(state, groups: Map.put(state.groups, group, %{held | reading: token}))
+
+        socket
+        |> Phoenix.Component.assign(:table_state, reading)
+        |> MishkaGervaz.Messages.start_async({:load_group, group, token}, fn ->
+          {read_group(state, query, size), size}
+        end)
+      end
+
+      @spec group_query(State.t(), String.t()) :: Ash.Query.t()
+      defp group_query(state, group) do
+        hook_mod = resolve_hook_runner(state.static.resource)
+        query = read_query(state)
+
+        narrowed =
+          state.static.hooks
+          |> hook_mod.run_hook(:on_load_group, [query, group, state])
+          |> hook_mod.apply_hook_result(query)
+
+        case MapSet.to_list(state.shown_ids || MapSet.new()) do
+          [] -> narrowed
+          shown -> Ash.Query.do_filter(narrowed, %{not: %{id: %{in: shown}}})
+        end
+      end
+
+      @spec read_group(State.t(), Ash.Query.t(), pos_integer()) :: {:ok, list()} | :error
+      defp read_group(state, query, size) do
+        tenant_mod = resolve_tenant_resolver(state.static.resource)
+
+        case Ash.Resource.Info.action(state.static.resource, tenant_mod.get_read_action(state)) do
+          %{manual: nil} = action ->
+            opts = [actor: state.current_user, tenant: tenant_mod.get_tenant(state)]
+            read_from(query, action, opts, 0, size + 1)
+
+          _manual ->
+            :error
+        end
+      end
+
+      @spec group_read(Phoenix.LiveView.Socket.t(), String.t(), integer(), term()) ::
+              Phoenix.LiveView.Socket.t()
+      defp group_read(socket, group, token, answer) do
+        state = socket.assigns.table_state
+
+        case state.groups do
+          %{^group => %{reading: ^token} = held} ->
+            group_answered(socket, state, group, held, answer)
+
+          _started_afresh ->
+            socket
+        end
+      end
+
+      defp group_answered(socket, state, group, held, {{:ok, rows}, size}) do
+        {drawn, rest} = Enum.split(rows, size)
+        records = MishkaGervaz.Helpers.inject_preload_aliases(drawn, state.preload_aliases)
+        group_state = %{rows: held.rows + length(records), more?: rest != [], reading: nil}
+
+        loaded =
+          State.update(state,
+            groups: Map.put(state.groups, group, group_state),
+            shown_ids: shown_ids(state, records, false),
+            loaded_records: accumulate_records(state, records, false)
+          )
+
+        socket
+        |> Phoenix.Component.assign(:table_state, loaded)
+        |> Phoenix.LiveView.stream(state.static.stream_name, records)
+      end
+
+      defp group_answered(socket, state, group, held, _failed) do
+        groups = Map.put(state.groups, group, %{held | reading: nil})
+        Phoenix.Component.assign(socket, :table_state, State.update(state, groups: groups))
+      end
 
       @spec next_offset(State.t(), map(), list()) :: non_neg_integer()
       defp next_offset(%State{loading_type: :more, next_offset: offset}, _page_result, records),
@@ -1299,6 +1453,7 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
                      load_more: 2,
                      read_tenant: 1,
                      load_earlier: 2,
+                     load_group: 3,
                      apply_filters: 3,
                      apply_sort: 3,
                      set_sort: 4,

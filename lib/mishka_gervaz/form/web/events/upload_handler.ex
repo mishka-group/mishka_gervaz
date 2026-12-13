@@ -67,13 +67,20 @@ defmodule MishkaGervaz.Form.Web.Events.UploadHandler do
       @doc """
       Cancel an in-progress upload entry.
 
-      Resolves namespaced upload name before cancelling.
+      Resolves namespaced upload name before cancelling. Takes away `state.form_errors`, as a
+      change does, so a refusal of the removed file is not left on the form.
       """
       @spec cancel_upload(State.t(), atom(), String.t(), Phoenix.LiveView.Socket.t()) ::
               Phoenix.LiveView.Socket.t()
       def cancel_upload(state, upload_key, ref, socket) do
         ns_name = resolve_upload_name(state, upload_key)
-        Phoenix.LiveView.cancel_upload(socket, ns_name, ref)
+        cancelled = Phoenix.LiveView.cancel_upload(socket, ns_name, ref)
+
+        Phoenix.Component.assign(
+          cancelled,
+          :form_state,
+          State.update(state, form_errors: [])
+        )
       end
 
       defoverridable handle_upload: 3, cancel_upload: 4

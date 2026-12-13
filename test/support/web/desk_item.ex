@@ -80,7 +80,7 @@ defmodule MishkaGervaz.Test.Web.DeskItem do
       bulk_actions do
         action :wipe,
           type: :destroy,
-          confirm: [title: "Delete {count} items?", confirm_label: "Delete them"]
+          confirm: [title: "Delete %{count} items?", confirm_label: "Delete them"]
       end
     end
 

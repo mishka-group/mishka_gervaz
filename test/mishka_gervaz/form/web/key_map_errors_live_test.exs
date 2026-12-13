@@ -53,6 +53,24 @@ defmodule MishkaGervaz.Form.Web.KeyMapErrorsLiveTest do
     assert under_field == []
   end
 
+  test "only the refused key's input is ringed, never the whole group of keys" do
+    view = open()
+
+    view
+    |> form(@form, %{"form" => %{"title" => "Ping", "settings" => %{"url" => "ftp://x"}}})
+    |> render_change()
+
+    doc = view |> render() |> LazyHTML.from_fragment()
+
+    ringed =
+      doc
+      |> LazyHTML.query(~s|[data-invalid="true"]|)
+      |> Enum.flat_map(&LazyHTML.attribute(LazyHTML.query(&1, "input, select"), "id"))
+
+    assert ringed == ["hook-form_settings_url"]
+    assert doc |> LazyHTML.query(~s|[data-invalid="true"]:has([role="group"])|) |> Enum.empty?()
+  end
+
   test "a refused save shows it under the key, saves nothing, and a fixed key clears it" do
     view = open()
 

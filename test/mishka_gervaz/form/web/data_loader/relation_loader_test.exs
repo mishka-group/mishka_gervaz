@@ -439,8 +439,8 @@ defmodule MishkaGervaz.Form.Web.DataLoader.RelationLoaderTest do
   describe "static options that are a function of the form state" do
     defp by_site(state) do
       case state.field_values[:site_id] do
-        "site-a" -> [{"EN", "en"}, {"FA", "fa"}]
-        "__nil__" -> [{"EN", "en"}, {"FA", "fa"}, {"FR", "fr"}]
+        "site-a" -> [{"EN", "en"}, {"AR", "ar"}]
+        "__nil__" -> [{"EN", "en"}, {"AR", "ar"}, {"FR", "fr"}]
         _none -> []
       end
     end
@@ -454,7 +454,7 @@ defmodule MishkaGervaz.Form.Web.DataLoader.RelationLoaderTest do
     test "load_options reads the parent's value as it is now" do
       assert {:ok, [], false} = RelationLoader.load_options(language_field(), picked(nil))
 
-      assert {:ok, [{"EN", "en"}, {"FA", "fa"}], false} =
+      assert {:ok, [{"EN", "en"}, {"AR", "ar"}], false} =
                RelationLoader.load_options(language_field(), picked("site-a"))
 
       assert {:ok, [_, _, {"FR", "fr"}], false} =
@@ -470,18 +470,18 @@ defmodule MishkaGervaz.Form.Web.DataLoader.RelationLoaderTest do
     end
 
     test "resolve_selected reads a value back from the state's options" do
-      assert {:ok, [{"FA", "fa"}]} =
-               RelationLoader.resolve_selected(language_field(), picked("site-a"), ["fa"])
+      assert {:ok, [{"AR", "ar"}]} =
+               RelationLoader.resolve_selected(language_field(), picked("site-a"), ["ar"])
     end
 
     test "include_nil leads its options, on a load and on a search, as it does a resource's" do
       field = Map.put(language_field(), :include_nil, fn -> "Every language" end)
 
-      assert {:ok, [{"Every language", "__nil__"}, {"EN", "en"}, {"FA", "fa"}], false} =
+      assert {:ok, [{"Every language", "__nil__"}, {"EN", "en"}, {"AR", "ar"}], false} =
                RelationLoader.load_options(field, picked("site-a"))
 
-      assert {:ok, [{"Every language", "__nil__"}, {"FA", "fa"}], false} =
-               RelationLoader.search_options(field, picked("site-a"), "fa")
+      assert {:ok, [{"Every language", "__nil__"}, {"AR", "ar"}], false} =
+               RelationLoader.search_options(field, picked("site-a"), "ar")
     end
 
     test "grouped options are searched by group and by option, and read back with their group" do

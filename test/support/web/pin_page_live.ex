@@ -8,6 +8,9 @@ defmodule MishkaGervaz.Test.Web.PinPageLive do
 
   `send(view.pid, {:pins_filtered, values})` hands the page other values, as stale ones: the page
   draws again and hands them to the table it already shows.
+
+  `/pins?fixed=work` mounts the table with the board fixed to `work` (`fixed_filters`), as a page
+  about one thing keeps its table to it.
   """
 
   use Phoenix.LiveView
@@ -17,8 +20,9 @@ defmodule MishkaGervaz.Test.Web.PinPageLive do
   @master %{id: "master-1", site_id: nil, role: :admin}
 
   @impl true
-  def mount(_params, _session, socket) do
-    new_socket = assign(socket, shown?: true, filters: %{})
+  def mount(params, _session, socket) do
+    fixed = if params["fixed"], do: %{board: params["fixed"]}, else: nil
+    new_socket = assign(socket, shown?: true, filters: %{}, fixed: fixed)
     {:ok, new_socket}
   end
 
@@ -59,6 +63,7 @@ defmodule MishkaGervaz.Test.Web.PinPageLive do
       resource={MishkaGervaz.Test.Web.PinItem}
       current_user={@master}
       filters={@filters}
+      fixed_filters={@fixed}
     />
     """
   end

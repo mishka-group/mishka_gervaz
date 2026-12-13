@@ -214,7 +214,7 @@ field :language, :relation do
         do: Map.get(state.field_values, :site_id),
         else: Map.get(state.current_user, :site_id)
 
-    MyApp.Languages.options_for(site_id)   # [{"EN", "en"}, {"FA", "fa"}]
+    MyApp.Languages.options_for(site_id)   # [{"EN", "en"}, {"AR", "ar"}]
   end
 end
 ```

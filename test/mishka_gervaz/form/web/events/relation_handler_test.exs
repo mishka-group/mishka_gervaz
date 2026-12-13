@@ -11,11 +11,33 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandlerTest do
 
   alias MishkaGervaz.Form.Web.Events.RelationHandler
 
+  describe "relation_loader/1" do
+    test "is the loader the form's resource names, so a search reads through it" do
+      state =
+        MishkaGervaz.Test.FormWebHelpers.build_state(
+          static_opts: [resource: MishkaGervaz.Test.FormDataLoaderDsl.RelationOverrideResource]
+        )
+
+      assert RelationHandler.relation_loader(state) ==
+               MishkaGervaz.Test.FormDataLoaderDsl.CustomRelationLoader
+    end
+
+    test "is the default for a resource that names none" do
+      state =
+        MishkaGervaz.Test.FormWebHelpers.build_state(
+          static_opts: [resource: MishkaGervaz.Test.Resources.TranslatedLabels]
+        )
+
+      assert RelationHandler.relation_loader(state) ==
+               MishkaGervaz.Form.Web.DataLoader.RelationLoader.Default
+    end
+  end
+
   describe "revalidate_form/2" do
     alias MishkaGervaz.Test.Resources.TranslatedLabels
 
     test "says a field's errors in the reader's language" do
-      Gettext.put_locale(MishkaGervaz.Test.Gettext, "fa")
+      Gettext.put_locale(MishkaGervaz.Test.Gettext, "ar")
       record = Ash.create!(TranslatedLabels, %{title: "A post"})
 
       form =
@@ -27,7 +49,7 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandlerTest do
         MishkaGervaz.Test.FormWebHelpers.build_state(mode: :update, form: form)
         |> RelationHandler.revalidate_form(%{title: nil})
 
-      assert state.errors[:title] == ["[fa:errors] is required"]
+      assert state.errors[:title] == ["[ar:errors] is required"]
     end
 
     test "runs the form's on_validate hook with the pick, as a typed change does" do

@@ -28,7 +28,7 @@ defmodule MishkaGervaz.Table.Web.DynamicOptionsTest do
     test "calling the function options returns the expected list" do
       filter = ResourceInfo.table_filter(DynamicOptionsResource, :language)
       result = filter.options.()
-      assert result == [{"English", "en"}, {"Persian", "fa"}, {"Arabic", "ar"}]
+      assert result == [{"English", "en"}, {"French", "fr"}, {"Arabic", "ar"}]
     end
   end
 
@@ -48,7 +48,7 @@ defmodule MishkaGervaz.Table.Web.DynamicOptionsTest do
 
       language_filter = Enum.find(filters, &(&1.name == :language))
       assert {"English", "en"} in language_filter.options
-      assert {"Persian", "fa"} in language_filter.options
+      assert {"French", "fr"} in language_filter.options
       assert {"Arabic", "ar"} in language_filter.options
     end
 
@@ -203,6 +203,53 @@ defmodule MishkaGervaz.Table.Web.DynamicOptionsTest do
 
       assert filter.options == nil
       refute is_function(filter.options, 0)
+    end
+  end
+
+  describe "options as a function of the table state" do
+    alias MishkaGervaz.Table.Web.State
+
+    defp site_category(state),
+      do: Enum.find(state.static.filters, &(&1.name == :site_category)).options
+
+    test "the DSL keeps a one-arity function" do
+      filter = ResourceInfo.table_filter(DynamicOptionsResource, :site_category)
+      assert is_function(filter.options, 1)
+    end
+
+    test "a site admin's table offers what the function gives for their site" do
+      state = State.init("t", DynamicOptionsResource, %{id: "u-1", site_id: "site-a"})
+      assert site_category(state) == [{"Site site-a", "site-a"}]
+    end
+
+    test "a master's table offers what the function gives for a master" do
+      state = State.init("t", DynamicOptionsResource, %{id: "u-2", site_id: nil})
+      assert site_category(state) == [{"Every site", "every"}]
+    end
+
+    test "zero-arity functions and lists are read as before, next to it" do
+      state = State.init("t", DynamicOptionsResource, %{id: "u-1", site_id: "site-a"})
+      filters = Map.new(state.static.filters, &{&1.name, &1.options})
+
+      assert length(filters.language) == 3
+      assert filters.category == [{"Tech", "tech"}, {"Science", "science"}]
+    end
+
+    test "the select draws the options the function gave" do
+      state = State.init("t", DynamicOptionsResource, %{id: "u-1", site_id: "site-a"})
+      filter = Enum.find(state.static.filters, &(&1.name == :site_category))
+
+      html =
+        filter
+        |> MishkaGervaz.Table.Types.Filter.Select.render_input(
+          nil,
+          MishkaGervaz.UIAdapters.Tailwind
+        )
+        |> Phoenix.HTML.Safe.to_iodata()
+        |> IO.iodata_to_binary()
+
+      assert html =~ "Site site-a"
+      refute html =~ "Every site"
     end
   end
 end

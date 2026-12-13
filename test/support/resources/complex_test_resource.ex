@@ -414,7 +414,7 @@ defmodule MishkaGervaz.Test.Resources.ComplexTestResource do
         enabled true
 
         action :bulk_delete do
-          confirm "Delete {count} selected posts?"
+          confirm "Delete %{count} selected posts?"
           event :bulk_delete
           payload fn ids -> %{ids: MapSet.to_list(ids)} end
           restricted true

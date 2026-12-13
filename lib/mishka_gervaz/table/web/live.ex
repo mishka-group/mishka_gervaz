@@ -37,11 +37,19 @@ defmodule MishkaGervaz.Table.Web.Live do
     choices stand on every later render. A page that draws the table again after taking it away,
     such as a tab shown again, hands it what the reader had chosen, which it hears in the table's
     `on_filter` hook (`MishkaGervaz.Table.Dsl.Hooks`).
+  - `fixed_filters` - Filter values the page fixes for this mount, by filter name, parsed as
+    `filters` are and read once as they are: what the table is about, such as one workflow's
+    entries on that workflow's page (`%{workflow: id}`, a `visible false` filter). The reader
+    cannot clear them: "Clear filters" and `clear_filters` keep them, and they do not count as a
+    filter the reader set, so the Clear button is not drawn for them alone and an empty table says
+    its `message`, not its `filtered_message` (`MishkaGervaz.Table.Web.State.reader_filter_values/1`).
 
   ## Slots
 
   - `rail` - drawn beside the table, under its filters
-  - `before_table` - drawn above the rows
+  - `before_table` - drawn above the rows by the default table template, given the table as
+    `%{state: state, static: static, myself: myself}`, so it can draw from the state, such as a
+    filter's counts (`state.filter_counts`), and send the table events (`phx-target={myself}`)
   - `filter_actions` - drawn at the end of the filter bar
   - `table_footer` - drawn under the rows by the default table template, given the table's counts,
     `%{shown: shown, total: total}` (`MishkaGervaz.Table.Templates.Shared.table_counts/1`); it may
@@ -258,6 +266,17 @@ defmodule MishkaGervaz.Table.Web.Live do
         slide_in: Keyword.get(opts, :slide_in, false)
       )
 
+  @doc """
+  Asks the table `id` to count its filters' options again (`state.filter_counts`), as it does
+  after a burst of its own realtime changes, without reading its rows: for a page that hears a
+  change of another resource its counts read, such as a counts function that also reads the
+  open cards of the rows.
+
+      MishkaGervaz.Table.Web.Live.recount("runs-table")
+  """
+  @spec recount(String.t()) :: :ok
+  def recount(id) when is_binary(id), do: send_update(__MODULE__, id: id, recount: true)
+
   @impl true
   def mount(socket) do
     {:ok,
@@ -300,6 +319,8 @@ defmodule MishkaGervaz.Table.Web.Live do
   end
 
   def update(%{realtime_flush: true}, socket), do: {:ok, flush_realtime(socket)}
+
+  def update(%{recount: true}, socket), do: {:ok, DataLoader.count_filters(socket)}
 
   def update(%{reorder: moved}, %{assigns: %{table_state: %State{}}} = socket),
     do: {:ok, place_in_order(socket, moved)}
@@ -356,6 +377,7 @@ defmodule MishkaGervaz.Table.Web.Live do
             |> State.apply_presentation(assigns)
             |> State.apply_url_state(url_state)
             |> opening_filters(Map.get(assigns, :filters))
+            |> fixed_filters(Map.get(assigns, :fixed_filters))
             |> State.hydrate_relation_filter_labels()
 
           {state, true}
@@ -462,6 +484,15 @@ defmodule MishkaGervaz.Table.Web.Live do
     }
 
   defp opening_filters(state, _filters), do: state
+
+  # The mount's `fixed_filters`: set over every other value, and kept in `fixed_filters` so a
+  # clear keeps them and they do not count as the reader's own.
+  defp fixed_filters(state, filters) when is_map(filters) and map_size(filters) > 0 do
+    fixed = Events.given_values(state, filters)
+    %{state | filter_values: Map.merge(state.filter_values, fixed), fixed_filters: fixed}
+  end
+
+  defp fixed_filters(state, _filters), do: state
 
   # A table reads once the socket is connected, or in the first render as well when it reads in
   # the LiveView's own process (`read_in_process true`).

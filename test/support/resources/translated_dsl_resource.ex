@@ -147,7 +147,7 @@ defmodule MishkaGervaz.Test.Resources.TranslatedDsl do
         ui do
           prev_label dgettext_noop("mishka_gervaz", "Earlier")
           next_label dgettext_noop("mishka_gervaz", "Later")
-          page_info_format dgettext_noop("mishka_gervaz", "Page {page} of {total}")
+          page_info_format dgettext_noop("mishka_gervaz", "Page %{page} of %{total}")
         end
       end
 

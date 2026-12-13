@@ -21,6 +21,7 @@ defmodule MishkaGervaz.Table.Templates.Shared do
   use MishkaGervaz.Messages
 
   alias Phoenix.LiveView.JS
+  alias MishkaGervaz.Table.Web.State
   alias MishkaGervaz.UIAdapters.Tailwind
 
   import MishkaGervaz.Helpers,
@@ -33,7 +34,8 @@ defmodule MishkaGervaz.Table.Templates.Shared do
       find_by_name: 2,
       resolve_label: 1,
       translate_options: 1,
-      translate_text: 1
+      translate_text: 1,
+      translate_text: 2
     ]
 
   @doc """
@@ -103,7 +105,7 @@ defmodule MishkaGervaz.Table.Templates.Shared do
       assigns
       |> assign(:filters, filters)
       |> assign(:all_filters, all_filters)
-      |> assign(:has_active_filters, map_size(state.filter_values) > 0)
+      |> assign(:has_active_filters, map_size(State.reader_filter_values(state)) > 0)
       |> assign(:filter_mode, filter_mode)
       |> assign(:groups, groups)
       |> assign(:has_groups, has_groups)
@@ -1367,6 +1369,32 @@ defmodule MishkaGervaz.Table.Templates.Shared do
   def row_path(_static, _record, _state), do: nil
 
   @doc """
+  The event the row of `record` sends when it is pressed, with its values, from the resource's
+  `row do event … end`: `{event, values}`, where the values are `payload` (a map, or
+  `fn record -> map end`) or `%{id: record.id}` when it names none; `nil` when it declares no
+  event. A row with a `path` opens its path and sends no event.
+  """
+  @spec row_event(map(), map()) :: {String.t(), map()} | nil
+  def row_event(%{config: config}, record) do
+    case get_in(config, [:row]) do
+      %{path: path} when path != nil ->
+        nil
+
+      %{event: event} = row when is_binary(event) and event != "" ->
+        {event, row_values(row, record)}
+
+      _absent ->
+        nil
+    end
+  end
+
+  def row_event(_static, _record), do: nil
+
+  defp row_values(%{payload: payload}, record) when is_function(payload, 1), do: payload.(record)
+  defp row_values(%{payload: payload}, _record) when is_map(payload), do: payload
+  defp row_values(_row, record), do: %{id: record.id}
+
+  @doc """
   Draws what the table opens over its rows, inside the template's root element: the row drawer a
   `:drawer` row action opened (`render_row_drawer/1`) and the question window a row or bulk action
   asks (`MishkaGervaz.Question.window/1`, with the id `"<table id>-question"`). Nothing while none
@@ -1662,8 +1690,8 @@ defmodule MishkaGervaz.Table.Templates.Shared do
       )
       |> assign(
         :page_info_format,
-        translate_text(pagination_ui.page_info_format) ||
-          dgettext("mishka_gervaz", "Page {page} of {total}")
+        pagination_ui.page_info_format ||
+          dgettext_noop("mishka_gervaz", "Page %{page} of %{total}")
       )
 
     ~H"""
@@ -2055,12 +2083,8 @@ defmodule MishkaGervaz.Table.Templates.Shared do
     end
   end
 
-  defp format_page_info(format, page, total_pages, total_count) do
-    format
-    |> String.replace("{page}", to_string(page))
-    |> String.replace("{total}", to_string(total_pages || "?"))
-    |> String.replace("{count}", to_string(total_count || ""))
-  end
+  defp format_page_info(format, page, total_pages, total_count),
+    do: translate_text(format, page: page, total: total_pages || "?", count: total_count || "")
 
   @doc """
   Renders one row's action strip: the inline buttons, then any dropdown.
@@ -2343,8 +2367,9 @@ defmodule MishkaGervaz.Table.Templates.Shared do
   the table's, or the mounted view's own when that view sets one
   (`MishkaGervaz.Table.Web.State.apply_view/2`).
 
-  While a filter or a search is set (the state's `filter_values` holds one) it says the
-  `filtered_message` when the table sets one, so `message` can say nothing exists yet.
+  While the reader has set a filter or a search (`MishkaGervaz.Table.Web.State.reader_filter_values/1`
+  holds one; a mount's `fixed_filters` do not count) it says the `filtered_message` when the
+  table sets one, so `message` can say nothing exists yet.
 
   On a page past the table's last one (`MishkaGervaz.Table.Web.Renderer.past_last_page?/1`) it
   says the page has no rows and its action is a button that opens page 1, in place of the
@@ -2380,9 +2405,16 @@ defmodule MishkaGervaz.Table.Templates.Shared do
     """
   end
 
-  defp empty_message(%{filtered_message: filtered}, %{filter_values: values})
-       when not is_nil(filtered) and map_size(values) > 0,
-       do: filtered
+  defp empty_message(
+         %{filtered_message: filtered} = empty_state,
+         %{filter_values: _values} = state
+       )
+       when not is_nil(filtered) do
+    case map_size(State.reader_filter_values(state)) do
+      0 -> Map.get(empty_state, :message, dgettext("mishka_gervaz", "No records found"))
+      _set -> filtered
+    end
+  end
 
   defp empty_message(empty_state, _state),
     do: Map.get(empty_state, :message, dgettext("mishka_gervaz", "No records found"))
@@ -2548,7 +2580,8 @@ defmodule MishkaGervaz.Table.Templates.Shared do
   Returns `{visible_chips, has_any_active_filters}` where:
   - `visible_chips` excludes `visible: false` filters (hidden from UI but still active in state)
     and `:tabs` filters, whose chosen tab already shows the value
-  - `has_any_active_filters` is true if any filter has a value (including hidden ones)
+  - `has_any_active_filters` is true if any filter has a value (including hidden ones), leaving
+    out the values the mount fixed (`fixed_filters`), which the reader cannot clear
 
   Use `has_any_active_filters` for the "Clear all" button visibility so users can always
   clear hidden filters (e.g., `id` filter from URL).
@@ -2556,7 +2589,7 @@ defmodule MishkaGervaz.Table.Templates.Shared do
   @spec build_active_filter_chips(map(), map()) :: {list(map()), boolean()}
   def build_active_filter_chips(state, static) do
     all_active =
-      Enum.filter(state.filter_values, fn {_k, v} -> has_chip_value?(v) end)
+      Enum.filter(State.reader_filter_values(state), fn {_k, v} -> has_chip_value?(v) end)
 
     has_any = all_active != []
 

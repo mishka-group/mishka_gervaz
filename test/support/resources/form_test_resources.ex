@@ -403,7 +403,7 @@ defmodule MishkaGervaz.Test.Resources.FormPost do
         end
 
         field :language, :combobox do
-          options [{"English", "en"}, {"Persian", "fa"}, {"Arabic", "ar"}]
+          options [{"English", "en"}, {"Hebrew", "he"}, {"Arabic", "ar"}]
 
           ui do
             label "Language"
@@ -2617,8 +2617,9 @@ end
 defmodule MishkaGervaz.Test.Resources.ScheduledEntry do
   @moduledoc """
   A form whose `:publish_at` time may not be in the past, offered every 15 minutes in a calendar
-  whose weeks start on Sunday, whose `:due_on` day lies within a fixed ten days, and whose
-  `:starts_on` may not be before 2024-01-10 on a new record only.
+  whose weeks start on Sunday, whose `:due_on` day lies within a fixed ten days, whose
+  `:starts_on` may not be before 2024-01-10 on a new record only, and whose `:remind_at` is a time
+  of day offered every 30 minutes.
   """
   use Ash.Resource,
     domain: MishkaGervaz.Test.Domain,
@@ -2667,6 +2668,12 @@ defmodule MishkaGervaz.Test.Resources.ScheduledEntry do
             _state -> nil
           end
         end
+
+        field :remind_at, :time do
+          ui do
+            step 30
+          end
+        end
       end
     end
   end
@@ -2677,6 +2684,7 @@ defmodule MishkaGervaz.Test.Resources.ScheduledEntry do
     attribute :publish_at, :utc_datetime, public?: true
     attribute :due_on, :date, public?: true
     attribute :starts_on, :date, public?: true
+    attribute :remind_at, :time, public?: true
   end
 
   actions do
@@ -2684,12 +2692,12 @@ defmodule MishkaGervaz.Test.Resources.ScheduledEntry do
 
     create :create do
       primary? true
-      accept [:title, :publish_at, :due_on, :starts_on]
+      accept [:title, :publish_at, :due_on, :starts_on, :remind_at]
     end
 
     update :update do
       primary? true
-      accept [:title, :publish_at, :due_on, :starts_on]
+      accept [:title, :publish_at, :due_on, :starts_on, :remind_at]
     end
   end
 end

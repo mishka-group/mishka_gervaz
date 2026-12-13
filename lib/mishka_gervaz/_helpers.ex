@@ -111,6 +111,13 @@ defmodule MishkaGervaz.Helpers do
   defdelegate translate_text(text), to: MishkaGervaz.Messages
 
   @doc """
+  Translates a string a resource declared in its DSL and fills its `%{name}` placeholders from
+  `bindings`. See `MishkaGervaz.Messages.translate_text/2`.
+  """
+  @spec translate_text(term(), keyword() | map()) :: term()
+  defdelegate translate_text(text, bindings), to: MishkaGervaz.Messages
+
+  @doc """
   Resolves a label that may be a string or a zero-arity function.
 
   A string is translated in the caller's locale (`translate_text/1`). A function is called and its
@@ -214,20 +221,47 @@ defmodule MishkaGervaz.Helpers do
   def resolve_confirm(confirm, _record), do: translate_text(confirm)
 
   @doc """
+  Writes a date, a time or both for a `Calendar.strftime/2` format, through the
+  `:date_formatter` hook when one is set.
+
+  `Calendar.strftime/2` writes month and weekday names (`%b`, `%B`, `%a`, `%A`) and `%p` in
+  English. An application that writes them in the reader's language names a function that takes
+  the value and the format and returns the string:
+
+      config :mishka_gervaz, :date_formatter, {MyApp.Dates, :format}
+
+  Mishka CMS sets its own when it starts. With no hook the value is written by
+  `Calendar.strftime/2`.
+
+  ## Examples
+
+      iex> MishkaGervaz.Helpers.format_date(~D[2026-08-13], "%Y-%m-%d")
+      "2026-08-13"
+  """
+  @spec format_date(Calendar.date() | Calendar.time() | Calendar.datetime(), String.t()) ::
+          String.t()
+  def format_date(value, format) do
+    case Application.get_env(:mishka_gervaz, :date_formatter) do
+      {module, function} -> apply(module, function, [value, format])
+      nil -> Calendar.strftime(value, format)
+    end
+  end
+
+  @doc """
   Resolves a bulk action's `confirm`.
 
-  A string is translated in the caller's locale (`translate_text/1`), then every `{count}` in it
-  becomes `count`. With no `count`, the text keeps `{count}` as written. A question for the
+  A string is translated in the caller's locale with `count` as its `%{count}` binding
+  (`translate_text/2`). With no `count`, the text keeps `%{count}` as written. A question for the
   question window (a keyword list, see `MishkaGervaz.Question`) resolves to `nil`. Anything else is
   returned as it is.
 
   ## Examples
 
-      iex> MishkaGervaz.Helpers.resolve_bulk_confirm("Delete {count} posts?", 3)
+      iex> MishkaGervaz.Helpers.resolve_bulk_confirm("Delete %{count} posts?", 3)
       "Delete 3 posts?"
 
-      iex> MishkaGervaz.Helpers.resolve_bulk_confirm("Delete {count} posts?", nil)
-      "Delete {count} posts?"
+      iex> MishkaGervaz.Helpers.resolve_bulk_confirm("Delete %{count} posts?", nil)
+      "Delete %{count} posts?"
 
       iex> MishkaGervaz.Helpers.resolve_bulk_confirm("Sure?", 3)
       "Sure?"
@@ -239,15 +273,10 @@ defmodule MishkaGervaz.Helpers do
           boolean() | String.t() | nil
   def resolve_bulk_confirm([{_key, _value} | _rest], _count), do: nil
 
-  def resolve_bulk_confirm(confirm, count) do
-    case translate_text(confirm) do
-      text when is_binary(text) and is_integer(count) ->
-        String.replace(text, "{count}", Integer.to_string(count))
+  def resolve_bulk_confirm(confirm, count) when is_integer(count),
+    do: translate_text(confirm, count: count)
 
-      other ->
-        other
-    end
-  end
+  def resolve_bulk_confirm(confirm, _count), do: translate_text(confirm)
 
   @doc """
   Resolves a display value from a record using either an atom field or a function.

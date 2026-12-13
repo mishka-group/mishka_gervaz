@@ -38,7 +38,7 @@ defmodule MishkaGervaz.Table.Types.Column.Date do
   def render(%Date{} = value, column, _record, ui) do
     extra = get_extra(column)
     format = extra[:format] || @default_format
-    formatted = Calendar.strftime(value, format)
+    formatted = MishkaGervaz.Helpers.format_date(value, format)
 
     ui.cell_date(%{
       __changed__: %{},

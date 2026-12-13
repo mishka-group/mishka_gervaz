@@ -26,12 +26,20 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
   `send(view.pid, {:touch, ids, opts})` to `MishkaGervaz.Table.Web.Live.touch/3`.
 
   On `/queue` the table is of `MishkaGervaz.Test.Web.QueueItem`, whose `:tabs` filters count their
-  options.
+  options. Its `before_table` slot draws a tile per status from the `:pick` filter's counts, each
+  a button that sends the table `set_filter` for it, in `#pick-tiles`; `send(view.pid, :recount)`
+  hands the table `MishkaGervaz.Table.Web.Live.recount/1`.
+
+  On `/pick` the table is of `MishkaGervaz.Test.Web.PickItem`, whose rows send `"pick_row"`; the
+  page shows the last title it heard in `#picked`.
 
   Every route puts `MishkaGervaz.Table.Realtime.attach/2` on the page, with `halt: false` when the
   URL carries `?pass=1`, so the realtime broadcasts reach the tables with no forwarding of the
   page's own. The page also subscribes to `tally_page`, a topic no table follows, and counts every
-  `%Phoenix.Socket.Broadcast{}` its own `handle_info/2` sees in `#heard`.
+  `%Phoenix.Socket.Broadcast{}` its own `handle_info/2` sees in `#heard`. With `?pass=1` that
+  `handle_info/2` also forwards each broadcast by hand (`MishkaGervaz.Table.Realtime.forward/1`), and
+  the page counts the notifications the `/tally` table is handed in `#handed`. `?pass=see` attaches
+  with `halt: false` too, but the page's `handle_info/2` forwards nothing by hand.
 
   On `/items/bare` the page hands the table no `url_state` at all, as a page that mounts it with
   `url_sync={false}` and nothing of the URL does.
@@ -54,6 +62,7 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
     LedgerItem,
     MixedItem,
     OffsetItem,
+    PickItem,
     PlainItem,
     QueueItem,
     ShelfItem,
@@ -68,8 +77,16 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
 
     new_socket =
       socket
-      |> assign(current_user: user(params), activity: 0, heard: 0, url_state: nil)
-      |> MishkaGervaz.Table.Realtime.attach(halt: params["pass"] != "1")
+      |> assign(
+        current_user: user(params),
+        activity: 0,
+        heard: 0,
+        handed: 0,
+        pass: params["pass"] == "1",
+        picked: nil,
+        url_state: nil
+      )
+      |> MishkaGervaz.Table.Realtime.attach(halt: params["pass"] not in ["1", "see"])
 
     {:ok, new_socket}
   end
@@ -90,6 +107,9 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
   def handle_event(event, _params, socket) when event in ["add_item", "copy_item"],
     do: {:noreply, update(socket, :activity, &(&1 + 1))}
 
+  def handle_event("pick_row", %{"title" => title}, socket),
+    do: {:noreply, assign(socket, :picked, title)}
+
   @impl true
   def handle_info(:activity, socket), do: {:noreply, update(socket, :activity, &(&1 + 1))}
 
@@ -106,8 +126,18 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
     {:noreply, socket}
   end
 
-  def handle_info(%Phoenix.Socket.Broadcast{}, socket),
-    do: {:noreply, update(socket, :heard, &(&1 + 1))}
+  def handle_info(%Phoenix.Socket.Broadcast{} = broadcast, socket) do
+    if socket.assigns.pass, do: MishkaGervaz.Table.Realtime.forward(broadcast)
+    {:noreply, update(socket, :heard, &(&1 + 1))}
+  end
+
+  def handle_info({:tally_realtime, _id}, socket),
+    do: {:noreply, update(socket, :handed, &(&1 + 1))}
+
+  def handle_info(:recount, socket) do
+    MishkaGervaz.Table.Web.Live.recount("items")
+    {:noreply, socket}
+  end
 
   def handle_info({:touch, ids}, socket) do
     MishkaGervaz.Table.Web.Live.touch("items", ids)
@@ -133,7 +163,26 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
       <:rail>
         <p id="activity">{@activity}</p>
         <p id="heard">{@heard}</p>
+        <p id="handed">{@handed}</p>
+        <p id="picked">{@picked}</p>
       </:rail>
+      <:before_table :let={table} :if={@live_action == :queue}>
+        <div id="pick-tiles">
+          <button
+            :for={value <- ~w(open done held)}
+            id={"tile-" <> value}
+            type="button"
+            phx-click="set_filter"
+            phx-value-name="pick"
+            phx-value-value={if table.state.filter_values[:pick] == value, do: "", else: value}
+            phx-target={table.myself}
+            aria-pressed={to_string(table.state.filter_values[:pick] == value)}
+          >
+            {value} {table.state.filter_counts[:pick][value] || 0}
+          </button>
+          <span id="tile-titles">{Enum.join(table.state.filter_counts[:pick]["titles"] || [], ",")}</span>
+        </div>
+      </:before_table>
       <:table_footer :let={counts} :if={@live_action in [:shelf, :offset, :ledger]}>
         <span id="counts">{counts.shown} of {counts.total}</span>
         <span :if={counts.more?} id="more">more</span>
@@ -161,5 +210,6 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
   defp resource(:ledger), do: LedgerItem
   defp resource(:tally), do: TallyItem
   defp resource(:queue), do: QueueItem
+  defp resource(:pick), do: PickItem
   defp resource(_items), do: GatedItem
 end

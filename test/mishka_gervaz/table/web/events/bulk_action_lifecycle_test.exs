@@ -261,17 +261,17 @@ defmodule MishkaGervaz.Table.Web.Events.BulkActionLifecycleTest do
                "3 unarchived, 1 skipped — a record with the same name already exists."
     end
 
-    test "the counts read in Persian" do
-      Gettext.put_locale(MishkaGervaz.Test.Gettext, "fa")
+    test "the counts read in Arabic" do
+      Gettext.put_locale(MishkaGervaz.Test.Gettext, "ar")
       summary = %BulkActionResult{succeeded_count: 2, failed_count: 1, skipped_count: 1}
 
-      fa = "[fa:mishka_gervaz] "
+      ar = "[ar:mishka_gervaz] "
 
       assert BulkActionHandler.partial_summary(summary) ==
-               "#{fa}#{fa}2 succeeded, #{fa}1 failed."
+               "#{ar}#{ar}2 succeeded, #{ar}1 failed."
 
       assert BulkActionHandler.unarchive_skip_summary(summary) ==
-               "#{fa}#{fa}2 unarchived, #{fa}1 skipped — a record with the same name already exists."
+               "#{ar}#{ar}2 unarchived, #{ar}1 skipped — a record with the same name already exists."
     end
   end
 

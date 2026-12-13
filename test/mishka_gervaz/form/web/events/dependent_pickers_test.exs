@@ -367,15 +367,15 @@ defmodule MishkaGervaz.Form.Web.Events.DependentPickersTest do
         scoped_form()
         |> combobox(:language, "en")
         |> select(:version_id, ctx.v1)
-        |> combobox(:language, "fa")
+        |> combobox(:language, "ar")
 
-      assert socket.assigns.form_state.field_values == %{language: "fa"}
+      assert socket.assigns.form_state.field_values == %{language: "ar"}
       assert form_param(socket, :version_id) == {:ok, nil}
 
-      save(socket, %{"title" => "Entry", "language" => "fa"})
+      save(socket, %{"title" => "Entry", "language" => "ar"})
 
       assert_received {:form_saved, :create, saved}
-      assert {saved.language, saved.version_id} == {"fa", nil}
+      assert {saved.language, saved.version_id} == {"ar", nil}
     end
   end
 

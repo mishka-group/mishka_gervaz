@@ -3,8 +3,8 @@ defmodule MishkaGervaz.Table.Web.FilterBarLiveTest do
   A table's filters drawn without the table (`MishkaGervaz.Table.Web.FilterBar`), for a page that
   lists its rows itself (`MishkaGervaz.Test.Web.FilterPageLive` on `/lines`, rows keyed by `seq`):
   the filter bar shows the values the page hands it, tells the page each change the reader makes
-  and nothing else, keeps a master-only filter from a site's admin, and leaves out the filters that
-  read rows of their own.
+  and nothing else, keeps a master-only filter from a site's admin, searches and pages a `:search`
+  relation filter's options, and leaves out the filters that need the table's read.
   """
   use ExUnit.Case, async: false
 
@@ -87,11 +87,84 @@ defmodule MishkaGervaz.Table.Web.FilterBarLiveTest do
     assert_patch(admin, "/lines?as=shop&q=disk")
   end
 
-  test "leaves out a relation filter and a tabs filter that counts its options" do
+  test "leaves out a static relation filter and a tabs filter that counts its options" do
     view = open("/lines")
 
     refute has_element?(view, ~s(#lines-filters [name="owner"]))
     refute has_element?(view, ~s(#lines-filters [name="kind"]))
     assert has_element?(view, ~s(#lines-filters [name="level"]))
+  end
+
+  describe "a searchable relation filter" do
+    alias MishkaGervaz.Test.Web.GatedItem
+
+    setup do
+      on_exit(fn -> GatedItem |> Ash.read!() |> Enum.each(&Ash.destroy!/1) end)
+
+      items =
+        Map.new(~w(Alpha Beta Gamma), fn title ->
+          {title, Ash.create!(GatedItem, %{title: title, status: "draft"})}
+        end)
+
+      %{items: items}
+    end
+
+    defp options(view),
+      do: view |> element("#lines-filters [data-role=gervaz-relation-list]") |> render()
+
+    defp shown(view) do
+      view
+      |> options()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query(~s([role="option"]))
+      |> Enum.count()
+    end
+
+    test "searches as it is typed, pages past page_size, and tells the page the pick", %{
+      items: items
+    } do
+      view = open("/lines")
+      bar = with_target(view, "#lines-filters")
+
+      assert has_element?(view, ~s(#lines-filters input[role="combobox"][name="_search_item"]))
+
+      render_click(bar, "relation_focus", %{"filter" => "item"})
+      assert shown(view) == 2
+      assert options(view) =~ "Load more"
+
+      render_click(bar, "relation_load_more", %{"filter" => "item"})
+      assert shown(view) == 3
+      refute options(view) =~ "Load more"
+      assert options(view) =~ "Alpha"
+      assert options(view) =~ "Beta"
+      assert options(view) =~ "Gamma"
+
+      render_keyup(bar, "relation_search", %{"filter" => "item", "value" => "gam"})
+      assert options(view) =~ "Gamma"
+      refute options(view) =~ "Alpha"
+
+      gamma = items["Gamma"]
+
+      render_click(bar, "relation_select", %{
+        "filter" => "item",
+        "id" => gamma.id,
+        "label" => "Gamma"
+      })
+
+      assert_patch(view, "/lines?item=#{gamma.id}")
+      assert has_element?(view, ~s(#lines-filters input[name="item"][value="#{gamma.id}"]))
+      assert has_element?(view, ~s(#lines-filters input[name="_search_item"][value="Gamma"]))
+
+      render_click(bar, "relation_clear", %{"filter" => "item"})
+      assert_patch(view, "/lines?")
+      assert chosen(view) == "[]"
+    end
+
+    test "a value the page hands it is drawn with its label", %{items: items} do
+      beta = items["Beta"]
+      view = open("/lines?item=#{beta.id}")
+
+      assert has_element?(view, ~s(#lines-filters input[name="_search_item"][value="Beta"]))
+    end
   end
 end

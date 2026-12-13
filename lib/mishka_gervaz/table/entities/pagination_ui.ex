@@ -26,7 +26,7 @@ defmodule MishkaGervaz.Table.Entities.Pagination.Ui do
             next_label: "Next",
             first_label: "First",
             last_label: "Last",
-            page_info_format: "Page {page} of {total}",
+            page_info_format: "Page %{page} of %{total}",
             load_more_at: :pager,
             __spark_metadata__: nil
 
@@ -68,8 +68,9 @@ defmodule MishkaGervaz.Table.Entities.Pagination.Ui do
     ],
     page_info_format: [
       type: :string,
-      default: "Page {page} of {total}",
-      doc: "Page info format. Placeholders: {page}, {total} and {count}."
+      default: "Page %{page} of %{total}",
+      doc:
+        "Page info message, translated when drawn. Its Gettext placeholders: `%{page}`, `%{total}` and `%{count}`."
     ],
     load_more_at: [
       type: {:in, [:pager, :footer]},

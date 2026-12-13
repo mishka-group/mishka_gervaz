@@ -12,14 +12,14 @@ defmodule MishkaGervaz.Table.Web.RowLinkLiveTest do
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
 
-  alias MishkaGervaz.Test.Web.{PlainItem, ShelfItem}
+  alias MishkaGervaz.Test.Web.{PickItem, PlainItem, ShelfItem}
 
   @endpoint MishkaGervaz.Test.Web.Endpoint
   @link ~s|[data-role="gervaz-row-link"]|
 
   setup do
     on_exit(fn ->
-      for resource <- [ShelfItem, PlainItem],
+      for resource <- [ShelfItem, PlainItem, PickItem],
           do: resource |> Ash.read!() |> Enum.each(&Ash.destroy!/1)
     end)
 
@@ -72,5 +72,35 @@ defmodule MishkaGervaz.Table.Web.RowLinkLiveTest do
     view = open("/plain")
 
     refute has_element?(view, ~s|#items #{@link}|)
+  end
+
+  describe "a row with an event" do
+    @button ~s|[data-role="gervaz-row-button"]|
+
+    test "pressing the row sends its event with its payload to the page" do
+      Ash.create!(PickItem, %{title: "plum"})
+      view = open("/pick")
+
+      refute has_element?(view, ~s|#items #{@link}|)
+
+      view |> element(~s|#items #{@button}|, "plum") |> render_click()
+
+      assert has_element?(view, "#picked", "plum")
+    end
+
+    test "the row's actions stand above its button and keep their clicks" do
+      plum = Ash.create!(PickItem, %{title: "plum"})
+      view = open("/pick")
+      row = ~s|#items [id$="-#{plum.id}"]|
+
+      assert has_element?(view, ~s|#{row} [data-role="gervaz-row-actions"].z-\\[1\\]|)
+      refute has_element?(view, "#picked", "plum")
+    end
+
+    test "a row with a path draws no event button", %{items: _items} do
+      view = open("/shelf")
+
+      refute has_element?(view, ~s|#items #{@button}|)
+    end
   end
 end

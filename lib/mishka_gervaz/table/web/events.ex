@@ -16,7 +16,27 @@ defmodule MishkaGervaz.Table.Web.Events do
   - Row expansion
   - Archive status changes
   - Pagination, Load more and Load earlier
+  - A group's Load more (`"load_more_group"`), see "Rows in groups"
+  - Template switching (`"switch_template"`), with the `on_template_switch` hook
   - Reloading, the error state's Retry (`"reload"`)
+
+  ## Rows in groups
+
+  A template that draws its rows in groups, such as the columns of a board, loads more rows of one
+  group in place: its button pushes `"load_more_group"` with the group's name, and the table reads
+  the next rows of that group and adds them to its stream
+  (`MishkaGervaz.Table.Web.DataLoader.load_group/3`). The resource's `on_load_group` hook says which
+  rows a group holds:
+
+      hooks do
+        on_load_group fn query, group, _state ->
+          Ash.Query.filter(query, lane == ^group)
+        end
+      end
+
+      <button phx-click="load_more_group" phx-value-group="todo" phx-target={@myself}>More</button>
+
+  `state.groups` says, by group, how many rows its Load more added and whether it has more.
 
   ## One filter from a button
 
@@ -357,13 +377,8 @@ defmodule MishkaGervaz.Table.Web.Events do
 
   def do_handle("sort_by", _params, _state, socket), do: {:noreply, socket}
 
-  def do_handle("filter", %{"_target" => ["reset"]} = _params, state, socket) do
-    socket =
-      %{State.update(state, filter_values: %{}) | relation_filter_state: %{}}
-      |> then(&DataLoader.load_async(socket, &1, page: 1, reset: true))
-
-    {:noreply, socket}
-  end
+  def do_handle("filter", %{"_target" => ["reset"]} = _params, state, socket),
+    do: {:noreply, cleared(state, socket)}
 
   def do_handle("filter", params, state, socket) do
     params
@@ -381,36 +396,14 @@ defmodule MishkaGervaz.Table.Web.Events do
   def do_handle("set_filter", _params, _state, socket), do: {:noreply, socket}
 
   def do_handle("remove_filter", %{"name" => name}, state, socket) do
-    filter_name = String.to_existing_atom(name)
-    new_filter_values = Map.delete(state.filter_values, filter_name)
-
-    {new_filter_values, cleaned_relation_state} =
-      MishkaGervaz.Helpers.invalidate_dependents(
-        new_filter_values,
-        state.filter_values,
-        state
-      )
-
-    new_relation_state = Map.delete(cleaned_relation_state, filter_name)
-
-    state =
-      %{
-        State.update(state, filter_values: new_filter_values)
-        | relation_filter_state: new_relation_state
-      }
-
-    socket = DataLoader.load_async(socket, state, page: 1, reset: true)
-    socket = apply_hook_result(state, :on_filter, [new_filter_values, socket], socket)
-    {:noreply, socket}
+    case Enum.find(state.static.filters, &(to_string(&1.name) == name)) do
+      %{name: filter_name} -> removed(filter_name, fixed?(state, filter_name), state, socket)
+      nil -> {:noreply, socket}
+    end
   end
 
-  def do_handle("clear_filters", _params, state, socket) do
-    socket =
-      %{State.update(state, filter_values: %{}) | relation_filter_state: %{}}
-      |> then(&DataLoader.load_async(socket, &1, page: 1, reset: true))
-
-    {:noreply, socket}
-  end
+  def do_handle("clear_filters", _params, state, socket),
+    do: {:noreply, cleared(state, socket)}
 
   def do_handle("archive_filter", params, state, socket) do
     status = params["status"] || params["value"]
@@ -789,18 +782,21 @@ defmodule MishkaGervaz.Table.Web.Events do
         name -> String.to_existing_atom(name)
       end
 
-    case State.switch_template(state, template_atom) do
-      {:ok, new_state} ->
-        socket = DataLoader.load_async(socket, new_state, page: 1, reset: true)
-        {:noreply, socket}
-
-      {:error, :template_not_allowed} ->
-        {:noreply, socket}
+    with {:ok, new_state} <- State.switch_template(state, template_atom),
+         new_socket when is_struct(new_socket) <-
+           apply_hook_result(state, :on_template_switch, [template_atom, socket], socket) do
+      {:noreply, DataLoader.load_async(new_socket, new_state, page: 1, reset: true)}
+    else
+      {:halt, halted_socket} -> {:noreply, halted_socket}
+      {:error, :template_not_allowed} -> {:noreply, socket}
     end
   rescue
     ArgumentError ->
       {:noreply, socket}
   end
+
+  def do_handle("load_more_group", %{"group" => group}, state, socket) when is_binary(group),
+    do: {:noreply, DataLoader.load_group(socket, state, sanitize(state, group))}
 
   def do_handle("bulk_action", %{"action" => action_name}, state, socket) do
     action_name = sanitize(state, action_name)
@@ -938,20 +934,62 @@ defmodule MishkaGervaz.Table.Web.Events do
   @doc """
   The filter values of `state` once the filter `name` (its name as a string) takes `value`, as
   `"set_filter"` sets it: an empty value clears it, every other filter keeps what it holds. A name
-  the table has no filter of answers `:error`.
+  the table has no filter of, and a filter the mount fixed (`fixed_filters`), answer `:error`.
   """
   @spec set_filter(State.t(), String.t(), term()) :: {:ok, map()} | :error
   def set_filter(state, name, value) when is_binary(name) do
     case Enum.find(state.static.filters, &(to_string(&1.name) == name)) do
-      nil -> :error
-      filter -> {:ok, set_filter_value(state, filter.name, sanitize(state, value || ""))}
+      nil ->
+        :error
+
+      %{name: filter_name} = filter ->
+        set_unless_fixed(state, filter, fixed?(state, filter_name), value)
     end
   end
+
+  defp set_unless_fixed(_state, _filter, true, _value), do: :error
+
+  defp set_unless_fixed(state, filter, false, value),
+    do: {:ok, set_filter_value(state, filter.name, sanitize(state, value || ""))}
 
   defp set_filter_value(state, name, blank) when blank in [nil, ""],
     do: Map.delete(state.filter_values, name)
 
   defp set_filter_value(state, name, value), do: Map.put(state.filter_values, name, value)
+
+  defp removed(_filter_name, true, _state, socket), do: {:noreply, socket}
+
+  defp removed(filter_name, false, state, socket) do
+    new_filter_values = Map.delete(state.filter_values, filter_name)
+
+    {new_filter_values, cleaned_relation_state} =
+      MishkaGervaz.Helpers.invalidate_dependents(
+        new_filter_values,
+        state.filter_values,
+        state
+      )
+
+    new_relation_state = Map.delete(cleaned_relation_state, filter_name)
+
+    state =
+      %{
+        State.update(state, filter_values: new_filter_values)
+        | relation_filter_state: new_relation_state
+      }
+
+    socket = DataLoader.load_async(socket, state, page: 1, reset: true)
+    socket = apply_hook_result(state, :on_filter, [new_filter_values, socket], socket)
+    {:noreply, socket}
+  end
+
+  defp cleared(state, socket) do
+    filter_values = state.fixed_filters || %{}
+    state = %{State.update(state, filter_values: filter_values) | relation_filter_state: %{}}
+    socket = DataLoader.load_async(socket, state, page: 1, reset: true)
+    apply_hook_result(state, :on_filter, [filter_values, socket], socket)
+  end
+
+  defp fixed?(state, filter_name), do: Map.has_key?(state.fixed_filters || %{}, filter_name)
 
   @spec filtered(map(), State.t(), socket()) :: {:noreply, socket()}
   defp filtered(filter_values, state, socket) do

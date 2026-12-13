@@ -141,13 +141,13 @@ defmodule MishkaGervaz.Form.Web.DefaultsTest do
         language: "en"
       }
 
-      params = %{"title" => "Post", "language" => "fa"}
+      params = %{"title" => "Post", "language" => "ar"}
 
       result = merge_defaults(:create, defaults, params)
 
       assert result["workspace_id"] == "ws-123"
       assert result["site_id"] == "site-1"
-      assert result["language"] == "fa"
+      assert result["language"] == "ar"
     end
   end
 

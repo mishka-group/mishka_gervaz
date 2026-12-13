@@ -7,9 +7,12 @@ defmodule MishkaGervaz.Test.Web.QueueItem do
       All tab, each counted by the default aggregate;
     * `:lane` — segments of North and South after an "Every lane" option, counted by a `counts`
       function that sends the test process `{:lane_counts, query}` and answers
-      `%{"north" => 7, :all => 9}`, standing for an aggregate the resource gives.
+      `%{"north" => 7, :all => 9}`, standing for an aggregate the resource gives;
+    * `:pick` — a `:select` of the status, counted by a two-argument `counts` function that sends
+      the test process `{:pick_counts, query, context}` and answers the count of each status read
+      from the query, with the titles it counted under the extra key `"titles"`.
 
-  `put_counts_target/1` names the process the `:lane` counts are sent to.
+  `put_counts_target/1` names the process the `:lane` and `:pick` counts are sent to.
   """
 
   use Ash.Resource,
@@ -29,6 +32,22 @@ defmodule MishkaGervaz.Test.Web.QueueItem do
     end
 
     %{"north" => 7, :all => 9}
+  end
+
+  @doc false
+  def pick_counts(query, context) do
+    case :persistent_term.get({__MODULE__, :target}, nil) do
+      pid when is_pid(pid) -> send(pid, {:pick_counts, query, context})
+      _none -> :ok
+    end
+
+    %{results: rows} = Ash.read!(query, page: [limit: 100])
+    by_status = Enum.frequencies_by(rows, &to_string(&1.status))
+
+    Map.merge(by_status, %{
+      :all => length(rows),
+      "titles" => rows |> Enum.map(& &1.title) |> Enum.sort()
+    })
   end
 
   mishka_gervaz do
@@ -58,6 +77,12 @@ defmodule MishkaGervaz.Test.Web.QueueItem do
           include_all("Every lane")
           style :segments
           counts(&MishkaGervaz.Test.Web.QueueItem.lane_counts/1)
+        end
+
+        filter :pick, :select do
+          source :status
+          options [{"Open", "open"}, {"Done", "done"}, {"Held", "held"}]
+          counts(&MishkaGervaz.Test.Web.QueueItem.pick_counts/2)
         end
       end
 

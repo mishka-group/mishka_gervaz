@@ -190,7 +190,7 @@ defmodule MishkaGervaz.Table.Templates.Table do
 
           {render_notices_at(assigns, :before_table)}
           <%= if @before_table do %>
-            {render_slot(@before_table)}
+            {render_slot(@before_table, %{state: @state, static: @static, myself: @myself})}
           <% end %>
 
           <Shared.render_load_earlier
@@ -759,6 +759,8 @@ defmodule MishkaGervaz.Table.Templates.Table do
     filtered_row_actions = Shared.non_accordion_actions(assigns.static.row_actions)
 
     row_path = Shared.row_path(assigns.static, assigns.record, assigns.state)
+    row_event = Shared.row_event(assigns.static, assigns.record)
+    opens? = row_path != nil or row_event != nil
 
     assigns =
       assigns
@@ -766,8 +768,10 @@ defmodule MishkaGervaz.Table.Templates.Table do
       |> assign(:is_expanded, is_expanded)
       |> assign(:filtered_row_actions, filtered_row_actions)
       |> assign(:row_path, row_path)
-      |> assign(:above_link, row_path && "relative z-[1]")
-      |> assign(:row_link_label, row_path && row_link_label(assigns))
+      |> assign(:row_event, row_event)
+      |> assign(:opens?, opens?)
+      |> assign(:above_link, opens? && "relative z-[1]")
+      |> assign(:row_link_label, opens? && row_link_label(assigns))
       |> assign(:arrived?, highlight_arrival?(assigns.static, assigns.record))
 
     ~H"""
@@ -782,7 +786,7 @@ defmodule MishkaGervaz.Table.Templates.Table do
       <div class={[
         "gervaz-row grid py-[14px] items-center transition-colors",
         subgrid_class(),
-        @row_path && "relative cursor-pointer",
+        @opens? && "relative cursor-pointer",
         @arrived? && "relative",
         "max-[980px]:relative! max-[640px]:flex! max-[640px]:flex-col! max-[980px]:items-stretch! max-[980px]:gap-[12px] max-[980px]:p-4",
         "min-[641px]:max-[980px]:grid! min-[641px]:max-[980px]:grid-cols-2 min-[641px]:max-[980px]:gap-x-6"
@@ -796,6 +800,15 @@ defmodule MishkaGervaz.Table.Templates.Table do
         >
           <span class="sr-only">{@row_link_label}</span>
         </.link>
+        <button
+          :if={@row_event}
+          type="button"
+          phx-click={JS.push(elem(@row_event, 0), value: elem(@row_event, 1))}
+          data-role="gervaz-row-button"
+          class="absolute inset-0 z-0 cursor-pointer rounded-[inherit] border-0 bg-transparent p-0 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#5b57d6]"
+        >
+          <span class="sr-only">{@row_link_label}</span>
+        </button>
         <span
           :if={@arrived?}
           aria-hidden="true"
@@ -822,7 +835,7 @@ defmodule MishkaGervaz.Table.Templates.Table do
           :if={@show_expand}
           class={[
             "flex items-center max-[980px]:absolute max-[980px]:top-[12px] max-[980px]:end-[12px]",
-            @row_path && "z-[1] min-[980px]:relative"
+            @opens? && "z-[1] min-[980px]:relative"
           ]}
         >
           <button

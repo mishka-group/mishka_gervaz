@@ -1,8 +1,8 @@
 defmodule MishkaGervaz.Table.Templates.BulkConfirmCountTest do
   @moduledoc """
-  `{count}` in a bulk action's `confirm` becomes the number of rows the action runs on: the checked
+  `%{count}` in a bulk action's `confirm` becomes the number of rows the action runs on: the checked
   rows, or with select all the table's total minus the unchecked rows. A table that cannot tell
-  the total leaves `{count}` as written. The bar's label names the same number.
+  the total leaves `%{count}` as written. The bar's label names the same number.
   """
   use ExUnit.Case, async: true
 
@@ -10,7 +10,7 @@ defmodule MishkaGervaz.Table.Templates.BulkConfirmCountTest do
 
   alias MishkaGervaz.Table.Templates.Shared
 
-  @confirm "Delete {count} rows?"
+  @confirm "Delete %{count} rows?"
 
   defp state(extra) do
     Map.merge(
@@ -104,19 +104,19 @@ defmodule MishkaGervaz.Table.Templates.BulkConfirmCountTest do
       assert confirm_of(html) == "Delete 115 rows?"
     end
 
-    test "keeps {count} when select all runs on a total the table does not know" do
+    test "keeps %{count} when select all runs on a total the table does not know" do
       html = render_bar(%{select_all?: true, total_count: 20, has_more?: true})
 
       assert confirm_of(html) == @confirm
     end
 
-    test "fills every {count} of the text" do
-      html = render_bar(%{selected_ids: ids(2)}, "{count} of {count} rows")
+    test "fills every %{count} of the text" do
+      html = render_bar(%{selected_ids: ids(2)}, "%{count} of %{count} rows")
 
       assert confirm_of(html) == "2 of 2 rows"
     end
 
-    test "leaves a confirm with no {count} as written" do
+    test "leaves a confirm with no %{count} as written" do
       assert confirm_of(render_bar(%{selected_ids: ids(2)}, "Sure?")) == "Sure?"
     end
 

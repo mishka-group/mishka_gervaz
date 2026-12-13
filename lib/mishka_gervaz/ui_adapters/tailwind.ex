@@ -50,7 +50,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       resolve_bulk_confirm: 2,
       resolve_label: 1,
       resolve_ui_label: 1,
-      translate_text: 1
+      translate_text: 1,
+      translate_text: 2
     ]
 
   @disabled_class "cursor-not-allowed bg-[#f6f5f2] text-[#8a877f]"
@@ -623,17 +624,20 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   Focusing the input, by Tab or a click, selects its text, so typing replaces the picked label
   instead of adding to it; a click that only moves the caret inside an input that already has the
   focus keeps it. The picked value stays until another option is chosen, and a list closed without
-  a pick draws the box anew with the picked label. An input marked `data-free-text` keeps its text
-  unselected.
+  a pick, by Escape, a click away or Tab, draws the box anew with the picked label, or empty with
+  no pick: the input carries the label as `data-label` (a `multi_select/1`'s is always empty), and
+  the hook writes it back into the box as it closes the list, because LiveView keeps the typed text
+  of an input that still has the focus, as it does after Escape. An input marked `data-free-text`
+  keeps its text, and its text unselected.
 
   The combobox and the form's calendar carry the same hook, so Escape closes just their list (a
   modal around the form stays open) and Tab out of them closes it.
 
-  Inside a panel's body (`data-role="gervaz-panel-body"`: a drawer, sheet or window) the open list
-  takes its place in the body's flow, at most 15rem tall, so it never hangs past the body over the
-  panel's sticky buttons, and the hook scrolls the body just enough to show it as it opens, above
-  those buttons (the body's scroll padding); elsewhere it floats over what is below. A
-  `multi_select/1`'s new chip is scrolled into view the same way.
+  The open list floats over what is below it, so the fields under it never move. Inside a panel's
+  body (`data-role="gervaz-panel-body"`: a drawer, sheet or window) it is at most 15rem tall and
+  stands at the level of the body's sticky buttons (`z-[1]`), which come after it and so stay over
+  it, and the hook scrolls the body just enough to show it as it opens, above those buttons (the
+  body's scroll padding). A `multi_select/1`'s new chip is scrolled into view the same way.
 
   The input's `:debounce` holds only while the list is shut. With the list open each keyup searches
   at once, because a keyup still waiting on the debounce is sent when a press on an option blurs the
@@ -739,6 +743,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           dir={icon_dir(@icon, "auto")}
           name={"_search_#{@filter_name}"}
           value={if(@search_term not in [nil, ""], do: @search_term, else: @display_label || "")}
+          data-label={@display_label || ""}
           placeholder={@placeholder}
           class={[
             @class,
@@ -785,7 +790,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       <div
         :if={@dropdown_open? && !@disabled}
         data-role="gervaz-relation-list"
-        class="absolute z-50 mt-1 max-h-80 w-full overflow-x-hidden overflow-y-auto rounded-[11px] border border-[#ecebe6] bg-white shadow-[0_10px_30px_-12px_rgba(30,28,24,0.25)] in-data-[role=gervaz-panel-body]:static in-data-[role=gervaz-panel-body]:max-h-60"
+        class="absolute z-50 mt-1 max-h-80 w-full overflow-x-hidden overflow-y-auto rounded-[11px] border border-[#ecebe6] bg-white shadow-[0_10px_30px_-12px_rgba(30,28,24,0.25)] in-data-[role=gervaz-panel-body]:z-[1] in-data-[role=gervaz-panel-body]:max-h-60"
         phx-window-keydown="relation_close_dropdown"
         phx-key="Escape"
         phx-value-filter={@filter_name}
@@ -880,8 +885,16 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
             this.picked = count;
           };
 
+          // A list closed without a pick puts back the picked label (`data-label`, empty when
+          // nothing is picked): LiveView keeps a focused input's typed text through the redraw.
+          const restore = () => {
+            const input = this.el.querySelector("input[role=combobox]");
+            if (input && "label" in input.dataset && !("freeText" in input.dataset)) input.value = input.dataset.label;
+          };
+
           const closes = () => {
             this.opening = false;
+            restore();
             this.js().exec(this.el.dataset.close);
           };
 
@@ -890,6 +903,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
             const bound = this.el.querySelector("[data-role=gervaz-relation-list]")?.getAttribute("phx-window-keydown");
             if (bound?.startsWith("[")) {
               this.opening = false;
+              restore();
               this.js().exec(bound);
             } else {
               closes();
@@ -1033,8 +1047,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   The trigger carries `aria-expanded`, `"true"` while the list is open. A click outside closes the
   list through `phx-click-away`, and the `.SearchSelect` hook closes it on Escape. `:empty_text`
   is the line an empty list reads, and `:no_match_text` the line it reads while `:search_term`
-  holds text, as `search_select/1` says. Inside a panel's body the open list
-  takes its place in the body's flow, as `search_select/1` says.
+  holds text, as `search_select/1` says. The open list floats over what is below it, inside a
+  panel's body too, as `search_select/1` says.
   """
   @impl true
   def load_more_select(assigns) do
@@ -1120,7 +1134,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       <div
         :if={@dropdown_open?}
         data-role="gervaz-relation-list"
-        class="absolute z-50 mt-1 max-h-80 w-full overflow-x-hidden overflow-y-auto rounded-[11px] border border-[#ecebe6] bg-white shadow-[0_10px_30px_-12px_rgba(30,28,24,0.25)] in-data-[role=gervaz-panel-body]:static in-data-[role=gervaz-panel-body]:max-h-60"
+        class="absolute z-50 mt-1 max-h-80 w-full overflow-x-hidden overflow-y-auto rounded-[11px] border border-[#ecebe6] bg-white shadow-[0_10px_30px_-12px_rgba(30,28,24,0.25)] in-data-[role=gervaz-panel-body]:z-[1] in-data-[role=gervaz-panel-body]:max-h-60"
       >
         <div :if={@display_options == []} class="px-3 py-2 text-[12.5px] font-medium text-[#a8a5a0]">
           {@empty_text}
@@ -1190,9 +1204,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   empty list reads, and `:no_match_text` the line it reads while a search matches nothing, as
   `search_select/1` says. While `:search_term` holds text, a picked option is listed only when the
   search found it or its label holds that text, so a search that matches nothing reads
-  `:no_match_text`; the chips still show every pick. Inside a panel's body the open list
-  takes its place in the body's flow, and the list as it opens and a new chip are scrolled into
-  view, as `search_select/1` says.
+  `:no_match_text`; the chips still show every pick. The open list floats over what is below it,
+  inside a panel's body too, and there the list as it opens and a new chip are scrolled into view,
+  as `search_select/1` says.
   """
   @impl true
   def multi_select(assigns) do
@@ -1253,6 +1267,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           dir={icon_dir(@icon, "auto")}
           name={"_search_#{@filter_name}"}
           value={@search_term || ""}
+          data-label=""
           placeholder={@placeholder}
           class={[@class, @icon && "ps-9 [unicode-bidi:plaintext]", "w-full"]}
           role="combobox"
@@ -1307,7 +1322,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       <div
         :if={@dropdown_open?}
         data-role="gervaz-relation-list"
-        class="absolute z-50 mt-1 max-h-80 w-full overflow-x-hidden overflow-y-auto rounded-[11px] border border-[#ecebe6] bg-white shadow-[0_10px_30px_-12px_rgba(30,28,24,0.25)] in-data-[role=gervaz-panel-body]:static in-data-[role=gervaz-panel-body]:max-h-60"
+        class="absolute z-50 mt-1 max-h-80 w-full overflow-x-hidden overflow-y-auto rounded-[11px] border border-[#ecebe6] bg-white shadow-[0_10px_30px_-12px_rgba(30,28,24,0.25)] in-data-[role=gervaz-panel-body]:z-[1] in-data-[role=gervaz-panel-body]:max-h-60"
         phx-window-keydown={close_list(@myself, @filter_name, @id)}
         phx-key="Escape"
       >
@@ -1535,6 +1550,55 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         value={Phoenix.HTML.Form.normalize_value("datetime-local", @value)}
         min={@min}
         max={@max}
+        step={@step}
+        disabled={@disabled}
+        readonly={@readonly}
+        class={[
+          @class,
+          @icon && "ps-9",
+          @value in [nil, ""] && "text-[#a8a5a0]",
+          (@disabled || @readonly) && disabled_class()
+        ]}
+      />
+    </div>
+    """
+  end
+
+  @doc """
+  A time of day input: the browser's time input, as a form's `:time` field draws it.
+
+  ## Assigns
+    * `:name`, `:value`, `:id` - the input's attributes; `:value` is the hours and minutes
+      (`"22:00"`, `MishkaGervaz.Form.Types.Field.Time.shown/1`)
+    * `:step` - the minutes between the times it offers
+    * `:icon` - an icon inside the input's leading edge
+    * `:disabled`, `:readonly` - switch the input off
+    * `:class` - replaces the input's classes
+  """
+  @impl true
+  def time_input(assigns) do
+    assigns =
+      assigns
+      |> assign_new(:class, fn -> input_class(assigns[:search] == true) end)
+      |> assign_new(:icon, fn -> nil end)
+      |> assign_new(:disabled, fn -> false end)
+      |> assign_new(:readonly, fn -> false end)
+      |> assign_new(:id, fn -> nil end)
+      |> assign_new(:value, fn -> nil end)
+      |> assign(:step, assigns[:step] && assigns[:step] * 60)
+
+    ~H"""
+    <div class="relative">
+      <.render_icon
+        :if={@icon}
+        name={@icon}
+        class="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#a8a5a0]"
+      />
+      <input
+        type="time"
+        id={@id}
+        name={@name}
+        value={@value}
         step={@step}
         disabled={@disabled}
         readonly={@readonly}
@@ -2269,7 +2333,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     * `:empty` - Text shown when there are no chips (default `"—"`)
 
   A chip is a string, or a map for a chip that looks unlike its neighbours:
-  `%{label: "FA", class: "…", title: "…"}` — `:class` replaces `:badge_class` for that chip alone,
+  `%{label: "AR", class: "…", title: "…"}` — `:class` replaces `:badge_class` for that chip alone,
   `:title` becomes its tooltip, and both may be left out.
   """
   @tags_default_badge "inline-block max-w-full truncate align-middle rounded-[7px] border border-[#d6e3f5] bg-[#eaf1fb] px-2 py-[3px] font-['Space_Grotesk'] text-[10.5px] font-semibold text-[#3a6cb5]"
@@ -2679,7 +2743,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     * `:action` - The action map
     * `:myself` - LiveComponent target
     * `:count` - The number of rows the action runs on, or `nil` when the table cannot tell.
-      `{count}` in the action's `confirm` becomes this number.
+      The `%{count}` placeholder in the action's `confirm` becomes this number.
 
   A `confirm` that is a question (a keyword list, see `MishkaGervaz.Question`) makes the press send
   `"ask"` with the action, and the table asks it in its question window before the action runs.
@@ -2836,7 +2900,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     * `:total_pages` - Total pages
     * `:total_count` - Total record count
     * `:show_total` - Whether to show total info
-    * `:page_info_format` - Format string for page info
+    * `:page_info_format` - The page info message, untranslated: it is translated here with
+      `%{page}`, `%{total}` and `%{count}` as its bindings
     * `:inner_block` - Slot for pagination buttons
   """
   @pagination_nav "h-9 rounded-[9px] border border-[#ecebe6] bg-white px-3.5 text-[12px] " <>
@@ -2851,7 +2916,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       assigns
       |> assign_new(:show_total, fn -> true end)
       |> assign_new(:page_info_format, fn ->
-        dgettext("mishka_gervaz", "Page {page} of {total}")
+        dgettext_noop("mishka_gervaz", "Page %{page} of %{total}")
       end)
 
     ~H"""
@@ -3192,7 +3257,10 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     * `:field_name` - the input's id, used as the label's `for`; leave it out for a control that is
       not one labelable element, and name the control with `:label_id` instead
     * `:label_id` - the label's own id, for a control that names itself with `aria-labelledby`
-    * `:errors` - error messages, rendered below the input
+    * `:errors` - error messages, rendered below the input; a field in error rings its input red
+    * `:group` - true when the control is a group of inputs (a key map, a key list, nested rows,
+      cards); its error is said below it and no ring is drawn round the whole group, since each
+      input of the group with an error of its own is ringed by itself
     * `:description` - help text, rendered below the errors
     * `:class` - the wrapper's classes (`flex flex-col gap-[7px]`)
     * `:label_class` - the label's classes (`block text-[10.5px] font-bold text-[#8a877f]`); the
@@ -3213,6 +3281,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:label_id, fn -> nil end)
       |> assign_new(:required, fn -> false end)
       |> assign_new(:errors, fn -> [] end)
+      |> assign_new(:group, fn -> false end)
       |> assign_new(:description, fn -> nil end)
       |> assign_new(:class, fn -> "flex flex-col gap-[7px]" end)
       |> assign_new(:label_class, fn -> "block text-[10.5px] font-bold text-[#8a877f]" end)
@@ -3222,7 +3291,11 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       end)
 
     has_errors = assigns.errors != []
-    assigns = assign(assigns, :has_errors, has_errors)
+
+    assigns =
+      assigns
+      |> assign(:has_errors, has_errors)
+      |> assign(:ringed, has_errors and not assigns.group)
 
     ~H"""
     <div class={@class}>
@@ -3238,7 +3311,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       <div
         data-invalid={@has_errors && "true"}
         class={[
-          @has_errors &&
+          @ringed &&
             "rounded-[11px] ring-1 ring-[#f0dcd8] [&_[data-role=gervaz-input-units]]:border-[#c0392b]!"
         ]}
       >
@@ -3271,6 +3344,10 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
   A collapsible group keeps the reader's open or closed choice while the form redraws: its
   `<details>` ignores the server's `open` attribute once mounted (`Phoenix.LiveView.JS.ignore_attributes/1`).
+
+  A collapsible group with no label draws no summary to press (the summary is hidden), so the group
+  is opened and closed by something else, such as a button running
+  `Phoenix.LiveView.JS.toggle_attribute({"open", ""}, to: "[data-group=name] details")`.
   """
   @impl true
   def field_group(assigns) do
@@ -3291,13 +3368,19 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     <fieldset class={["min-w-0", @class]}>
       <%= if @collapsible do %>
         <details open={!@collapsed} phx-mounted={JS.ignore_attributes("open")}>
-          <summary class="cursor-pointer select-none px-2 text-[13px] font-bold text-[#17161a]">
+          <summary
+            class={[
+              "cursor-pointer select-none px-2 text-[13px] font-bold text-[#17161a]",
+              !@label && "hidden"
+            ]}
+            data-role={!@label && "gervaz-group-headless"}
+          >
             {@label}
           </summary>
           <p :if={@description} class="mt-1 text-[12px] font-medium text-[#8a877f]">
             {@description}
           </p>
-          <div class="mt-4 space-y-4">
+          <div class={[(@label || @description) && "mt-4", "space-y-4"]}>
             {render_slot(@inner_block)}
           </div>
         </details>
@@ -4213,14 +4296,21 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   closes it on Escape and Tab out, and moves a highlight through it with ArrowDown and ArrowUp;
   Enter picks the highlighted option, and with none highlighted submits the form as usual, so a
   typed value is never swapped for the first option.
+
+  A typed value that is not one of the options narrows the list to the options whose label or
+  value holds it, case aside, and the list shows at most `limit` options (50 by default) with a
+  line that says how many more there are, so a long list stays short and is found by typing.
   """
   @impl true
   def combobox(assigns) do
     normalized = normalize_options(assigns[:options] || [])
+    {shown, more} = narrowed(normalized, shown_value(assigns[:value]), assigns[:limit] || 50)
 
     assigns =
       assigns
-      |> assign(:options, normalized)
+      |> assign(:options, shown)
+      |> assign(:more, more)
+      |> assign(:no_match?, shown == [] and normalized != [])
       |> assign_new(:class, fn ->
         "h-[42px] w-full rounded-[11px] border border-[#ecebe6] bg-white px-[13px] text-[12.5px] font-medium text-[#3a382f] outline-none transition-shadow focus:border-[#c3c1f0] focus:shadow-[0_0_0_3px_rgba(91,87,214,0.1)] w-full"
       end)
@@ -4306,10 +4396,49 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
             {label}
           </button>
         <% end %>
+        <p
+          :if={@more > 0}
+          data-role="gervaz-combobox-more"
+          class="m-0 px-3 py-2 text-[11.5px] font-medium text-[#8a877f]"
+        >
+          {dngettext(
+            "mishka_gervaz",
+            "1 more: type to narrow the list",
+            "%{count} more: type to narrow the list",
+            @more
+          )}
+        </p>
+        <p
+          :if={@no_match?}
+          data-role="gervaz-combobox-none"
+          class="m-0 px-3 py-2 text-[11.5px] font-medium text-[#8a877f]"
+        >
+          {dgettext("mishka_gervaz", "Nothing in the list holds it: what you typed is kept.")}
+        </p>
       </div>
     </div>
     """
   end
+
+  # The options a typed `value` leaves: all of them while it is empty or one of them, else those
+  # whose label or value holds it, case aside; at most `limit`, and how many more there are.
+  defp narrowed(options, value, limit) do
+    value = to_string(value)
+    typed = value |> String.trim() |> String.downcase()
+
+    kept =
+      case typed == "" or List.keymember?(options, value, 1) do
+        true -> options
+        false -> Enum.filter(options, &holds?(&1, typed))
+      end
+
+    {Enum.take(kept, limit), max(length(kept) - limit, 0)}
+  end
+
+  defp holds?({label, value}, typed),
+    do:
+      String.contains?(String.downcase(label), typed) or
+        String.contains?(String.downcase(value), typed)
 
   defp calendar(assigns) do
     {day, {hour, minute}} = DateTimeField.parts(assigns[:value])
@@ -4813,12 +4942,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     |> Shared.uncheck_all(scope)
   end
 
-  defp format_page_info(format, page, total_pages, total_count) do
-    format
-    |> String.replace("{page}", to_string(page))
-    |> String.replace("{total}", to_string(total_pages || "?"))
-    |> String.replace("{count}", to_string(total_count || ""))
-  end
+  defp format_page_info(format, page, total_pages, total_count),
+    do: translate_text(format, page: page, total: total_pages || "?", count: total_count || "")
 
   defp step_circle_class(:completed, _current),
     do: "border-[#5b57d6] bg-[#5b57d6] text-white"

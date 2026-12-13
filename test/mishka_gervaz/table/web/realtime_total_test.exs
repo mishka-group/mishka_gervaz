@@ -1123,14 +1123,14 @@ defmodule MishkaGervaz.Table.Web.RealtimeTotalTest do
         |> loaded(master_user(), 2)
         |> with_hooks(%{on_load: fn query, _state -> {:cont, tell_locale.(query)} end})
 
-      Gettext.put_locale(MishkaGervaz.Test.Gettext, "fa")
+      Gettext.put_locale(MishkaGervaz.Test.Gettext, "ar")
       socket = state |> socket() |> connected()
 
       DataLoader.load_async(socket, state)
-      assert_receive {:read_locale, "fa"}
+      assert_receive {:read_locale, "ar"}
 
       DataLoader.refresh_total(socket)
-      assert_receive {:read_locale, "fa"}
+      assert_receive {:read_locale, "ar"}
     end
   end
 end

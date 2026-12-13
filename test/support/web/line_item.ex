@@ -2,8 +2,9 @@ defmodule MishkaGervaz.Test.Web.LineItem do
   @moduledoc """
   The resource of `MishkaGervaz.Test.Web.FilterPageLive`: lines of a log keyed by `seq`, not `id`,
   which the page lists itself. Its table declares only filters: a search, a select, a select only a
-  master sees, a `:tabs` filter that counts nothing, and two the filter bar leaves out because they
-  read rows of their own: a `:relation` filter and a `:tabs` filter that counts its options.
+  master sees, a `:tabs` filter that counts nothing, a searchable `:relation` filter that reads its
+  own options two at a time, and two the filter bar leaves out because they need the table's read:
+  a `:static` `:relation` filter and a `:tabs` filter that counts its options.
   """
 
   use Ash.Resource,
@@ -50,6 +51,16 @@ defmodule MishkaGervaz.Test.Web.LineItem do
           resource MishkaGervaz.Test.Web.GatedItem
           display_field :title
           load_action :read
+        end
+
+        filter :item, :relation do
+          resource MishkaGervaz.Test.Web.GatedItem
+          mode :search
+          display_field :title
+          search_field :title
+          min_chars 1
+          page_size 2
+          load_action :master_read
         end
       end
     end

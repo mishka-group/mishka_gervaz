@@ -17,7 +17,7 @@ defmodule MishkaGervaz.Table.Web.DataLoader.RelationLoader do
 
       filter :language, :relation do
         mode :search_multi
-        options fn -> [{"EN", "en"}, {"FA", "fa"}] end
+        options fn -> [{"EN", "en"}, {"AR", "ar"}] end
       end
 
   ## Usage

@@ -181,6 +181,80 @@ defmodule MishkaGervaz.Table.Web.TabsFilterLiveTest do
     refute has_element?(view, ~s|[phx-click="remove_filter"][phx-value-name="status"]|)
   end
 
+  describe "a :select filter with a counts function" do
+    defp tile?(view, value, count),
+      do: has_element?(view, "#tile-#{value}", ~r/^\s*#{value} #{count}\s*$/)
+
+    test "is counted after the rows load, with the context an apply function gets" do
+      view = open()
+
+      assert_received {:pick_counts, %Ash.Query{resource: QueueItem}, context}
+      assert context.current_user == @master
+      assert context.filter_values == %{}
+      assert tile?(view, "open", 2)
+      assert tile?(view, "done", 1)
+      assert tile?(view, "held", 1)
+    end
+
+    test "keeps the other facts the function hands back beside the counts" do
+      view = open()
+
+      assert has_element?(view, "#tile-titles", "alpha held,alpha open,beta open,gamma done")
+    end
+
+    test "a tile press filters the rows and keeps every tile's count", %{rows: rows} do
+      [alpha_open, _beta_open, gamma_done, _alpha_held] = rows
+      view = open()
+
+      view |> element("#tile-done") |> render_click()
+      render_async(view)
+      render_async(view)
+
+      assert has_element?(view, "#tile-done[aria-pressed=true]")
+      assert has_element?(view, row(gamma_done))
+      refute has_element?(view, row(alpha_open))
+      assert tile?(view, "open", 2)
+      assert tile?(view, "done", 1)
+
+      view |> element("#tile-done") |> render_click()
+      render_async(view)
+      render_async(view)
+
+      assert has_element?(view, "#tile-done[aria-pressed=false]")
+      assert has_element?(view, row(alpha_open))
+    end
+
+    test "recount/1 counts again without reading the rows" do
+      view = open()
+      assert_received {:pick_counts, _query, _context}
+
+      {_row, _unsent} =
+        Ash.create!(QueueItem, %{title: "delta done", status: :done}, return_notifications?: true)
+
+      render(view)
+      refute tile?(view, "done", 2)
+
+      send(view.pid, :recount)
+      render(view)
+      render_async(view)
+
+      assert_received {:pick_counts, _query, _context}
+      assert tile?(view, "done", 2)
+    end
+
+    test "its counts follow the table's other filters, not its own value" do
+      view = open()
+
+      choose(view, %{"search" => "alpha", "pick" => "held"})
+
+      assert_receive {:pick_counts, _query, %{filter_values: values}}
+      refute Map.has_key?(values, :pick)
+      assert tile?(view, "open", 1)
+      assert tile?(view, "held", 1)
+      assert tile?(view, "done", 0)
+    end
+  end
+
   describe "DataLoader.load_filter_counts/1" do
     test "counts every counted :tabs filter, without its own value" do
       state =
@@ -188,9 +262,24 @@ defmodule MishkaGervaz.Table.Web.TabsFilterLiveTest do
         |> State.init(QueueItem, @master)
         |> State.update(filter_values: %{status: "done"})
 
-      assert %{status: status, lane: lane} = DataLoader.load_filter_counts(state)
+      assert %{status: status, lane: lane, pick: pick} = DataLoader.load_filter_counts(state)
       assert status == %{"" => 4, "open" => 2, "done" => 1, "held" => 1}
       assert lane == %{"" => 9, "north" => 7}
+      assert %{"" => 1, "done" => 1} = pick
+    end
+
+    test "a :select filter with no counts function is not counted" do
+      state = State.init("queue", QueueItem, @master)
+
+      filters =
+        Enum.map(state.static.filters, fn
+          %{name: :pick} = filter -> Map.put(filter, :counts, true)
+          filter -> filter
+        end)
+
+      state = %{state | static: %{state.static | filters: filters}}
+
+      refute Map.has_key?(DataLoader.load_filter_counts(state), :pick)
     end
 
     test "a filter with counts false is not counted" do

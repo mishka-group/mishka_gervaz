@@ -43,7 +43,7 @@ defmodule MishkaGervaz.Table.Verifiers.ValidateBulkActions do
       Example:
         bulk_actions do
           action :delete do
-            confirm "Delete {count} items?"
+            confirm "Delete %{count} items?"
             event :bulk_delete
           end
         end

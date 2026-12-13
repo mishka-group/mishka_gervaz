@@ -417,7 +417,7 @@ defmodule MishkaGervaz.Table.ComplexDslTest do
     test "bulk_delete action has correct properties" do
       actions = ResourceInfo.table_bulk_actions(ComplexTestResource)
       action = Enum.find(actions, &(&1.name == :bulk_delete))
-      assert action.confirm == "Delete {count} selected posts?"
+      assert action.confirm == "Delete %{count} selected posts?"
       assert action.event == :bulk_delete
       assert is_function(action.payload, 1)
       assert action.restricted == true

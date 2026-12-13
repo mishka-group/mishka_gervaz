@@ -40,11 +40,13 @@ defmodule MishkaGervaz.Table.Dsl.Row do
   @row_schema [
     event: [
       type: :string,
-      doc: "Event name triggered on row click."
+      doc:
+        "The event the whole row sends to the LiveView that mounts the table when it is pressed. The default table template draws it as a button over the row, reached with Tab and pressed with Enter; the row's checkbox, caret and actions stay above it. A row with a `path` opens its path instead."
     ],
     payload: [
       type: {:or, [{:fun, 1}, :map]},
-      doc: "Payload for row click. Map or `fn record -> map`."
+      doc:
+        "The values the row's `event` sends: a map, or `fn record -> map end`. `%{id: record.id}` when left out."
     ],
     path: [
       type: {:or, [{:fun, 1}, {:fun, 2}]},

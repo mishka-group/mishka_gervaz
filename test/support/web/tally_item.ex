@@ -75,7 +75,8 @@ defmodule MishkaGervaz.Test.Web.TallyItem do
   changes under `tally_item:*`, `tally_item:changed` among them, and, with `also`, the marks of
   `MishkaGervaz.Test.Web.TallyMark`, each of which reads the row of its `item_id` again if shown,
   and the badges of `MishkaGervaz.Test.Web.TallyBadge` with `slide_in true`, each of which reads
-  the row of its `item_id` whether shown or not.
+  the row of its `item_id` whether shown or not. Its `on_realtime` tells the page of each
+  notification the table is handed (`{:tally_realtime, id}`).
   """
 
   use Ash.Resource,
@@ -121,6 +122,13 @@ defmodule MishkaGervaz.Test.Web.TallyItem do
         enabled true
         mode :bidirectional
         params [:filters, :search]
+      end
+
+      hooks do
+        on_realtime fn notification, socket ->
+          send(self(), {:tally_realtime, notification.data.id})
+          {:cont, socket}
+        end
       end
     end
   end

@@ -4,21 +4,21 @@ defmodule MishkaGervaz.Test.Gettext do
   environment.
 
   It reads MishkaGervaz's English templates in `priv/gettext` and has no translation file of its
-  own. For the locale `"fa"` it translates in code: a message the templates do not translate is
-  returned interpolated and prefixed with `"[fa:<domain>] "`, `<domain>` being the Gettext domain
+  own. For the locale `"ar"` it translates in code: a message the templates do not translate is
+  returned interpolated and prefixed with `"[ar:<domain>] "`, `<domain>` being the Gettext domain
   that was asked, so a test reads which backend, locale and domain answered. A plural message is
   prefixed the same way, after Gettext picks its singular or plural form. A message with a
   `%{key}` placeholder its bindings do not fill gives `{:missing_bindings, ...}` as the default
   backend does. Any other locale is answered as the default backend answers it.
 
-      Gettext.put_locale(MishkaGervaz.Test.Gettext, "fa")
+      Gettext.put_locale(MishkaGervaz.Test.Gettext, "ar")
       Gettext.dgettext(MishkaGervaz.Test.Gettext, "errors", "is required")
-      #=> "[fa:errors] is required"
+      #=> "[ar:errors] is required"
   """
 
   use Gettext.Backend, otp_app: :mishka_gervaz, priv: "priv/gettext"
 
-  @locale "fa"
+  @locale "ar"
 
   def handle_missing_translation(@locale, domain, msgctxt, msgid, bindings) do
     @locale

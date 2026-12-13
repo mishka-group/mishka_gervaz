@@ -39,12 +39,12 @@ defmodule MishkaGervaz.Types.Column.TagsTest do
     test "wears its own class and tooltip, and its label as the text" do
       html =
         render(%{
-          dependencies: [%{label: "FA", class: "chip-fa", title: "FA — missing"}, "plain"]
+          dependencies: [%{label: "AR", class: "chip-ar", title: "AR — missing"}, "plain"]
         })
 
-      assert html =~ ~s(class="chip-fa")
-      assert html =~ ~s(title="FA — missing")
-      assert html =~ ">FA<"
+      assert html =~ ~s(class="chip-ar")
+      assert html =~ ~s(title="AR — missing")
+      assert html =~ ">AR<"
       refute html =~ "%{"
     end
 
@@ -56,7 +56,7 @@ defmodule MishkaGervaz.Types.Column.TagsTest do
     end
 
     test "counts toward +N like any other chip" do
-      chips = for code <- ~w(en fa fr de), do: %{label: String.upcase(code)}
+      chips = for code <- ~w(en ar fr de), do: %{label: String.upcase(code)}
 
       html = render(%{dependencies: chips}, column(%{max_items: 3}))
 

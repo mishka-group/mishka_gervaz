@@ -2,7 +2,7 @@ defmodule MishkaGervaz.TranslateTextTest do
   @moduledoc """
   A string a resource's DSL holds is translated when it is drawn, in the caller's locale, through
   the `:gettext_backend` and the `mishka_gervaz` domain. `MishkaGervaz.Test.Gettext` translates the
-  locale `"fa"` in code, prefixing the string with `"[fa:mishka_gervaz] "`, and gives any other
+  locale `"ar"` in code, prefixing the string with `"[ar:mishka_gervaz] "`, and gives any other
   locale's string back as it is, so a string that carries the prefix went through the configured
   backend, in the domain, in the caller's locale. The doctests run in the default locale and read
   the strings as they are.
@@ -13,7 +13,7 @@ defmodule MishkaGervaz.TranslateTextTest do
   alias MishkaGervaz.Messages
 
   @backend MishkaGervaz.Test.Gettext
-  @fa "[fa:mishka_gervaz] "
+  @ar "[ar:mishka_gervaz] "
 
   doctest MishkaGervaz.Messages, only: [translate_text: 1]
 
@@ -34,16 +34,16 @@ defmodule MishkaGervaz.TranslateTextTest do
       action_loading_label: 1
     ]
 
-  defp persian(_context) do
-    Gettext.put_locale(@backend, "fa")
+  defp arabic(_context) do
+    Gettext.put_locale(@backend, "ar")
     :ok
   end
 
   describe "Messages.translate_text/1" do
-    setup :persian
+    setup :arabic
 
     test "translates a binary in the caller's locale" do
-      assert Messages.translate_text("Heading") == @fa <> "Heading"
+      assert Messages.translate_text("Heading") == @ar <> "Heading"
     end
 
     test "gives the string back when the locale has no message for it" do
@@ -66,7 +66,7 @@ defmodule MishkaGervaz.TranslateTextTest do
         end)
 
       assert Task.await(task) == "Heading"
-      assert Messages.translate_text("Heading") == @fa <> "Heading"
+      assert Messages.translate_text("Heading") == @ar <> "Heading"
     end
 
     test "leaves nil, an empty string and anything that is not a binary alone" do
@@ -85,10 +85,10 @@ defmodule MishkaGervaz.TranslateTextTest do
   end
 
   describe "Helpers.resolve_label/1" do
-    setup :persian
+    setup :arabic
 
     test "translates a string" do
-      assert Helpers.resolve_label("Heading") == @fa <> "Heading"
+      assert Helpers.resolve_label("Heading") == @ar <> "Heading"
     end
 
     test "calls a function and returns what it returned" do
@@ -96,7 +96,7 @@ defmodule MishkaGervaz.TranslateTextTest do
 
       assert Helpers.resolve_label(fn ->
                Gettext.dgettext(@backend, "mishka_gervaz", "Heading")
-             end) == @fa <> "Heading"
+             end) == @ar <> "Heading"
     end
 
     test "keeps nil" do
@@ -111,11 +111,11 @@ defmodule MishkaGervaz.TranslateTextTest do
   end
 
   describe "Helpers.resolve_confirm/2" do
-    setup :persian
+    setup :arabic
 
     test "translates a string" do
       assert Helpers.resolve_confirm("Delete this draft?", %{id: 1}) ==
-               @fa <> "Delete this draft?"
+               @ar <> "Delete this draft?"
     end
 
     test "calls a function with the record and returns what it returned" do
@@ -129,14 +129,14 @@ defmodule MishkaGervaz.TranslateTextTest do
   end
 
   describe "Helpers.resolve_ui_label/1 and get_ui_label/1" do
-    setup :persian
+    setup :arabic
 
     test "translate a ui label that is a string, whether the ui is a map or a struct" do
-      assert Helpers.resolve_ui_label(%{ui: %{label: "Heading"}}) == @fa <> "Heading"
+      assert Helpers.resolve_ui_label(%{ui: %{label: "Heading"}}) == @ar <> "Heading"
 
       assert Helpers.resolve_ui_label(%{
                ui: %MishkaGervaz.Table.Entities.Column.Ui{label: "Heading"}
-             }) == @fa <> "Heading"
+             }) == @ar <> "Heading"
     end
 
     test "call a ui label that is a function and return what it returned" do
@@ -144,17 +144,17 @@ defmodule MishkaGervaz.TranslateTextTest do
     end
 
     test "translate the humanized name when there is no ui label" do
-      assert Helpers.get_ui_label(%{name: :title}) == @fa <> "Title"
-      assert Helpers.get_ui_label(%{name: :created_at}) == @fa <> "Created At"
-      assert Helpers.get_ui_label(%{ui: nil, name: :title}) == @fa <> "Title"
+      assert Helpers.get_ui_label(%{name: :title}) == @ar <> "Title"
+      assert Helpers.get_ui_label(%{name: :created_at}) == @ar <> "Created At"
+      assert Helpers.get_ui_label(%{ui: nil, name: :title}) == @ar <> "Title"
     end
   end
 
   describe "Helpers.resolve_dynamic/2" do
-    setup :persian
+    setup :arabic
 
     test "translates a string, calls a function and keeps nil" do
-      assert Helpers.resolve_dynamic("Heading", %{}) == @fa <> "Heading"
+      assert Helpers.resolve_dynamic("Heading", %{}) == @ar <> "Heading"
       assert Helpers.resolve_dynamic(fn -> "Heading" end, %{}) == "Heading"
 
       assert Helpers.resolve_dynamic(fn state -> state.title end, %{title: "Heading"}) ==
@@ -165,38 +165,38 @@ defmodule MishkaGervaz.TranslateTextTest do
   end
 
   describe "Helpers.action_label/1" do
-    setup :persian
+    setup :arabic
 
     test "is the ui label, translated" do
-      assert Helpers.action_label(%{name: :publish, ui: %{label: "Heading"}}) == @fa <> "Heading"
+      assert Helpers.action_label(%{name: :publish, ui: %{label: "Heading"}}) == @ar <> "Heading"
     end
 
     test "is the humanized name, translated, when the action has no label" do
-      assert Helpers.action_label(%{name: :publish, ui: nil}) == @fa <> "Publish"
-      assert Helpers.action_label(%{name: :mark_done, ui: %{label: nil}}) == @fa <> "Mark Done"
+      assert Helpers.action_label(%{name: :publish, ui: nil}) == @ar <> "Publish"
+      assert Helpers.action_label(%{name: :mark_done, ui: %{label: nil}}) == @ar <> "Mark Done"
     end
   end
 
   describe "Helpers.translate_options/1" do
-    setup :persian
+    setup :arabic
 
     test "translates the label of a {label, value} option and never the value" do
       assert Helpers.translate_options([{"Draft", :draft}, {"Heading", "Heading"}]) ==
-               [{@fa <> "Draft", :draft}, {@fa <> "Heading", "Heading"}]
+               [{@ar <> "Draft", :draft}, {@ar <> "Heading", "Heading"}]
     end
 
     test "translates the humanized label of a bare value and of a keyword option" do
       assert Helpers.translate_options([:published, [label: "Small", value: "s"], "Large"]) ==
                [
-                 {@fa <> "Published", "published"},
-                 {@fa <> "Small", "s"},
-                 {@fa <> "Large", "Large"}
+                 {@ar <> "Published", "published"},
+                 {@ar <> "Small", "s"},
+                 {@ar <> "Large", "Large"}
                ]
     end
 
     test "translates the label of a group and the options inside it" do
       assert Helpers.translate_options([{"Basic", [{"Draft", :draft}]}]) ==
-               [{@fa <> "Basic", [{@fa <> "Draft", :draft}]}]
+               [{@ar <> "Basic", [{@ar <> "Draft", :draft}]}]
     end
 
     test "returns an option of a shape it does not know as it is" do
@@ -212,10 +212,10 @@ defmodule MishkaGervaz.TranslateTextTest do
   end
 
   describe "Helpers.resolve_translated_options/1" do
-    setup :persian
+    setup :arabic
 
     test "translates the labels of a list" do
-      assert Helpers.resolve_translated_options([{"Draft", :draft}]) == [{@fa <> "Draft", :draft}]
+      assert Helpers.resolve_translated_options([{"Draft", :draft}]) == [{@ar <> "Draft", :draft}]
     end
 
     test "calls a function and returns the list it returned as it is" do

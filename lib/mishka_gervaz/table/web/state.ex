@@ -29,8 +29,14 @@ defmodule MishkaGervaz.Table.Web.State do
   row action, less the rows taken out. The footer counts them (`MishkaGervaz.Table.Templates.Shared.table_counts/1`),
   so a row that comes in is counted once, and a row read again by Load more is not counted twice.
 
+  `groups` holds what each group's Load more has read, by the group's name, for a template that
+  draws its rows in groups, such as the columns of a board (`"load_more_group"`,
+  `MishkaGervaz.Table.Web.DataLoader.load_group/3`): the rows it added (`rows`), whether the group
+  has more (`more?`) and the read that runs now (`reading`). A load that starts the list afresh
+  empties it.
+
   `filter_counts` holds, by filter name, the count of rows behind each option of the table's
-  `:tabs` filters, keyed by the option's value as text and `""` for its All option, read after
+  counted filters (`:tabs`, and any filter with a `counts` function), keyed by the option's value as text and `""` for its All option, read after
   each load by `MishkaGervaz.Table.Web.DataLoader.count_filters/1`; a filter not yet counted has
   no entry.
 
@@ -230,6 +236,7 @@ defmodule MishkaGervaz.Table.Web.State do
     :expanded_id,
     :expanded_data,
     :path_params,
+    :fixed_filters,
     :base_path,
     :preserved_params,
     :saved_active_state,
@@ -242,7 +249,8 @@ defmodule MishkaGervaz.Table.Web.State do
     :shown_ids,
     :after_keyset,
     :before_keyset,
-    :first_page
+    :first_page,
+    :groups
   ]
 
   @type loading_status :: :initial | :loading | :loaded | :error
@@ -268,7 +276,7 @@ defmodule MishkaGervaz.Table.Web.State do
           sort_fields: list({atom(), :asc | :desc}),
           archive_status: archive_status(),
           relation_filter_state: %{atom() => map()},
-          filter_counts: %{atom() => %{String.t() => non_neg_integer()}},
+          filter_counts: %{atom() => %{String.t() => term()}},
           selected_ids: MapSet.t(any()),
           excluded_ids: MapSet.t(any()),
           hidden_ids: MapSet.t(any()),
@@ -276,6 +284,7 @@ defmodule MishkaGervaz.Table.Web.State do
           expanded_id: String.t() | nil,
           expanded_data: struct() | nil,
           path_params: map(),
+          fixed_filters: map(),
           base_path: String.t() | nil,
           preserved_params: map(),
           saved_active_state: map() | nil,
@@ -288,8 +297,15 @@ defmodule MishkaGervaz.Table.Web.State do
           shown_ids: MapSet.t(),
           after_keyset: String.t() | nil,
           before_keyset: String.t() | nil,
-          first_page: pos_integer()
+          first_page: pos_integer(),
+          groups: %{String.t() => group()}
         }
+
+  @typedoc """
+  What a group's Load more (`"load_more_group"`) has read: the rows it added, whether the group
+  has more to read, and the read that runs now, if any.
+  """
+  @type group :: %{rows: non_neg_integer(), more?: boolean(), reading: integer() | nil}
 
   @spec init(String.t(), module(), map() | nil) :: t()
   defdelegate init(id, resource, current_user), to: __MODULE__.Default
@@ -339,6 +355,17 @@ defmodule MishkaGervaz.Table.Web.State do
 
   @spec get_preloads(t()) :: list(atom())
   defdelegate get_preloads(state), to: __MODULE__.Default
+
+  @doc """
+  The filter values the reader set: `filter_values` without the ones the mount fixed
+  (`fixed_filters`, `MishkaGervaz.Table.Web.Live`'s `fixed_filters` assign). A table draws
+  "Clear filters" and says its `filtered_message` only when this holds a value.
+  """
+  @spec reader_filter_values(t() | map()) :: map()
+  def reader_filter_values(%{filter_values: values} = state) when is_map(values),
+    do: Map.drop(values, Map.keys(Map.get(state, :fixed_filters) || %{}))
+
+  def reader_filter_values(_state), do: %{}
 
   defmacro __using__(opts) do
     quote bind_quoted: [opts: opts] do
@@ -471,7 +498,7 @@ defmodule MishkaGervaz.Table.Web.State do
           read_in_process: get_in(config, [:source, :read_in_process]) == true
         }
 
-        %State{
+        state = %State{
           static: static,
           current_user: current_user,
           master_user?: master_user?,
@@ -498,6 +525,7 @@ defmodule MishkaGervaz.Table.Web.State do
           expanded_id: nil,
           expanded_data: nil,
           path_params: %{},
+          fixed_filters: %{},
           base_path: nil,
           preserved_params: %{},
           saved_active_state: nil,
@@ -510,8 +538,22 @@ defmodule MishkaGervaz.Table.Web.State do
           shown_ids: MapSet.new(),
           after_keyset: nil,
           before_keyset: nil,
-          first_page: 1
+          first_page: 1,
+          groups: %{}
         }
+
+        with_state_options(state)
+      end
+
+      @spec with_state_options(State.t()) :: State.t()
+      defp with_state_options(%State{static: static} = state) do
+        filters =
+          Enum.map(
+            static.filters,
+            &MishkaGervaz.Table.Web.State.FilterBuilder.resolve_state_options(&1, state)
+          )
+
+        %{state | static: %{static | filters: filters}}
       end
 
       @spec update(State.t(), keyword() | map()) :: State.t()

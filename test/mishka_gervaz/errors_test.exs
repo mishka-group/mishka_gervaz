@@ -16,8 +16,8 @@ defmodule MishkaGervaz.ErrorsTest do
 
   use Gettext, backend: MishkaGervaz.Test.Gettext
 
-  defp fa(text), do: "[fa:mishka_gervaz] " <> text
-  defp err(text), do: "[fa:errors] " <> text
+  defp ar(text), do: "[ar:mishka_gervaz] " <> text
+  defp err(text), do: "[ar:errors] " <> text
 
   describe "format_flash_message/1 — Action.Failed" do
     test "humanizes a snake_case action and includes the reason" do
@@ -142,7 +142,7 @@ defmodule MishkaGervaz.ErrorsTest do
     end
 
     test "a message written as a sentence is shown without its field" do
-      message = "This is the Persian translation. Restore the original first, then this one."
+      message = "This is the Arabic translation. Restore the original first, then this one."
 
       assert Errors.extract_error_message(%{field: :language_group_id, message: message}) ==
                message
@@ -241,20 +241,20 @@ defmodule MishkaGervaz.ErrorsTest do
     end
   end
 
-  describe "in Persian" do
+  describe "in Arabic" do
     setup do
-      Gettext.put_locale(MishkaGervaz.Test.Gettext, "fa")
+      Gettext.put_locale(MishkaGervaz.Test.Gettext, "ar")
       :ok
     end
 
-    test "a sentence ending in a Persian mark is shown as translated, with no field in front" do
+    test "a sentence ending in an Arabic or Urdu mark is shown as translated, with no field in front" do
       for message <- ["Is this tag archived\u061F", "That tag is archived\u06D4"] do
         assert Errors.extract_error_message(%{field: :tag_id, message: message}, TranslatedLabels) ==
                  err(message)
       end
     end
 
-    test "an English sentence translated to Persian is shown as the translation, alone" do
+    test "an English sentence translated to Arabic is shown as the translation, alone" do
       error = %{field: :label_id, message: "That label is not one this site can use."}
 
       assert Errors.extract_error_message(error) ==
@@ -265,21 +265,21 @@ defmodule MishkaGervaz.ErrorsTest do
       error = %{field: :title, message: "is required"}
 
       assert Errors.extract_error_message(error, TranslatedLabels) ==
-               fa(fa("Post title") <> " " <> err("is required"))
+               ar(ar("Post title") <> " " <> err("is required"))
     end
 
     test "a field with no label is named by its humanized name, translated" do
       error = %{field: :category_id, message: "is invalid"}
 
       assert Errors.extract_error_message(error, TranslatedLabels) ==
-               fa(fa("Category") <> " " <> err("is invalid"))
+               ar(ar("Category") <> " " <> err("is invalid"))
     end
 
     test "a column's label names the field when the form has none" do
       error = %{field: :slug, message: "is invalid"}
 
       assert Errors.extract_error_message(error, TranslatedLabels) ==
-               fa(fa("Web address") <> " " <> err("is invalid"))
+               ar(ar("Web address") <> " " <> err("is invalid"))
     end
 
     test "placeholders are filled after the message is translated" do
@@ -290,7 +290,7 @@ defmodule MishkaGervaz.ErrorsTest do
       }
 
       assert Errors.extract_error_message(error, TranslatedLabels) ==
-               fa(fa("Post title") <> " " <> err("length must be greater than or equal to 3"))
+               ar(ar("Post title") <> " " <> err("length must be greater than or equal to 3"))
     end
 
     test "a message with a count is translated as a plural" do
@@ -301,10 +301,10 @@ defmodule MishkaGervaz.ErrorsTest do
       }
 
       assert Errors.extract_error_message(error, TranslatedLabels) ==
-               fa(fa("Post title") <> " " <> err("should be at least 3 character(s)"))
+               ar(ar("Post title") <> " " <> err("should be at least 3 character(s)"))
     end
 
-    test "an action's flash reads in Persian, its action named by its label" do
+    test "an action's flash reads in Arabic, its action named by its label" do
       reason = %Ash.Error.Invalid{
         errors: [
           Ash.Error.Changes.Required.exception(field: :title, type: :attribute),
@@ -321,36 +321,36 @@ defmodule MishkaGervaz.ErrorsTest do
         )
 
       reason_text =
-        fa(fa("Post title") <> " " <> err("is required")) <>
-          fa(", ") <> fa(fa("Category") <> " " <> err("is invalid"))
+        ar(ar("Post title") <> " " <> err("is required")) <>
+          ar(", ") <> ar(ar("Category") <> " " <> err("is invalid"))
 
       assert Errors.format_flash_message(error) ==
-               fa(fa("Publish") <> " failed: " <> reason_text)
+               ar(ar("Publish") <> " failed: " <> reason_text)
     end
 
     test "an action with no label is named by its humanized name, translated" do
       error = Failed.exception(action: :permanent_destroy, reason: "forbidden")
 
       assert Errors.format_flash_message(error) ==
-               fa(fa("Permanent destroy") <> " failed: forbidden")
+               ar(ar("Permanent destroy") <> " failed: forbidden")
     end
 
-    test "several failed records are counted in Persian" do
+    test "several failed records are counted in Arabic" do
       reason = {:bulk_action_failed, :error, [%{message: "a"}, %{message: "b"}]}
       error = Failed.exception(action: :permanent_destroy, reason: reason)
 
       assert Errors.format_flash_message(error) ==
-               fa(fa("Permanent destroy") <> " failed: " <> fa("2 errors occurred"))
+               ar(ar("Permanent destroy") <> " failed: " <> ar("2 errors occurred"))
     end
 
-    test "a failed load and a validation failure read in Persian" do
+    test "a failed load and a validation failure read in Arabic" do
       invalid = %Ash.Error.Invalid{errors: [%{field: :title, message: "is required"}]}
 
       assert Errors.format_flash_message(invalid, TranslatedLabels) ==
-               fa("Validation failed: " <> fa(fa("Post title") <> " " <> err("is required")))
+               ar("Validation failed: " <> ar(ar("Post title") <> " " <> err("is required")))
 
       assert Errors.format_flash_message(LoadFailed.exception(resource: nil, reason: "timeout")) ==
-               fa("Failed to load data: timeout")
+               ar("Failed to load data: timeout")
     end
   end
 
@@ -389,13 +389,13 @@ defmodule MishkaGervaz.ErrorsTest do
              ) == "Destroy failed: This record is no longer here."
     end
 
-    test "reads in Persian" do
-      Gettext.put_locale(MishkaGervaz.Test.Gettext, "fa")
+    test "reads in Arabic" do
+      Gettext.put_locale(MishkaGervaz.Test.Gettext, "ar")
       error = Ash.Error.Changes.InvalidChanges.exception(message: "That tag is archived.")
 
       assert Errors.format_flash_message(
                Failed.exception(action: :permanent_destroy, reason: error)
-             ) == fa(fa("Permanent destroy") <> " failed: " <> err("That tag is archived."))
+             ) == ar(ar("Permanent destroy") <> " failed: " <> err("That tag is archived."))
     end
   end
 
@@ -438,17 +438,17 @@ defmodule MishkaGervaz.ErrorsTest do
       assert Errors.format_flash_message(reason) == "db down"
     end
 
-    test "reads in Persian" do
-      Gettext.put_locale(MishkaGervaz.Test.Gettext, "fa")
+    test "reads in Arabic" do
+      Gettext.put_locale(MishkaGervaz.Test.Gettext, "ar")
 
       assert Errors.format_flash_message(Failed.exception(action: :destroy, reason: :not_found)) ==
-               fa(fa("Destroy") <> " failed: " <> fa("This record is no longer here."))
+               ar(ar("Destroy") <> " failed: " <> ar("This record is no longer here."))
 
       forbidden =
         Ash.Error.to_error_class(Ash.Error.Forbidden.Policy.exception(resource: TranslatedLabels))
 
       assert Errors.format_flash_message(Failed.exception(action: :destroy, reason: forbidden)) ==
-               fa(fa("Destroy") <> " failed: " <> fa("You are not allowed to do this."))
+               ar(ar("Destroy") <> " failed: " <> ar("You are not allowed to do this."))
     end
   end
 
@@ -472,7 +472,7 @@ defmodule MishkaGervaz.ErrorsTest do
     end
 
     test "a placeholder its vars fill is still translated" do
-      Gettext.put_locale(MishkaGervaz.Test.Gettext, "fa")
+      Gettext.put_locale(MishkaGervaz.Test.Gettext, "ar")
 
       assert Errors.translate_error("length must be greater than or equal to %{min}", min: 3) ==
                err("length must be greater than or equal to 3")

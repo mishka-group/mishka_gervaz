@@ -162,6 +162,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
 
   alias MishkaGervaz.Form.Types.Field.DateTime, as: DateTimeField
   alias MishkaGervaz.Form.Types.Field.Nested
+  alias MishkaGervaz.Form.Types.Field.Time, as: TimeField
   alias MishkaGervaz.Form.Web.Events.StepHandler
   alias MishkaGervaz.Form.Web.State
   alias MishkaGervaz.Form.Web.UploadHelpers
@@ -1044,12 +1045,12 @@ defmodule MishkaGervaz.Form.Templates.Standard do
     ~H"""
     <div class={@col_class}>
       <%= for field <- @render_fields do %>
-        <% fa = assign(assigns, :field, field) %>
+        <% field_assigns = assign(assigns, :field, field) %>
         <div
           id={"#{@static.id}-field-#{field.name}"}
           class={field_span_class(get_in_map(field, [:ui, :span]), @grid_columns)}
         >
-          {render_field(fa)}
+          {render_field(field_assigns)}
         </div>
       <% end %>
     </div>
@@ -1097,15 +1098,23 @@ defmodule MishkaGervaz.Form.Templates.Standard do
             class="ms-0.5 text-[#e5484d]"
           >*</span>
         </label>
-        {key_map_input(
-          @ui,
-          key,
-          "#{@input_name}[#{key.name}]",
-          "#{@input_id}_#{key.name}",
-          Map.get(@held, to_string(key.name), Map.get(@held, key.name)),
-          @drawn,
-          @picker
-        )}
+        <div
+          data-invalid={Map.get(@key_errors, to_string(key.name), []) != [] && "true"}
+          class={
+            Map.get(@key_errors, to_string(key.name), []) != [] &&
+              "rounded-[11px] ring-1 ring-[#f0dcd8]"
+          }
+        >
+          {key_map_input(
+            @ui,
+            key,
+            "#{@input_name}[#{key.name}]",
+            "#{@input_id}_#{key.name}",
+            Map.get(@held, to_string(key.name), Map.get(@held, key.name)),
+            @drawn,
+            @picker
+          )}
+        </div>
         <.dynamic_component
           :if={Map.get(@key_errors, to_string(key.name), []) != []}
           module={@ui}
@@ -1898,6 +1907,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
           resolve_dynamic(get_in_map(field, [:ui, :description]), assigns.state)
         )
         |> assign(:wrapper_for, labelled_control(field, form_field, assigns))
+        |> assign(:wrapper_group, grouped_control?(field))
         |> assign(:rendered_input, render_input(ui, field, form_field, assigns))
 
       ~H"""
@@ -1909,6 +1919,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         label_id={@label_id}
         description={@wrapper_description}
         errors={@wrapper_errors}
+        group={@wrapper_group}
         required={@wrapper_required}
         {@wrapper_classes}
       >
@@ -1942,7 +1953,10 @@ defmodule MishkaGervaz.Form.Templates.Standard do
 
   @grouped_controls [:string_list, :key_map, :key_list, :nested, :choice_cards, :segmented]
   @typed_types ~w(text email url tel number textarea)a
-  @one_value_types ~w(password text email url tel hidden number textarea select date datetime range search_select combobox)a
+  @one_value_types ~w(password text email url tel hidden number textarea select date datetime time range search_select combobox)a
+
+  # A control drawn as a group of elements, whose wrapper rings no box round the whole group.
+  defp grouped_control?(%{type: type}), do: type in @grouped_controls
 
   # The id of the one element a field's label names: none for a control that is a group of
   # elements, named by the label's id instead, nor for a checkbox, which carries its own label.
@@ -2111,6 +2125,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         base
         |> assign(:options, choice_options(field, assigns.state))
         |> assign(:picked, picked_values(assigns.state.form, field.name))
+        |> assign(:shown, Map.get(field, :page_size))
         |> render_multi_select()
 
       :checkbox ->
@@ -2150,6 +2165,14 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         |> assign(:max, DateTimeField.bound(field, :max, kind))
         |> put_present(:step, get_in_map(field, [:ui, :step]))
         |> put_present(:first_day_of_week, get_in_map(field, [:ui, :first_day_of_week]))
+        |> dynamic_component()
+
+      :time ->
+        base
+        |> assign(:readonly, is_readonly)
+        |> assign(:value, TimeField.shown(base.value))
+        |> assign(:function, :time_input)
+        |> put_present(:step, get_in_map(field, [:ui, :step]))
         |> dynamic_component()
 
       :range ->
@@ -2194,7 +2217,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         |> dynamic_component()
 
       :combobox ->
-        options = Map.get(assigns.state.combobox_options, field.name, [])
+        options = combobox_options(field, assigns.state)
 
         base
         |> assign(:function, :combobox)
@@ -2245,26 +2268,62 @@ defmodule MishkaGervaz.Form.Templates.Standard do
   # A `:multi_select` draws one checkbox per option, each named `name[]`, so a save sends the ticked
   # values as a list. An option's second line stands under its label. The empty value before them stands for none: with nothing ticked the save
   # still sends the field, as an empty list. A read-only field leaves it out, so its values are kept.
+  # With `page_size` it shows that many options and every picked one; the others wait in the page,
+  # `hidden`, until the "+N more" press shows them (`Phoenix.LiveView.JS`, kept across redraws).
   defp render_multi_select(assigns) do
+    options =
+      assigns.options
+      |> Enum.with_index()
+      |> Enum.map(fn {option, index} ->
+        {option, index, more_option?(index, option, assigns.picked, assigns.shown)}
+      end)
+
+    assigns =
+      assigns
+      |> assign(:indexed, options)
+      |> assign(:more, Enum.count(options, &elem(&1, 2)))
+
     ~H"""
     <div id={@id} data-role="gervaz-multi-select" class="flex flex-col gap-2 py-1">
       <input :if={!@disabled} type="hidden" name={@name <> "[]"} value="" />
-      <.dynamic_component
-        :for={{option, index} <- Enum.with_index(@options)}
-        module={@module}
-        function={:checkbox}
-        id={"#{@id}-#{index}"}
-        name={@name <> "[]"}
-        value={option.value}
-        label={option.label}
-        description={option.description}
-        icon={option.icon}
-        checked={option.value in @picked}
-        disabled={@disabled}
-      />
+      <div
+        :for={{option, index, more?} <- @indexed}
+        class="contents"
+        data-role={more? && "gervaz-more-option"}
+        hidden={more?}
+      >
+        <.dynamic_component
+          module={@module}
+          function={:checkbox}
+          id={"#{@id}-#{index}"}
+          name={@name <> "[]"}
+          value={option.value}
+          label={option.label}
+          description={option.description}
+          icon={option.icon}
+          checked={option.value in @picked}
+          disabled={@disabled}
+        />
+      </div>
+      <button
+        :if={@more > 0}
+        type="button"
+        data-role="gervaz-more-options"
+        class="self-start rounded-[9px] px-[11px] py-1.5 text-[12px] font-bold text-[#4f4bcc] hover:bg-[#f2f1fc] focus-visible:ring-2 focus-visible:ring-[#c3c1f0] focus-visible:outline-none"
+        phx-click={
+          JS.remove_attribute("hidden", to: "##{@id} [data-role=gervaz-more-option]")
+          |> JS.hide()
+        }
+      >
+        {dgettext("mishka_gervaz", "+%{count} more", count: @more)}
+      </button>
     </div>
     """
   end
+
+  defp more_option?(_index, _option, _picked, nil), do: false
+  defp more_option?(index, _option, _picked, shown) when index < shown, do: false
+  defp more_option?(_index, option, picked, _shown), do: option.value not in picked
 
   defp choice_component(:choice_cards), do: :choice_cards
   defp choice_component(:segmented), do: :segmented_control
@@ -3048,6 +3107,11 @@ defmodule MishkaGervaz.Form.Templates.Standard do
 
   defp resolve_callable(f) when is_function(f, 0), do: f.()
   defp resolve_callable(v), do: translate_text(v)
+
+  defp combobox_options(%{options: options}, state) when is_function(options, 1),
+    do: options.(state)
+
+  defp combobox_options(field, state), do: Map.get(state.combobox_options, field.name, [])
 
   defp resolve_field_options(%{options: options}, state) when is_function(options, 1),
     do: options.(state)

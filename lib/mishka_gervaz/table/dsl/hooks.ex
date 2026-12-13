@@ -123,6 +123,16 @@ defmodule MishkaGervaz.Table.Dsl.Hooks do
       type: {:fun, 2},
       doc:
         "`fn {field, direction}, socket -> socket | {:cont, socket} | {:halt, socket}` - Sort changed."
+    ],
+    on_template_switch: [
+      type: {:fun, 2},
+      doc:
+        "`fn template_name, socket -> socket | {:cont, socket} | {:halt, socket}` - The template switcher was pressed, with the `name/0` of the template it asks for. Return {:halt, socket} to skip the table's own switch and read, as a page that owns its address does: it writes the template into the URL and hands the table the new `url_state`."
+    ],
+    on_load_group: [
+      type: {:fun, 3},
+      doc:
+        "`fn query, group, state -> query` - Narrows the table's read (after `on_load`) to the rows of one group, for the `\"load_more_group\"` event of a template that draws its rows in groups, such as the columns of a board. `group` is the text the event names. Without it the event does nothing."
     ]
   ]
 

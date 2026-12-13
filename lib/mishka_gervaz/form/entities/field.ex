@@ -157,6 +157,7 @@ defmodule MishkaGervaz.Form.Entities.Field do
     :number,
     :checkbox,
     :date,
+    :time,
     :datetime,
     :select,
     :multi_select,
@@ -251,6 +252,12 @@ defmodule MishkaGervaz.Form.Entities.Field do
                   runs on every draw, so read what it needs from the state or a cache rather than
                   querying. Its options are returned as it gives them, labels untranslated.
 
+                  A `:combobox` field may take `fn state -> options end` as well: it is read with
+                  the form state each time the field is drawn, so its suggestions can follow who
+                  fills the form and what it holds (a master's picked `state.field_values.site_id`).
+                  A list or a zero-arity function is read once, at init. See
+                  `MishkaGervaz.Form.Types.Field.Combobox`.
+
                   A `:choice_cards` or `:segmented` field takes the same list or functions, and each
                   option may also be a keyword list or map with `:label`, `:value`, `:description`
                   (a second line under the label), `:icon` and `:disabled` (`true` draws the
@@ -305,7 +312,7 @@ defmodule MishkaGervaz.Form.Entities.Field do
                 page_size: [
                   type: :pos_integer,
                   doc:
-                    "How many options a page of a paged field shows before its Load more: the records of a `:relation` in `:load_more`, `:search` or `:search_multi` mode, 20 when not set, and the options of a picker over its own `options` (a `:select` in `:search` mode, or a `:relation` with `options` and no `resource` in one of those modes), 15 when not set."
+                    "How many options a page of a paged field shows before its Load more: the records of a `:relation` in `:load_more`, `:search` or `:search_multi` mode, 20 when not set, and the options of a picker over its own `options` (a `:select` in `:search` mode, or a `:relation` with `options` and no `resource` in one of those modes), 15 when not set. A `:multi_select` shows this many choices, and every picked one, and a \"+N more\" press shows the rest; all of them when not set."
                 ],
                 load_action: [
                   type: {:or, [:atom, {:tuple, [:atom, :atom]}]},
@@ -597,7 +604,7 @@ defmodule MishkaGervaz.Form.Entities.Field.Ui do
     step: [
       type: {:or, [:integer, :float]},
       doc:
-        "Step value for a `:range` field. A `:number` field is drawn as a text input and takes no step. For a `:datetime` field, the minutes between the times its picker offers (`15` gives :00, :15, :30 and :45)."
+        "Step value for a `:range` field. A `:number` field is drawn as a text input and takes no step. For a `:datetime` or `:time` field, the minutes between the times its picker offers (`15` gives :00, :15, :30 and :45)."
     ],
     first_day_of_week: [
       type: {:in, [:monday, :tuesday, :wednesday, :thursday, :friday, :saturday, :sunday]},

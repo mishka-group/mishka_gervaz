@@ -68,9 +68,9 @@ defmodule MishkaGervaz.Form.Templates.StandardLoadingRenderTest do
   end
 
   test "reads its label in the caller's locale" do
-    Gettext.put_locale(@backend, "fa")
+    Gettext.put_locale(@backend, "ar")
 
-    assert render_form(:loading) |> loading_box() =~ "[fa:mishka_gervaz] Loading…"
+    assert render_form(:loading) |> loading_box() =~ "[ar:mishka_gervaz] Loading…"
   after
     Gettext.put_locale(@backend, "en")
   end

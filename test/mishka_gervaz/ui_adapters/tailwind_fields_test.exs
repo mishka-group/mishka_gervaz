@@ -26,6 +26,7 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
     "password_input",
     "date_input",
     "datetime_input",
+    "time_input",
     "number_input",
     "textarea"
   ]
@@ -60,7 +61,7 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
     # A FORM FIELD SITS IN A FIELD CARD (44px, #faf9f6); a filter sits on the page (42px, white).
     # These four asked for neither — they hardcoded the filter one and wore it in both places.
     test "a field with no opinion gets the form variant" do
-      for fun <- [:number_input, :date_input, :datetime_input, :password_input] do
+      for fun <- [:number_input, :date_input, :datetime_input, :time_input, :password_input] do
         html = render(fun, %{})
 
         assert html =~ "h-11", "#{fun} is not the form height"
@@ -234,6 +235,27 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
       assert searched_select("starter", []) =~ ~s(phx-value-id="p1")
       assert searched_select("kit", [{"Starter kit", "p1"}]) =~ ~s(phx-value-id="p1")
     end
+
+    # LiveView keeps a focused input's typed text through a redraw, so the hook writes the picked
+    # label back from `data-label` as Escape, a click away or Tab closes the list without a pick.
+    test "the box carries the picked label for the hook to put back, empty with no pick" do
+      input = fn html ->
+        html |> LazyHTML.from_fragment() |> LazyHTML.query("input[role=combobox]")
+      end
+
+      assert "zzz" |> searched_select([]) |> input.() |> LazyHTML.attribute("data-label") == [
+               "Starter kit"
+             ]
+
+      none =
+        %{__changed__: nil, name: :product, field: nil, options: [], value: "", search_term: "zz"}
+        |> Tailwind.search_select()
+        |> rendered_to_string()
+        |> input.()
+
+      assert LazyHTML.attribute(none, "data-label") == [""]
+      assert LazyHTML.attribute(none, "value") == ["zz"]
+    end
   end
 
   describe "a multi select searched while options are picked" do
@@ -280,6 +302,13 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
              ]
 
       refute html =~ "Nothing matches"
+    end
+
+    test "the box's label for the hook is empty, so a list closed without a pick empties it" do
+      {_html, doc} = searched_multi("zzz", [])
+
+      assert doc |> LazyHTML.query("input[role=combobox]") |> LazyHTML.attribute("data-label") ==
+               [""]
     end
 
     test "a search the pick's label holds, or one that found it, keeps it listed" do
@@ -431,6 +460,22 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
       assert js =~ "freeText"
     end
 
+    test "the hook puts the picked label back in the box as it closes a list without a pick" do
+      [js] =
+        [
+          Mix.Project.build_path(),
+          "phoenix-colocated/mishka_gervaz/MishkaGervaz.UIAdapters.Tailwind/*.js"
+        ]
+        |> Path.join()
+        |> Path.wildcard()
+        |> Enum.map(&File.read!/1)
+        |> Enum.filter(&(&1 =~ "gervaz-relation-list"))
+
+      assert [_head, closes] = String.split(js, "const closes = () => {", parts: 2)
+      assert closes |> String.split("};", parts: 2) |> hd() =~ "restore();"
+      assert js =~ "input.value = input.dataset.label"
+    end
+
     # A window listener in the capture phase runs before LiveView's window bindings, so a drawer
     # around the form never hears the Escape that closed the list, wherever the focus is.
     test "the hook stops Escape on the window ahead of LiveView only while its list is open" do
@@ -580,8 +625,8 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
 
       assert cell.(:cell_code, %{value: "f47ac10b..."}) =~ ~s(dir="ltr")
       assert cell.(:cell_text, %{text: "ali@example.com"}) =~ ~s(dir="ltr")
-      refute cell.(:cell_text, %{text: "علی رضایی"}) =~ "dir="
-      refute cell.(:cell_text, %{text: "Ali Reza"}) =~ "dir="
+      refute cell.(:cell_text, %{text: "علي حسن"}) =~ "dir="
+      refute cell.(:cell_text, %{text: "Ali Hassan"}) =~ "dir="
     end
   end
 
@@ -788,6 +833,27 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
       end
     end
 
+    test "collapsible with no label draws a hidden summary, for a button of its own to open it" do
+      headless = group_html(%{collapsible: true, collapsed: true})
+
+      assert [summary] = Regex.run(~r/<summary[^>]*>/, headless)
+      assert summary =~ ~r/class="[^"]*\bhidden\b/
+      assert summary =~ ~s(data-role="gervaz-group-headless")
+      assert headless =~ "<details"
+      refute headless =~ ~s(<details open)
+      refute fields_box(headless) =~ "mt-4"
+    end
+
+    test "collapsible with a label keeps its summary to press" do
+      labelled = group_html(%{collapsible: true, collapsed: true, label: "Quiet hours"})
+
+      assert [summary] = Regex.run(~r/<summary[^>]*>/, labelled)
+      refute summary =~ "hidden"
+      refute summary =~ "gervaz-group-headless"
+      assert labelled =~ "Quiet hours"
+      assert fields_box(labelled) =~ "mt-4"
+    end
+
     test "keeps a gap under its label or its description" do
       assert fields_box(group_html(%{label: "Basics"})) =~ "mt-4"
       assert fields_box(group_html(%{description: "About the post"})) =~ "mt-4"
@@ -865,9 +931,10 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
       end
     end
 
-    # A sheet's body scrolls under its sticky Cancel and Save, so an open list floating over the body
-    # hung past it and covered them on a phone; inside a panel's body it takes its place in the flow.
-    test "inside a panel's body takes its place in the flow, so it never covers the panel's buttons" do
+    # In a window's form the open list took its place in the body's flow and pushed every field
+    # under it down. It floats inside a panel's body too, at the level of the body's sticky Cancel
+    # and Save, which come after it and so stay over it.
+    test "floats over the fields below it inside a panel's body, under the panel's buttons" do
       for fun <- [:search_select, :multi_select, :load_more_select] do
         [list] =
           relation(fun, %{dropdown_open?: true})
@@ -877,8 +944,9 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
 
         classes = list |> LazyHTML.attribute("class") |> hd() |> String.split()
 
-        assert "absolute" in classes, "#{fun} floats elsewhere"
-        assert "in-data-[role=gervaz-panel-body]:static" in classes, "#{fun}"
+        assert "absolute" in classes, "#{fun} takes room in the flow"
+        refute Enum.any?(classes, &String.ends_with?(&1, ":static")), "#{fun} is static somewhere"
+        assert "in-data-[role=gervaz-panel-body]:z-[1]" in classes, "#{fun}"
         assert "in-data-[role=gervaz-panel-body]:max-h-60" in classes, "#{fun}"
       end
     end
@@ -1151,6 +1219,45 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
     test "an integer and a float are drawn as their text" do
       assert render(:number_input, %{value: 7}) =~ ~s(value="7")
       assert render(:number_input, %{value: 2.5}) =~ ~s(value="2.5")
+    end
+  end
+
+  describe "combobox/1" do
+    @steps for key <- ~w(approval caught condition notify send_email tool_call),
+               do: {"Step type: " <> key, key}
+
+    defp shown(html),
+      do:
+        html
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("[role=option]")
+        |> Enum.map(&(&1 |> LazyHTML.text() |> String.trim()))
+
+    test "a typed value narrows the list to the options that hold it, case aside" do
+      html = render(:combobox, %{value: "NOTI", options: @steps, placeholder: nil})
+      assert shown(html) == ["Step type: notify"]
+      refute html =~ ~s(data-role="gervaz-combobox-none")
+    end
+
+    test "an empty value or a picked one shows every option" do
+      assert length(shown(render(:combobox, %{value: "", options: @steps, placeholder: nil}))) ==
+               6
+
+      assert length(
+               shown(render(:combobox, %{value: "caught", options: @steps, placeholder: nil}))
+             ) == 6
+    end
+
+    test "a value no option holds is kept, and the list says so" do
+      html = render(:combobox, %{value: "blog:*:destroy", options: @steps, placeholder: nil})
+      assert shown(html) == []
+      assert html =~ "what you typed is kept"
+    end
+
+    test "past its limit the list says how many more there are" do
+      html = render(:combobox, %{value: "", options: @steps, limit: 4, placeholder: nil})
+      assert length(shown(html)) == 4
+      assert html =~ "2 more: type to narrow the list"
     end
   end
 end

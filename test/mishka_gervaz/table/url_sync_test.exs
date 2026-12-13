@@ -303,12 +303,12 @@ defmodule MishkaGervaz.Table.UrlSyncTest do
       assert result.search == "hello world"
     end
 
-    test "decodes search with its tags taken out and its & kept" do
+    test "decodes search as plain text: a tag is letters to find, never taken out" do
       params = %{"search" => "Tom & Jerry <b>cat</b>"}
 
       result = UrlSync.decode(params, "", allowed_params: [:search])
 
-      assert result.search == "Tom & Jerry cat"
+      assert result.search == "Tom & Jerry <b>cat</b>"
     end
 
     test "decodes template without prefix" do

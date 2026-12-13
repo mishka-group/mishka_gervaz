@@ -58,11 +58,11 @@ defmodule MishkaGervaz.QuestionTest do
     assert busy == "Deleting Lamp…"
   end
 
-  test "puts the count in its strings, and keeps {count} when there is none" do
-    confirm = [title: "Delete {count} posts?", body: fn count -> "#{count} at once" end]
+  test "puts the count in its strings, and keeps %{count} when there is none" do
+    confirm = [title: "Delete %{count} posts?", body: fn count -> "#{count} at once" end]
 
     assert %{title: "Delete 3 posts?", body: "3 at once"} = Question.build(confirm, 3, count: 3)
-    assert %{title: "Delete {count} posts?"} = Question.build(confirm, nil, count: nil)
+    assert %{title: "Delete %{count} posts?"} = Question.build(confirm, nil, count: nil)
   end
 
   test "a string or a function confirm is not a question" do
