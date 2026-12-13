@@ -188,7 +188,7 @@ defmodule MishkaGervaz.DSL.FiltersTest do
       result = filter.options.()
 
       assert {"English", "en"} in result
-      assert {"Persian", "fa"} in result
+      assert {"French", "fr"} in result
       assert {"Arabic", "ar"} in result
     end
   end
