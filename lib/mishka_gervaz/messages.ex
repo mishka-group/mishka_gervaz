@@ -244,11 +244,11 @@ defmodule MishkaGervaz.Messages do
 
   ## Examples
 
-      Gettext.put_locale(MyApp.Gettext, "fa")
+      Gettext.put_locale(MyApp.Gettext, "ar")
 
       Task.async(MishkaGervaz.Messages.in_caller_locale(fn -> Gettext.get_locale(MyApp.Gettext) end))
       |> Task.await()
-      #=> "fa"
+      #=> "ar"
   """
   @spec in_caller_locale((-> result) | (arg -> result)) :: (-> result) | (arg -> result)
         when result: term(), arg: term()

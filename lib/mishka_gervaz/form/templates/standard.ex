@@ -1045,12 +1045,12 @@ defmodule MishkaGervaz.Form.Templates.Standard do
     ~H"""
     <div class={@col_class}>
       <%= for field <- @render_fields do %>
-        <% fa = assign(assigns, :field, field) %>
+        <% field_assigns = assign(assigns, :field, field) %>
         <div
           id={"#{@static.id}-field-#{field.name}"}
           class={field_span_class(get_in_map(field, [:ui, :span]), @grid_columns)}
         >
-          {render_field(fa)}
+          {render_field(field_assigns)}
         </div>
       <% end %>
     </div>

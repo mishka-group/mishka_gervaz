@@ -388,7 +388,7 @@ mishka_gervaz do
 
         ui do
           label fn -> dgettext("blog", "Language") end
-          placeholder "en, fa, ar, ..."
+          placeholder "en, he, ar, ..."
         end
       end
 

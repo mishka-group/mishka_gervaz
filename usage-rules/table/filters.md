@@ -180,7 +180,7 @@ multi-select for a list the database does not hold as rows:
 filter :language, :relation do
   mode :search_multi
   min_chars 1
-  options fn -> MyApp.Languages.options() end   # [{"EN", "en"}, {"FA", "fa"}]
+  options fn -> MyApp.Languages.options() end   # [{"EN", "en"}, {"AR", "ar"}]
 end
 ```
 

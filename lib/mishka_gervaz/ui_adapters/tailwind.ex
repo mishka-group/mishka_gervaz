@@ -2333,7 +2333,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     * `:empty` - Text shown when there are no chips (default `"—"`)
 
   A chip is a string, or a map for a chip that looks unlike its neighbours:
-  `%{label: "FA", class: "…", title: "…"}` — `:class` replaces `:badge_class` for that chip alone,
+  `%{label: "AR", class: "…", title: "…"}` — `:class` replaces `:badge_class` for that chip alone,
   `:title` becomes its tooltip, and both may be left out.
   """
   @tags_default_badge "inline-block max-w-full truncate align-middle rounded-[7px] border border-[#d6e3f5] bg-[#eaf1fb] px-2 py-[3px] font-['Space_Grotesk'] text-[10.5px] font-semibold text-[#3a6cb5]"
