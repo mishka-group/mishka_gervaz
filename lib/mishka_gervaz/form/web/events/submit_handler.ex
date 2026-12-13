@@ -93,12 +93,18 @@ defmodule MishkaGervaz.Form.Web.Events.SubmitHandler do
 
   @doc """
   The names of the fields of `state` that draw their own errors, the `field_names` a failed save
-  passes to `save_errors/2`. A `:hidden` field draws none, so it is left out and its errors are
-  said on the form.
+  passes to `save_errors/2`. A `:hidden` field draws none, and neither does a field this form does
+  not draw for this reader in its mode (`MishkaGervaz.Form.Web.State.Helpers.drawn?/2`: a
+  `show_on :update` field on a create form, a `restricted` field for a site admin), so they are left
+  out and their errors are said on the form.
   """
   @spec error_fields(State.t()) :: MapSet.t()
   def error_fields(state) do
-    for field <- state.static.fields, field.type != :hidden, into: MapSet.new(), do: field.name
+    for field <- state.static.fields,
+        field.type != :hidden,
+        State.Helpers.drawn?(field, state),
+        into: MapSet.new(),
+        do: field.name
   end
 
   @doc """

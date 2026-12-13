@@ -68,6 +68,7 @@ defmodule MishkaGervaz.Form.Web.Events.SaveErrorsTest do
     state =
       build_state(
         mode: :create,
+        master_user?: Keyword.get(opts, :master_user?, true),
         form: form,
         field_values: %{label_ids: label_ids},
         static_opts: [fields: fields, groups: []]
@@ -132,6 +133,30 @@ defmodule MishkaGervaz.Form.Web.Events.SaveErrorsTest do
       state = save([], fields: [@labels, %{@title | type: :hidden}], title: nil)
 
       assert state.form_errors == ["Title is required"]
+    end
+
+    test "so does an error on a field drawn only when editing, saved by a create form" do
+      state = save([], fields: [@labels, Map.put(@title, :show_on, :update)], title: nil)
+
+      assert state.form_errors == ["Title is required"]
+    end
+
+    test "so does an error on a field drawn only for a master, saved by a site admin" do
+      state =
+        save([],
+          fields: [@labels, Map.put(@title, :restricted, true)],
+          title: nil,
+          master_user?: false
+        )
+
+      assert state.form_errors == ["Title is required"]
+    end
+
+    test "a field drawn only when creating keeps its own error on a create form" do
+      state = save([], fields: [@labels, Map.put(@title, :show_on, :create)], title: nil)
+
+      assert [_ | _] = state.errors[:title]
+      assert state.form_errors == []
     end
   end
 
