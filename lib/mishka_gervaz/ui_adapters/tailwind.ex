@@ -624,8 +624,11 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   Focusing the input, by Tab or a click, selects its text, so typing replaces the picked label
   instead of adding to it; a click that only moves the caret inside an input that already has the
   focus keeps it. The picked value stays until another option is chosen, and a list closed without
-  a pick draws the box anew with the picked label. An input marked `data-free-text` keeps its text
-  unselected.
+  a pick, by Escape, a click away or Tab, draws the box anew with the picked label, or empty with
+  no pick: the input carries the label as `data-label` (a `multi_select/1`'s is always empty), and
+  the hook writes it back into the box as it closes the list, because LiveView keeps the typed text
+  of an input that still has the focus, as it does after Escape. An input marked `data-free-text`
+  keeps its text, and its text unselected.
 
   The combobox and the form's calendar carry the same hook, so Escape closes just their list (a
   modal around the form stays open) and Tab out of them closes it.
@@ -740,6 +743,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           dir={icon_dir(@icon, "auto")}
           name={"_search_#{@filter_name}"}
           value={if(@search_term not in [nil, ""], do: @search_term, else: @display_label || "")}
+          data-label={@display_label || ""}
           placeholder={@placeholder}
           class={[
             @class,
@@ -881,8 +885,16 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
             this.picked = count;
           };
 
+          // A list closed without a pick puts back the picked label (`data-label`, empty when
+          // nothing is picked): LiveView keeps a focused input's typed text through the redraw.
+          const restore = () => {
+            const input = this.el.querySelector("input[role=combobox]");
+            if (input && "label" in input.dataset && !("freeText" in input.dataset)) input.value = input.dataset.label;
+          };
+
           const closes = () => {
             this.opening = false;
+            restore();
             this.js().exec(this.el.dataset.close);
           };
 
@@ -891,6 +903,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
             const bound = this.el.querySelector("[data-role=gervaz-relation-list]")?.getAttribute("phx-window-keydown");
             if (bound?.startsWith("[")) {
               this.opening = false;
+              restore();
               this.js().exec(bound);
             } else {
               closes();
@@ -1254,6 +1267,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           dir={icon_dir(@icon, "auto")}
           name={"_search_#{@filter_name}"}
           value={@search_term || ""}
+          data-label=""
           placeholder={@placeholder}
           class={[@class, @icon && "ps-9 [unicode-bidi:plaintext]", "w-full"]}
           role="combobox"

@@ -235,6 +235,27 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
       assert searched_select("starter", []) =~ ~s(phx-value-id="p1")
       assert searched_select("kit", [{"Starter kit", "p1"}]) =~ ~s(phx-value-id="p1")
     end
+
+    # LiveView keeps a focused input's typed text through a redraw, so the hook writes the picked
+    # label back from `data-label` as Escape, a click away or Tab closes the list without a pick.
+    test "the box carries the picked label for the hook to put back, empty with no pick" do
+      input = fn html ->
+        html |> LazyHTML.from_fragment() |> LazyHTML.query("input[role=combobox]")
+      end
+
+      assert "zzz" |> searched_select([]) |> input.() |> LazyHTML.attribute("data-label") == [
+               "Starter kit"
+             ]
+
+      none =
+        %{__changed__: nil, name: :product, field: nil, options: [], value: "", search_term: "zz"}
+        |> Tailwind.search_select()
+        |> rendered_to_string()
+        |> input.()
+
+      assert LazyHTML.attribute(none, "data-label") == [""]
+      assert LazyHTML.attribute(none, "value") == ["zz"]
+    end
   end
 
   describe "a multi select searched while options are picked" do
@@ -281,6 +302,13 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
              ]
 
       refute html =~ "Nothing matches"
+    end
+
+    test "the box's label for the hook is empty, so a list closed without a pick empties it" do
+      {_html, doc} = searched_multi("zzz", [])
+
+      assert doc |> LazyHTML.query("input[role=combobox]") |> LazyHTML.attribute("data-label") ==
+               [""]
     end
 
     test "a search the pick's label holds, or one that found it, keeps it listed" do
@@ -430,6 +458,22 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
       assert js =~ ~s|addEventListener("focusin"|
       assert js =~ ".select()"
       assert js =~ "freeText"
+    end
+
+    test "the hook puts the picked label back in the box as it closes a list without a pick" do
+      [js] =
+        [
+          Mix.Project.build_path(),
+          "phoenix-colocated/mishka_gervaz/MishkaGervaz.UIAdapters.Tailwind/*.js"
+        ]
+        |> Path.join()
+        |> Path.wildcard()
+        |> Enum.map(&File.read!/1)
+        |> Enum.filter(&(&1 =~ "gervaz-relation-list"))
+
+      assert [_head, closes] = String.split(js, "const closes = () => {", parts: 2)
+      assert closes |> String.split("};", parts: 2) |> hd() =~ "restore();"
+      assert js =~ "input.value = input.dataset.label"
     end
 
     # A window listener in the capture phase runs before LiveView's window bindings, so a drawer
