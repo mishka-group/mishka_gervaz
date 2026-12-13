@@ -700,7 +700,9 @@ defmodule MishkaGervaz.Form.Web.State do
     @spec load_combobox_options(list(map())) :: %{atom() => list()}
     def load_combobox_options(fields) do
       fields
-      |> Enum.filter(fn f -> f.type == :combobox and f.options != nil end)
+      |> Enum.filter(fn f ->
+        f.type == :combobox and f.options != nil and not is_function(f.options, 1)
+      end)
       |> Enum.reduce(%{}, fn field, acc ->
         Map.put(acc, field.name, MishkaGervaz.Helpers.resolve_translated_options(field.options))
       end)

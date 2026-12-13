@@ -7,17 +7,31 @@ defmodule MishkaGervaz.Form.Types.Field.Combobox do
   typed; one that holds an HTML tag is refused as a `:text` field's is
   (`MishkaGervaz.Form.Types.Field.Text.plain_text/1`).
 
-  Options are resolved once at form initialization (not on every render),
+  A list or a zero-arity function is resolved once at form initialization (not on every render),
   making it efficient for database-backed suggestion lists.
 
   ## Example
 
+      field :category, :combobox do
+        options fn -> MyApp.Catalog.category_options() end
+      end
+
+  A one-arity function takes the form state and is read each time the field is drawn, so the
+  suggestions can follow who fills the form and what it holds: `state.current_user`,
+  `state.master_user?` and `state.field_values` (a master's picked `site_id`, say). It runs on every
+  draw, so read what it needs from the state or a cache rather than querying. Its options are
+  returned as it gives them, labels untranslated.
+
       field :language, :combobox do
-        options fn ->
-          case Ecto.Adapters.SQL.query(Repo, "SELECT DISTINCT language FROM posts") do
-            {:ok, %{rows: rows}} -> Enum.map(rows, fn [lang] -> {String.upcase(lang), lang} end)
-            _ -> []
-          end
+        options fn
+          %{master_user?: true, field_values: %{site_id: site_id}} when is_binary(site_id) ->
+            MyApp.Languages.options(site_id)
+
+          %{master_user?: true} ->
+            MyApp.Languages.options_of_every_site()
+
+          %{current_user: %{site_id: site_id}} ->
+            MyApp.Languages.options(site_id)
         end
       end
 

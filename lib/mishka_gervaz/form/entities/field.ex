@@ -252,6 +252,12 @@ defmodule MishkaGervaz.Form.Entities.Field do
                   runs on every draw, so read what it needs from the state or a cache rather than
                   querying. Its options are returned as it gives them, labels untranslated.
 
+                  A `:combobox` field may take `fn state -> options end` as well: it is read with
+                  the form state each time the field is drawn, so its suggestions can follow who
+                  fills the form and what it holds (a master's picked `state.field_values.site_id`).
+                  A list or a zero-arity function is read once, at init. See
+                  `MishkaGervaz.Form.Types.Field.Combobox`.
+
                   A `:choice_cards` or `:segmented` field takes the same list or functions, and each
                   option may also be a keyword list or map with `:label`, `:value`, `:description`
                   (a second line under the label), `:icon` and `:disabled` (`true` draws the

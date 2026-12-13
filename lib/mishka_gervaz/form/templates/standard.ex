@@ -2217,7 +2217,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         |> dynamic_component()
 
       :combobox ->
-        options = Map.get(assigns.state.combobox_options, field.name, [])
+        options = combobox_options(field, assigns.state)
 
         base
         |> assign(:function, :combobox)
@@ -3107,6 +3107,11 @@ defmodule MishkaGervaz.Form.Templates.Standard do
 
   defp resolve_callable(f) when is_function(f, 0), do: f.()
   defp resolve_callable(v), do: translate_text(v)
+
+  defp combobox_options(%{options: options}, state) when is_function(options, 1),
+    do: options.(state)
+
+  defp combobox_options(field, state), do: Map.get(state.combobox_options, field.name, [])
 
   defp resolve_field_options(%{options: options}, state) when is_function(options, 1),
     do: options.(state)
