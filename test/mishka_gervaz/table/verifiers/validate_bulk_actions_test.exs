@@ -32,7 +32,7 @@ defmodule MishkaGervaz.Verifiers.ValidateBulkActionsTest do
       config = ResourceInfo.table_config(BulkActionsResource)
 
       delete_action = Enum.find(config.bulk_actions.actions, &(&1.name == :delete))
-      assert delete_action.confirm == "Delete {count} items?"
+      assert delete_action.confirm == "Delete %{count} items?"
       assert delete_action.event == :bulk_delete
 
       archive_action = Enum.find(config.bulk_actions.actions, &(&1.name == :archive))

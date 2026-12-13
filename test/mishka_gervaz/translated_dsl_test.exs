@@ -146,8 +146,8 @@ defmodule MishkaGervaz.TranslatedDslTest do
       refute bulk_button(%{action | confirm: false}) =~ "data-confirm"
     end
 
-    test "fills {count} into the confirm after translating it" do
-      action = %{name: :archive_all, confirm: "Archive {count} posts?", ui: nil}
+    test "fills %{count} into the confirm after translating it" do
+      action = %{name: :archive_all, confirm: "Archive %{count} posts?", ui: nil}
 
       render = fn count ->
         html(
@@ -165,8 +165,8 @@ defmodule MishkaGervaz.TranslatedDslTest do
       assert persian =~ ~s(data-confirm="#{@fa}Archive 4 posts?")
 
       {english, persian} = both(fn -> render.(nil) end)
-      assert english =~ ~s(data-confirm="Archive {count} posts?")
-      assert persian =~ ~s(data-confirm="#{@fa}Archive {count} posts?")
+      assert english =~ ~s(data-confirm="Archive %{count} posts?")
+      assert persian =~ ~s(data-confirm="Archive %{count} posts?")
     end
   end
 

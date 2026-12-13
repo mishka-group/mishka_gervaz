@@ -131,7 +131,7 @@ defmodule MishkaGervaz.DSL.BulkActionsTest do
     test "type-based action has confirm message" do
       actions = ResourceInfo.table_bulk_actions(BulkActionsResource)
       action = Enum.find(actions, &(&1.name == :unarchive))
-      assert action.confirm == "Restore {count} items?"
+      assert action.confirm == "Restore %{count} items?"
     end
 
     test "type-based action has visible setting" do
@@ -243,7 +243,7 @@ defmodule MishkaGervaz.DSL.BulkActionsTest do
     test "confirm key is configured with string" do
       actions = ResourceInfo.table_bulk_actions(ComplexTestResource)
       action = Enum.find(actions, &(&1.name == :bulk_delete))
-      assert action.confirm == "Delete {count} selected posts?"
+      assert action.confirm == "Delete %{count} selected posts?"
     end
 
     test "confirm key is configured with boolean true" do

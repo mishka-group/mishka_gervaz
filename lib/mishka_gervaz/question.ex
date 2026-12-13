@@ -18,7 +18,7 @@ defmodule MishkaGervaz.Question do
 
   Each value but `tone` is a string, translated, or a function of one argument: the row of a row
   action, the number of rows of a bulk action (`nil` when the table cannot tell), and the record
-  a form edits (`nil` on create). In a bulk action's strings, `{count}` becomes that number.
+  a form edits (`nil` on create). In a bulk action's strings, the `%{count}` placeholder becomes that number.
 
   The press sends its component `"ask"` instead of its own event, carrying the event's values; the
   component keeps the question with the event and its values (`pending/3`), and draws `window/1`.
@@ -32,7 +32,7 @@ defmodule MishkaGervaz.Question do
   use Phoenix.Component
   use MishkaGervaz.Messages
 
-  import MishkaGervaz.Helpers, only: [dynamic_component: 1, translate_text: 1]
+  import MishkaGervaz.Helpers, only: [dynamic_component: 1, translate_text: 1, translate_text: 2]
 
   @tones [:danger, :warn, :info]
 
@@ -105,7 +105,8 @@ defmodule MishkaGervaz.Question do
 
   @doc """
   The question a `confirm` asks about `subject`, its strings translated and its functions given
-  `subject`. With `count: n`, `{count}` in its strings becomes `n` (it stays when `n` is `nil`).
+  `subject`. With `count: n`, the `%{count}` placeholder in its strings becomes `n` (it stays when `n` is
+  `nil`).
   `nil` when `confirm` is not a question (`question?/1`).
   """
   @spec build(term(), term(), keyword()) :: t() | nil
@@ -136,16 +137,13 @@ defmodule MishkaGervaz.Question do
   defp resolve(value, subject, count) when is_function(value, 1),
     do: value |> apply([subject]) |> resolve(subject, count)
 
-  defp resolve(value, _subject, count) when is_binary(value),
-    do: value |> translate_text() |> put_count(count)
+  defp resolve(value, _subject, count) when is_binary(value) and is_integer(count),
+    do: translate_text(value, count: count)
+
+  defp resolve(value, _subject, _count) when is_binary(value), do: translate_text(value)
 
   defp resolve(nil, _subject, _count), do: nil
   defp resolve(value, _subject, _count), do: to_string(value)
-
-  defp put_count(text, count) when is_integer(count),
-    do: String.replace(text, "{count}", Integer.to_string(count))
-
-  defp put_count(text, _count), do: text
 
   @doc """
   Puts an action's `confirm` on the assigns an `MishkaGervaz.Table.Behaviours.ActionType` builds

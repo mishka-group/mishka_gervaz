@@ -574,7 +574,7 @@ msgstr ""
 #: lib/mishka_gervaz/table/templates/shared.ex:1666
 #: lib/mishka_gervaz/ui_adapters/tailwind.ex:2807
 #, elixir-autogen, elixir-format
-msgid "Page {page} of {total}"
+msgid "Page %{page} of %{total}"
 msgstr ""
 
 #: lib/mishka_gervaz/table/templates/shared.ex:1649

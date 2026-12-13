@@ -147,8 +147,12 @@ defmodule MishkaGervaz.Messages do
 
   A binary is looked up in the `mishka_gervaz` domain of `gettext_backend/0`: the translation when
   the current locale has one, the string itself otherwise. `nil` and every other value are
-  returned unchanged, so a function or a number a DSL option held passes through. A string holding
-  `%{...}` is returned as it is.
+  returned unchanged, so a function or a number a DSL option held passes through.
+
+  A DSL string is a Gettext message, so its placeholders are Gettext's: `%{count}` is filled from
+  `bindings` (`translate_text/2`), and one with no binding is kept as written. A backend whose
+  catalogue reads MessageFormat 2, as Mishka CMS's does, reads `%{count}` as the variable
+  `{$count}`; there a literal brace is written `\\{` and `\\}`.
 
   A resource marks a string only its DSL holds with `dgettext_noop("mishka_gervaz", "...")`, which
   returns the English string; MishkaGervaz translates it each time it is drawn.
@@ -164,19 +168,35 @@ defmodule MishkaGervaz.Messages do
       nil
   """
   @spec translate_text(term()) :: term()
-  def translate_text(""), do: ""
+  def translate_text(text), do: translate_text(text, %{})
 
-  def translate_text(text) when is_binary(text) do
+  @doc """
+  `translate_text/1` with the values of its placeholders: `bindings` fill each `%{name}` of the
+  translation. A placeholder `bindings` holds no value for is kept as written.
+
+  ## Examples
+
+      iex> MishkaGervaz.Messages.translate_text("Page %{page} of %{total}", page: 2, total: 5)
+      "Page 2 of 5"
+
+      iex> MishkaGervaz.Messages.translate_text("Delete %{count} posts?", %{})
+      "Delete %{count} posts?"
+  """
+  @spec translate_text(term(), keyword() | map()) :: term()
+  def translate_text("", _bindings), do: ""
+
+  def translate_text(text, bindings) when is_binary(text) do
     backend = gettext_backend()
+    locale = Gettext.get_locale(backend)
 
-    case backend.lgettext(Gettext.get_locale(backend), "mishka_gervaz", nil, text, %{}) do
+    case backend.lgettext(locale, "mishka_gervaz", nil, text, Map.new(bindings)) do
       {:ok, translated} -> translated
       {:default, default} -> default
-      {:missing_bindings, _incomplete, _missing} -> text
+      {:missing_bindings, incomplete, _missing} -> incomplete
     end
   end
 
-  def translate_text(other), do: other
+  def translate_text(other, _bindings), do: other
 
   @doc """
   Registers process dictionary keys whose values `in_caller_locale/1`, `start_async/4` and

@@ -111,6 +111,13 @@ defmodule MishkaGervaz.Helpers do
   defdelegate translate_text(text), to: MishkaGervaz.Messages
 
   @doc """
+  Translates a string a resource declared in its DSL and fills its `%{name}` placeholders from
+  `bindings`. See `MishkaGervaz.Messages.translate_text/2`.
+  """
+  @spec translate_text(term(), keyword() | map()) :: term()
+  defdelegate translate_text(text, bindings), to: MishkaGervaz.Messages
+
+  @doc """
   Resolves a label that may be a string or a zero-arity function.
 
   A string is translated in the caller's locale (`translate_text/1`). A function is called and its
@@ -216,18 +223,18 @@ defmodule MishkaGervaz.Helpers do
   @doc """
   Resolves a bulk action's `confirm`.
 
-  A string is translated in the caller's locale (`translate_text/1`), then every `{count}` in it
-  becomes `count`. With no `count`, the text keeps `{count}` as written. A question for the
+  A string is translated in the caller's locale with `count` as its `%{count}` binding
+  (`translate_text/2`). With no `count`, the text keeps `%{count}` as written. A question for the
   question window (a keyword list, see `MishkaGervaz.Question`) resolves to `nil`. Anything else is
   returned as it is.
 
   ## Examples
 
-      iex> MishkaGervaz.Helpers.resolve_bulk_confirm("Delete {count} posts?", 3)
+      iex> MishkaGervaz.Helpers.resolve_bulk_confirm("Delete %{count} posts?", 3)
       "Delete 3 posts?"
 
-      iex> MishkaGervaz.Helpers.resolve_bulk_confirm("Delete {count} posts?", nil)
-      "Delete {count} posts?"
+      iex> MishkaGervaz.Helpers.resolve_bulk_confirm("Delete %{count} posts?", nil)
+      "Delete %{count} posts?"
 
       iex> MishkaGervaz.Helpers.resolve_bulk_confirm("Sure?", 3)
       "Sure?"
@@ -239,15 +246,10 @@ defmodule MishkaGervaz.Helpers do
           boolean() | String.t() | nil
   def resolve_bulk_confirm([{_key, _value} | _rest], _count), do: nil
 
-  def resolve_bulk_confirm(confirm, count) do
-    case translate_text(confirm) do
-      text when is_binary(text) and is_integer(count) ->
-        String.replace(text, "{count}", Integer.to_string(count))
+  def resolve_bulk_confirm(confirm, count) when is_integer(count),
+    do: translate_text(confirm, count: count)
 
-      other ->
-        other
-    end
-  end
+  def resolve_bulk_confirm(confirm, _count), do: translate_text(confirm)
 
   @doc """
   Resolves a display value from a record using either an atom field or a function.

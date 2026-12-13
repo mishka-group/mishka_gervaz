@@ -34,7 +34,8 @@ defmodule MishkaGervaz.Table.Templates.Shared do
       find_by_name: 2,
       resolve_label: 1,
       translate_options: 1,
-      translate_text: 1
+      translate_text: 1,
+      translate_text: 2
     ]
 
   @doc """
@@ -1689,8 +1690,8 @@ defmodule MishkaGervaz.Table.Templates.Shared do
       )
       |> assign(
         :page_info_format,
-        translate_text(pagination_ui.page_info_format) ||
-          dgettext("mishka_gervaz", "Page {page} of {total}")
+        pagination_ui.page_info_format ||
+          dgettext_noop("mishka_gervaz", "Page %{page} of %{total}")
       )
 
     ~H"""
@@ -2082,12 +2083,8 @@ defmodule MishkaGervaz.Table.Templates.Shared do
     end
   end
 
-  defp format_page_info(format, page, total_pages, total_count) do
-    format
-    |> String.replace("{page}", to_string(page))
-    |> String.replace("{total}", to_string(total_pages || "?"))
-    |> String.replace("{count}", to_string(total_count || ""))
-  end
+  defp format_page_info(format, page, total_pages, total_count),
+    do: translate_text(format, page: page, total: total_pages || "?", count: total_count || "")
 
   @doc """
   Renders one row's action strip: the inline buttons, then any dropdown.

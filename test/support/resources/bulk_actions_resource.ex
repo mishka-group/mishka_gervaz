@@ -22,7 +22,7 @@ defmodule MishkaGervaz.Test.Resources.BulkActionsResource do
 
       bulk_actions do
         action :delete do
-          confirm "Delete {count} items?"
+          confirm "Delete %{count} items?"
           event :bulk_delete
           handler :parent
         end
@@ -43,19 +43,19 @@ defmodule MishkaGervaz.Test.Resources.BulkActionsResource do
 
         action :unarchive do
           type :unarchive
-          confirm "Restore {count} items?"
+          confirm "Restore %{count} items?"
           visible :archived
         end
 
         action :permanent_delete do
           type :permanent_destroy
-          confirm "Permanently delete {count} items?"
+          confirm "Permanently delete %{count} items?"
           visible :archived
         end
 
         action :soft_delete do
           type :destroy
-          confirm "Archive {count} items?"
+          confirm "Archive %{count} items?"
         end
 
         action :notify do

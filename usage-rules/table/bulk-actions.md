@@ -16,7 +16,7 @@ bulk_actions do
 
   action :permanent_destroy,
     type: :permanent_destroy,
-    confirm: "Permanently delete {count} records? This cannot be undone.",
+    confirm: "Permanently delete %{count} records? This cannot be undone.",
     visible: :archived
 
   action :toggle_featured do
@@ -32,7 +32,7 @@ end
 | `type` | `:event` \| `:destroy` \| `:update` \| `:unarchive` \| `:permanent_destroy` | — | resolves the handler automatically |
 | `action` | atom \| `{master, tenant}` | — | the Ash action for `:update` |
 | `handler` | `:parent` \| `fn ids, state -> {:ok, state}` \| atom \| `{master, tenant}` | `:parent` | explicit handler wins over `type` |
-| `confirm` | bool \| string \| keyword list | — | `{count}` becomes the number of rows the action runs on; with select all on a `:load_more` or `:infinite` table with `show_total false`, it stays as written while rows are left to load. A keyword list asks in the question window, below |
+| `confirm` | bool \| string \| keyword list | — | `%{count}` becomes the number of rows the action runs on; with select all on a `:load_more` or `:infinite` table with `show_total false`, it stays as written while rows are left to load. A keyword list asks in the question window, below |
 | `event` | atom | action name | for `:event` type |
 | `payload` | `fn selected_ids -> map` | — | |
 | `restricted` | bool | `false` | master-only |
@@ -62,7 +62,7 @@ reads rows itself can start from the same `read_query(state)`.
 
 The bulk bar counts the picked rows that read still finds. A picked row a search or filter hides,
 or one realtime moves out of the view, stays picked in `state.selected_ids` and is held in
-`state.hidden_ids`: the bar reads "1 selected, 1 hidden by the filters", and `{count}` in a
+`state.hidden_ids`: the bar reads "1 selected, 1 hidden by the filters", and `%{count}` in a
 `confirm` is the 1. A load that starts the list afresh while rows are picked finds them in one more
 read, of their ids only; with no row picked it reads nothing more.
 
@@ -86,16 +86,16 @@ handler's default flash fires. See [hooks.md](hooks.md).
 
 A `confirm` given as a keyword list is asked in the UI adapter's question window, drawn by the
 table, instead of the browser's dialog: the same keys as a row action's
-([row-actions.md](row-actions.md)), `{count}` in each string, and a function is given the count
+([row-actions.md](row-actions.md)), `%{count}` in each string, and a function is given the count
 (`nil` when the table cannot tell). The action runs on the rows picked when its window answers.
 
 ```elixir
 action :purge, type: :permanent_destroy,
   confirm: [
-    title: "Delete {count} products for good?",
+    title: "Delete %{count} products for good?",
     body: "Their files and sales history go with them.",
     answer: "DELETE",
-    confirm_label: "Delete {count}"
+    confirm_label: "Delete %{count}"
   ]
 ```
 
@@ -103,7 +103,7 @@ action :purge, type: :permanent_destroy,
 - [ ] `row do selectable true end` declared
 - [ ] `visible fn` has arity **1** (unlike row actions)
 - [ ] Custom handlers return `{:ok, state}` / `{:error, term}` and cope with `:all` / `{:all_except, ids}`
-- [ ] Destructive actions carry `confirm`, using `{count}`
+- [ ] Destructive actions carry `confirm`, using `%{count}`
 - [ ] An empty `bulk_actions` block is removed rather than left in
 
 ## DSL reference

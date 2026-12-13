@@ -50,7 +50,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       resolve_bulk_confirm: 2,
       resolve_label: 1,
       resolve_ui_label: 1,
-      translate_text: 1
+      translate_text: 1,
+      translate_text: 2
     ]
 
   @disabled_class "cursor-not-allowed bg-[#f6f5f2] text-[#8a877f]"
@@ -2728,7 +2729,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     * `:action` - The action map
     * `:myself` - LiveComponent target
     * `:count` - The number of rows the action runs on, or `nil` when the table cannot tell.
-      `{count}` in the action's `confirm` becomes this number.
+      The `%{count}` placeholder in the action's `confirm` becomes this number.
 
   A `confirm` that is a question (a keyword list, see `MishkaGervaz.Question`) makes the press send
   `"ask"` with the action, and the table asks it in its question window before the action runs.
@@ -2885,7 +2886,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     * `:total_pages` - Total pages
     * `:total_count` - Total record count
     * `:show_total` - Whether to show total info
-    * `:page_info_format` - Format string for page info
+    * `:page_info_format` - The page info message, untranslated: it is translated here with
+      `%{page}`, `%{total}` and `%{count}` as its bindings
     * `:inner_block` - Slot for pagination buttons
   """
   @pagination_nav "h-9 rounded-[9px] border border-[#ecebe6] bg-white px-3.5 text-[12px] " <>
@@ -2900,7 +2902,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       assigns
       |> assign_new(:show_total, fn -> true end)
       |> assign_new(:page_info_format, fn ->
-        dgettext("mishka_gervaz", "Page {page} of {total}")
+        dgettext_noop("mishka_gervaz", "Page %{page} of %{total}")
       end)
 
     ~H"""
@@ -4926,12 +4928,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     |> Shared.uncheck_all(scope)
   end
 
-  defp format_page_info(format, page, total_pages, total_count) do
-    format
-    |> String.replace("{page}", to_string(page))
-    |> String.replace("{total}", to_string(total_pages || "?"))
-    |> String.replace("{count}", to_string(total_count || ""))
-  end
+  defp format_page_info(format, page, total_pages, total_count),
+    do: translate_text(format, page: page, total: total_pages || "?", count: total_count || "")
 
   defp step_circle_class(:completed, _current),
     do: "border-[#5b57d6] bg-[#5b57d6] text-white"
