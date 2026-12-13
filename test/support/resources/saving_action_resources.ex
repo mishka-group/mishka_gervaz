@@ -304,7 +304,7 @@ defmodule MishkaGervaz.Test.Resources.PickerScopedEntry do
         end
 
         field :language, :combobox do
-          options [{"English", "en"}, {"Persian", "fa"}]
+          options [{"English", "en"}, {"Arabic", "ar"}]
         end
 
         field :version_id, :relation do

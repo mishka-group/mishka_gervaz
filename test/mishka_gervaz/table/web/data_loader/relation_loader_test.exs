@@ -30,7 +30,7 @@ defmodule MishkaGervaz.Table.Web.DataLoader.RelationLoaderTest do
           name: :language,
           source: nil,
           mode: :search_multi,
-          options: fn -> [{"EN", "en"}, {"FA", "fa"}, [label: "Français", value: "fr"], "de"] end
+          options: fn -> [{"EN", "en"}, {"AR", "ar"}, [label: "Français", value: "fr"], "de"] end
         },
         extra
       )
@@ -42,12 +42,12 @@ defmodule MishkaGervaz.Table.Web.DataLoader.RelationLoaderTest do
       assert {:ok, %{options: options, has_more?: false, total_count: 4}} =
                RelationLoader.load_options(static_filter(), @no_resource)
 
-      assert options == [{"EN", "en"}, {"FA", "fa"}, {"Français", "fr"}, {"de", "de"}]
+      assert options == [{"EN", "en"}, {"AR", "ar"}, {"Français", "fr"}, {"de", "de"}]
     end
 
     test "searches label and value alike, ignoring case" do
-      assert {:ok, %{options: [{"FA", "fa"}]}} =
-               RelationLoader.search_options(static_filter(), @no_resource, "Fa")
+      assert {:ok, %{options: [{"AR", "ar"}]}} =
+               RelationLoader.search_options(static_filter(), @no_resource, "Ar")
 
       assert {:ok, %{options: [{"Français", "fr"}]}} =
                RelationLoader.search_options(static_filter(), @no_resource, "fran")

@@ -1,18 +1,18 @@
 defmodule MishkaGervaz.Test.OtherGettext do
   @moduledoc """
   A second Gettext backend for the tests that switch `:gettext_backend` and read a string through
-  it. It is `MishkaGervaz.Test.Gettext` with its own marker: for the locale `"fa"` a message the
+  it. It is `MishkaGervaz.Test.Gettext` with its own marker: for the locale `"ar"` a message the
   English templates in `priv/gettext` do not translate is returned interpolated and prefixed with
-  `"[other:fa:<domain>] "`, so a test reads which of the two backends answered.
+  `"[other:ar:<domain>] "`, so a test reads which of the two backends answered.
 
-      Gettext.put_locale(MishkaGervaz.Test.OtherGettext, "fa")
+      Gettext.put_locale(MishkaGervaz.Test.OtherGettext, "ar")
       Gettext.dgettext(MishkaGervaz.Test.OtherGettext, "mishka_gervaz", "Heading")
-      #=> "[other:fa:mishka_gervaz] Heading"
+      #=> "[other:ar:mishka_gervaz] Heading"
   """
 
   use Gettext.Backend, otp_app: :mishka_gervaz, priv: "priv/gettext"
 
-  @locale "fa"
+  @locale "ar"
 
   def handle_missing_translation(@locale, domain, msgctxt, msgid, bindings) do
     @locale

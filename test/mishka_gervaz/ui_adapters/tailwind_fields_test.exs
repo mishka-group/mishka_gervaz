@@ -625,8 +625,8 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
 
       assert cell.(:cell_code, %{value: "f47ac10b..."}) =~ ~s(dir="ltr")
       assert cell.(:cell_text, %{text: "ali@example.com"}) =~ ~s(dir="ltr")
-      refute cell.(:cell_text, %{text: "علی رضایی"}) =~ "dir="
-      refute cell.(:cell_text, %{text: "Ali Reza"}) =~ "dir="
+      refute cell.(:cell_text, %{text: "علي حسن"}) =~ "dir="
+      refute cell.(:cell_text, %{text: "Ali Hassan"}) =~ "dir="
     end
   end
 

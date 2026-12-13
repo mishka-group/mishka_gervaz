@@ -4,8 +4,8 @@ defmodule MishkaGervaz.TranslatedDslTest do
   that draws it, and in English, byte for byte, when no message translates it.
 
   `MishkaGervaz.Test.Resources.TranslatedDsl` declares each of them as a plain string marked with
-  `dgettext_noop`. Each test below draws one in the locale `fa`, in which
-  `MishkaGervaz.Test.Gettext` prefixes every string it translates with `"[fa:mishka_gervaz] "`, and
+  `dgettext_noop`. Each test below draws one in the locale `ar`, in which
+  `MishkaGervaz.Test.Gettext` prefixes every string it translates with `"[ar:mishka_gervaz] "`, and
   in English, where it is the string itself. A locale the backend does not translate draws a string
   as written.
   """
@@ -36,7 +36,7 @@ defmodule MishkaGervaz.TranslatedDslTest do
   alias MishkaGervaz.UIAdapters.Tailwind
 
   @backend MishkaGervaz.Test.Gettext
-  @fa "[fa:mishka_gervaz] "
+  @ar "[ar:mishka_gervaz] "
   @admin %{id: "user-1", role: :admin}
   @record %{id: "5d8431b3-1a65-482e-8bdb-962f6e35841b", title: "Cat"}
 
@@ -44,16 +44,16 @@ defmodule MishkaGervaz.TranslatedDslTest do
 
   defp html(rendered), do: rendered |> Phoenix.HTML.Safe.to_iodata() |> IO.iodata_to_binary()
 
-  # Whether `text` is in `html` anywhere the `fa` prefix is not in front of it.
+  # Whether `text` is in `html` anywhere the `ar` prefix is not in front of it.
   defp unprefixed?(html, text) do
-    ~r/(?<!#{Regex.escape(@fa)})#{Regex.escape(text)}/ |> Regex.match?(html)
+    ~r/(?<!#{Regex.escape(@ar)})#{Regex.escape(text)}/ |> Regex.match?(html)
   end
 
-  # What a string is drawn as in English and in Persian (`fa`): a pair, from one function.
+  # What a string is drawn as in English and in Arabic (`ar`): a pair, from one function.
   defp both(fun) do
     locale("en")
     english = fun.()
-    locale("fa")
+    locale("ar")
     {english, fun.()}
   end
 
@@ -67,17 +67,17 @@ defmodule MishkaGervaz.TranslatedDslTest do
       for module <- [Destroy, Unarchive, Event, Edit, Update, PermanentDestroy] do
         action = %{ui: %{}, confirm: "Delete this draft?", name: :publish, event: "x", js: nil}
 
-        {english, persian} = both(fn -> row_action(module, action) end)
+        {english, arabic} = both(fn -> row_action(module, action) end)
 
         assert english =~ ~s(data-confirm="Delete this draft?"), inspect(module)
-        assert persian =~ ~s(data-confirm="#{@fa}Delete this draft?"), inspect(module)
+        assert arabic =~ ~s(data-confirm="#{@ar}Delete this draft?"), inspect(module)
 
         function = %{action | confirm: fn record -> "Wipe #{record.title} for good?" end}
 
-        {english, persian} = both(fn -> row_action(module, function) end)
+        {english, arabic} = both(fn -> row_action(module, function) end)
 
         assert english =~ ~s(data-confirm="Wipe Cat for good?"), inspect(module)
-        assert persian =~ ~s(data-confirm="Wipe Cat for good?"), inspect(module)
+        assert arabic =~ ~s(data-confirm="Wipe Cat for good?"), inspect(module)
       end
     end
 
@@ -101,13 +101,13 @@ defmodule MishkaGervaz.TranslatedDslTest do
 
         bare = %{ui: nil, confirm: nil, name: :publish, event: "x", js: nil, path: "/x"}
 
-        {english, persian} = both(fn -> row_action(module, labelled) end)
+        {english, arabic} = both(fn -> row_action(module, labelled) end)
         assert english =~ ~s(title="Heading"), inspect(module)
-        assert persian =~ ~s(title="#{@fa}Heading"), inspect(module)
+        assert arabic =~ ~s(title="#{@ar}Heading"), inspect(module)
 
-        {english, persian} = both(fn -> row_action(module, bare) end)
+        {english, arabic} = both(fn -> row_action(module, bare) end)
         assert english =~ ~s(title="Publish"), inspect(module)
-        assert persian =~ ~s(title="#{@fa}Publish"), inspect(module)
+        assert arabic =~ ~s(title="#{@ar}Publish"), inspect(module)
       end
     end
   end
@@ -126,16 +126,16 @@ defmodule MishkaGervaz.TranslatedDslTest do
 
       bare = %{name: :publish_all, confirm: nil, ui: nil}
 
-      {english, persian} = both(fn -> bulk_button(labelled) end)
+      {english, arabic} = both(fn -> bulk_button(labelled) end)
       assert english =~ ~s(data-confirm="Archive the selected posts?")
       assert english =~ "Archive them"
-      assert persian =~ ~s(data-confirm="#{@fa}Archive the selected posts?")
-      assert persian =~ "#{@fa}Archive them"
+      assert arabic =~ ~s(data-confirm="#{@ar}Archive the selected posts?")
+      assert arabic =~ "#{@ar}Archive them"
 
-      {english, persian} = both(fn -> bulk_button(bare) end)
+      {english, arabic} = both(fn -> bulk_button(bare) end)
       assert english =~ "Publish all"
-      assert persian =~ "#{@fa}Publish all"
-      refute persian =~ "data-confirm"
+      assert arabic =~ "#{@ar}Publish all"
+      refute arabic =~ "data-confirm"
     end
 
     test "calls a label function, and keeps a confirm of true or false" do
@@ -160,13 +160,13 @@ defmodule MishkaGervaz.TranslatedDslTest do
         )
       end
 
-      {english, persian} = both(fn -> render.(4) end)
+      {english, arabic} = both(fn -> render.(4) end)
       assert english =~ ~s(data-confirm="Archive 4 posts?")
-      assert persian =~ ~s(data-confirm="#{@fa}Archive 4 posts?")
+      assert arabic =~ ~s(data-confirm="#{@ar}Archive 4 posts?")
 
-      {english, persian} = both(fn -> render.(nil) end)
+      {english, arabic} = both(fn -> render.(nil) end)
       assert english =~ ~s(data-confirm="Archive %{count} posts?")
-      assert persian =~ ~s(data-confirm="Archive %{count} posts?")
+      assert arabic =~ ~s(data-confirm="Archive %{count} posts?")
     end
   end
 
@@ -178,39 +178,39 @@ defmodule MishkaGervaz.TranslatedDslTest do
     test "a badge translates the label it declares for a value and the humanized value" do
       extra = %{labels: %{"published" => "Published"}}
 
-      {english, persian} = both(fn -> badge("published", extra) end)
+      {english, arabic} = both(fn -> badge("published", extra) end)
       assert english =~ "Published"
-      assert persian =~ "#{@fa}Published"
+      assert arabic =~ "#{@ar}Published"
 
-      {english, persian} = both(fn -> badge(:archived, extra) end)
+      {english, arabic} = both(fn -> badge(:archived, extra) end)
       assert english =~ "Archived"
-      assert persian =~ "#{@fa}Archived"
+      assert arabic =~ "#{@ar}Archived"
     end
 
     test "a boolean translates the text it declares for each value" do
       column = %{ui: %{extra: %{true_label: "Featured", false_label: "Ordinary"}}}
 
-      {english, persian} = both(fn -> html(Boolean.render(true, column, %{}, Tailwind)) end)
+      {english, arabic} = both(fn -> html(Boolean.render(true, column, %{}, Tailwind)) end)
       assert english =~ "Featured"
-      assert persian =~ "#{@fa}Featured"
+      assert arabic =~ "#{@ar}Featured"
 
-      {english, persian} = both(fn -> html(Boolean.render(false, column, %{}, Tailwind)) end)
+      {english, arabic} = both(fn -> html(Boolean.render(false, column, %{}, Tailwind)) end)
       assert english =~ "Ordinary"
-      assert persian =~ "#{@fa}Ordinary"
+      assert arabic =~ "#{@ar}Ordinary"
     end
 
     test "tags and avatars translate the text they show when empty" do
       column = %{name: :tags, source: :tags, ui: %{extra: %{empty: "Nothing here yet"}}}
 
-      {english, persian} = both(fn -> html(Tags.render(nil, column, %{tags: []}, Tailwind)) end)
+      {english, arabic} = both(fn -> html(Tags.render(nil, column, %{tags: []}, Tailwind)) end)
       assert english =~ "Nothing here yet"
-      assert persian =~ "#{@fa}Nothing here yet"
+      assert arabic =~ "#{@ar}Nothing here yet"
 
-      {english, persian} =
+      {english, arabic} =
         both(fn -> html(Avatars.render(nil, column, %{tags: []}, Tailwind)) end)
 
       assert english =~ "Nothing here yet"
-      assert persian =~ "#{@fa}Nothing here yet"
+      assert arabic =~ "#{@ar}Nothing here yet"
     end
   end
 
@@ -227,25 +227,25 @@ defmodule MishkaGervaz.TranslatedDslTest do
     end
 
     test "a select translates its prompt and the labels of its options, never their values" do
-      {english, persian} = both(fn -> draw_filter(:status) end)
+      {english, arabic} = both(fn -> draw_filter(:status) end)
 
       assert english =~ "Pick a status"
       assert english =~ ~s(<option value="draft">Draft</option>)
       assert english =~ ~s(<option value="published">Published</option>)
 
-      assert persian =~ "#{@fa}Pick a status"
-      assert persian =~ ~s(<option value="draft">#{@fa}Draft</option>)
-      assert persian =~ ~s(<option value="published">#{@fa}Published</option>)
+      assert arabic =~ "#{@ar}Pick a status"
+      assert arabic =~ ~s(<option value="draft">#{@ar}Draft</option>)
+      assert arabic =~ ~s(<option value="published">#{@ar}Published</option>)
     end
 
     test "a text filter translates its placeholder, and a boolean filter its label" do
-      {english, persian} = both(fn -> draw_filter(:search) end)
+      {english, arabic} = both(fn -> draw_filter(:search) end)
       assert english =~ ~s(placeholder="Search posts")
-      assert persian =~ ~s(placeholder="#{@fa}Search posts")
+      assert arabic =~ ~s(placeholder="#{@ar}Search posts")
 
-      {english, persian} = both(fn -> draw_filter(:featured) end)
+      {english, arabic} = both(fn -> draw_filter(:featured) end)
       assert english =~ "Featured only"
-      assert persian =~ "#{@fa}Featured only"
+      assert arabic =~ "#{@ar}Featured only"
     end
   end
 
@@ -286,7 +286,7 @@ defmodule MishkaGervaz.TranslatedDslTest do
     end
 
     test "draws its header, footer, notice, column labels and cells in the caller's locale" do
-      {english, persian} = both(fn -> render_table(table_state()) end)
+      {english, arabic} = both(fn -> render_table(table_state()) end)
 
       for text <- [
             "All posts",
@@ -303,71 +303,71 @@ defmodule MishkaGervaz.TranslatedDslTest do
       end
 
       for text <- [
-            "#{@fa}All posts",
-            "#{@fa}Everything that was ever written.",
-            "#{@fa}Sorted by date.",
-            "#{@fa}Heads up",
-            "#{@fa}Drafts are hidden from visitors.",
-            "#{@fa}Heading",
-            "#{@fa}Slug",
-            "#{@fa}Published",
-            "#{@fa}Featured"
+            "#{@ar}All posts",
+            "#{@ar}Everything that was ever written.",
+            "#{@ar}Sorted by date.",
+            "#{@ar}Heads up",
+            "#{@ar}Drafts are hidden from visitors.",
+            "#{@ar}Heading",
+            "#{@ar}Slug",
+            "#{@ar}Published",
+            "#{@ar}Featured"
           ] do
-        assert persian =~ text, "Persian lost #{text}"
+        assert arabic =~ text, "Arabic lost #{text}"
       end
 
-      refute unprefixed?(persian, "Everything that was ever written.")
+      refute unprefixed?(arabic, "Everything that was ever written.")
     end
 
     test "draws its filters, its row actions and its dropdown in the caller's locale" do
-      {english, persian} = both(fn -> render_table(table_state()) end)
+      {english, arabic} = both(fn -> render_table(table_state()) end)
 
       assert english =~ "Pick a status"
       assert english =~ "Danger zone"
       assert english =~ ~s(data-confirm="Delete this draft?")
       assert english =~ ~s(data-confirm="Wipe Cat for good?")
 
-      assert persian =~ "#{@fa}Pick a status"
-      assert persian =~ "#{@fa}Danger zone"
-      assert persian =~ ~s(data-confirm="#{@fa}Delete this draft?")
-      assert persian =~ ~s(data-confirm="Wipe Cat for good?")
-      assert persian =~ "#{@fa}Publish"
-      assert persian =~ "#{@fa}Duplicate"
+      assert arabic =~ "#{@ar}Pick a status"
+      assert arabic =~ "#{@ar}Danger zone"
+      assert arabic =~ ~s(data-confirm="#{@ar}Delete this draft?")
+      assert arabic =~ ~s(data-confirm="Wipe Cat for good?")
+      assert arabic =~ "#{@ar}Publish"
+      assert arabic =~ "#{@ar}Duplicate"
     end
 
     test "draws its bulk action bar in the caller's locale" do
       state = table_state(selected_ids: MapSet.new(["row-1"]))
 
-      {english, persian} = both(fn -> render_table(state) end)
+      {english, arabic} = both(fn -> render_table(state) end)
 
       assert english =~ "Archive all"
       assert english =~ "Publish all"
       assert english =~ ~s(data-confirm="Archive the selected posts?")
-      assert persian =~ "#{@fa}Archive all"
-      assert persian =~ "#{@fa}Publish all"
-      assert persian =~ ~s(data-confirm="#{@fa}Archive the selected posts?")
+      assert arabic =~ "#{@ar}Archive all"
+      assert arabic =~ "#{@ar}Publish all"
+      assert arabic =~ ~s(data-confirm="#{@ar}Archive the selected posts?")
     end
 
     test "draws its pagination in the caller's locale" do
-      {english, persian} = both(fn -> render_table(table_state()) end)
+      {english, arabic} = both(fn -> render_table(table_state()) end)
 
       assert english =~ "Earlier"
       assert english =~ "Later"
       assert english =~ "Page 1 of 3"
-      assert persian =~ "#{@fa}Earlier"
-      assert persian =~ "#{@fa}Later"
-      assert persian =~ "#{@fa}Page 1 of 3"
+      assert arabic =~ "#{@ar}Earlier"
+      assert arabic =~ "#{@ar}Later"
+      assert arabic =~ "#{@ar}Page 1 of 3"
     end
 
     test "draws its empty state in the caller's locale" do
       state = table_state(total_count: 0)
 
-      {english, persian} = both(fn -> render_table(state, true) end)
+      {english, arabic} = both(fn -> render_table(state, true) end)
 
       assert english =~ "Nothing here yet"
       assert english =~ "Add one"
-      assert persian =~ "#{@fa}Nothing here yet"
-      assert persian =~ "#{@fa}Add one"
+      assert arabic =~ "#{@ar}Nothing here yet"
+      assert arabic =~ "#{@ar}Add one"
     end
 
     test "draws its empty state with the table's own UI adapter" do
@@ -397,12 +397,12 @@ defmodule MishkaGervaz.TranslatedDslTest do
         })
       end
 
-      {english, persian} = both(draw)
+      {english, arabic} = both(draw)
 
       assert english =~ "Could not load the posts"
       assert english =~ "Try again"
-      assert persian =~ "#{@fa}Could not load the posts"
-      assert persian =~ "#{@fa}Try again"
+      assert arabic =~ "#{@ar}Could not load the posts"
+      assert arabic =~ "#{@ar}Try again"
     end
 
     test "gives the English a resource wrote, byte for byte, when no message translates it" do
@@ -437,7 +437,7 @@ defmodule MishkaGervaz.TranslatedDslTest do
     end
 
     test "draws its header, footer, notice, group, labels, placeholder and help in the caller's locale" do
-      {english, persian} = both(fn -> render_form() end)
+      {english, arabic} = both(fn -> render_form() end)
 
       for text <- [
             "Write a post",
@@ -455,48 +455,48 @@ defmodule MishkaGervaz.TranslatedDslTest do
       end
 
       for text <- [
-            "#{@fa}Write a post",
-            "#{@fa}Fill in the details below.",
-            "#{@fa}Saved posts are published at once.",
-            "#{@fa}Careful",
-            "#{@fa}Changes are visible to everyone.",
-            "#{@fa}Basic",
-            "#{@fa}Post title",
-            "#{@fa}Type a title",
-            "#{@fa}Shown as the page heading.",
-            "#{@fa}Status"
+            "#{@ar}Write a post",
+            "#{@ar}Fill in the details below.",
+            "#{@ar}Saved posts are published at once.",
+            "#{@ar}Careful",
+            "#{@ar}Changes are visible to everyone.",
+            "#{@ar}Basic",
+            "#{@ar}Post title",
+            "#{@ar}Type a title",
+            "#{@ar}Shown as the page heading.",
+            "#{@ar}Status"
           ] do
-        assert persian =~ text, "Persian lost #{text}"
+        assert arabic =~ text, "Arabic lost #{text}"
       end
     end
 
     test "draws a field with no label by its humanized name, translated" do
-      {english, persian} = both(fn -> render_form() end)
+      {english, arabic} = both(fn -> render_form() end)
 
       assert english =~ "Slug"
-      refute english =~ "#{@fa}Slug"
-      assert persian =~ "#{@fa}Slug"
-      refute unprefixed?(persian, "Slug")
+      refute english =~ "#{@ar}Slug"
+      assert arabic =~ "#{@ar}Slug"
+      refute unprefixed?(arabic, "Slug")
     end
 
     test "draws the labels of a select's options in the caller's locale, never their values" do
-      {english, persian} = both(fn -> render_form() end)
+      {english, arabic} = both(fn -> render_form() end)
 
       assert english =~ ~s(<option value="draft">Draft</option>)
       assert english =~ ~s(<option value="published">Published</option>)
-      assert persian =~ ~s(<option value="draft">#{@fa}Draft</option>)
-      assert persian =~ ~s(<option value="published">#{@fa}Published</option>)
+      assert arabic =~ ~s(<option value="draft">#{@ar}Draft</option>)
+      assert arabic =~ ~s(<option value="published">#{@ar}Published</option>)
     end
 
     test "draws the submit and cancel buttons it declared in the caller's locale" do
       state = %{form_state() | dirty?: true}
 
-      {english, persian} = both(fn -> render_form(state) end)
+      {english, arabic} = both(fn -> render_form(state) end)
 
       assert english =~ "Save the post"
       assert english =~ "Never mind"
-      assert persian =~ "#{@fa}Save the post"
-      assert persian =~ "#{@fa}Never mind"
+      assert arabic =~ "#{@ar}Save the post"
+      assert arabic =~ "#{@ar}Never mind"
     end
 
     test "draws the keys of a key map in the caller's locale" do
@@ -516,7 +516,7 @@ defmodule MishkaGervaz.TranslatedDslTest do
           ]
       }
 
-      {english, persian} = both(fn -> render_field(field) end)
+      {english, arabic} = both(fn -> render_field(field) end)
 
       assert english =~ "Item name"
       assert english =~ "Heading"
@@ -524,12 +524,12 @@ defmodule MishkaGervaz.TranslatedDslTest do
       assert english =~ ~s(<option value="">Pick a status</option>)
       assert english =~ ~s(<option value="s">Small</option>)
 
-      assert persian =~ "#{@fa}Item name"
-      assert persian =~ "#{@fa}Heading"
-      assert persian =~ ~s(placeholder="#{@fa}Search posts")
-      assert persian =~ ~s(<option value="">#{@fa}Pick a status</option>)
-      assert persian =~ ~s(<option value="s">#{@fa}Small</option>)
-      assert persian =~ ~s(<option value="l">#{@fa}Large</option>)
+      assert arabic =~ "#{@ar}Item name"
+      assert arabic =~ "#{@ar}Heading"
+      assert arabic =~ ~s(placeholder="#{@ar}Search posts")
+      assert arabic =~ ~s(<option value="">#{@ar}Pick a status</option>)
+      assert arabic =~ ~s(<option value="s">#{@ar}Small</option>)
+      assert arabic =~ ~s(<option value="l">#{@ar}Large</option>)
     end
 
     test "draws the buttons of a key list in the caller's locale" do
@@ -538,12 +538,12 @@ defmodule MishkaGervaz.TranslatedDslTest do
       form = ConstrainedMapForm |> AshPhoenix.Form.for_create(:create, forms: [auto?: false])
       form = form |> AshPhoenix.Form.validate(%{"links" => %{"0" => %{"platform" => "git"}}})
 
-      {english, persian} = both(fn -> render_field(field, Phoenix.Component.to_form(form)) end)
+      {english, arabic} = both(fn -> render_field(field, Phoenix.Component.to_form(form)) end)
 
       assert english =~ "Add entry"
       assert english =~ "Remove entry"
-      assert persian =~ "#{@fa}Add entry"
-      assert persian =~ "#{@fa}Remove entry"
+      assert arabic =~ "#{@ar}Add entry"
+      assert arabic =~ "#{@ar}Remove entry"
     end
 
     defp render_field(field, form \\ to_form(%{}, as: :form)) do
@@ -573,16 +573,16 @@ defmodule MishkaGervaz.TranslatedDslTest do
         end)
         |> Map.put(:add_label, "Add entry")
 
-      {english, persian} = both(fn -> render_field(field) end)
+      {english, arabic} = both(fn -> render_field(field) end)
 
       assert english =~ "Item name"
       assert english =~ ">Small</option>"
       assert english =~ "Add entry"
-      assert persian =~ "#{@fa}Item name"
-      assert persian =~ ">#{@fa}Small</option>"
-      assert persian =~ ">#{@fa}Large</option>"
-      assert persian =~ "#{@fa}Add entry"
-      assert persian =~ ~s(value="s")
+      assert arabic =~ "#{@ar}Item name"
+      assert arabic =~ ">#{@ar}Small</option>"
+      assert arabic =~ ">#{@ar}Large</option>"
+      assert arabic =~ "#{@ar}Add entry"
+      assert arabic =~ ~s(value="s")
     end
   end
 

@@ -101,7 +101,7 @@ defmodule MishkaGervaz.Form.Web.DirtySettledTest do
       socket =
         FormPost
         |> mount("post-form", %{language: "en"})
-        |> event("combobox_select", %{"field" => "language", "value" => "fa"})
+        |> event("combobox_select", %{"field" => "language", "value" => "ar"})
 
       assert dirty?(socket)
       assert_received {:form_dirty, "post-form", true}

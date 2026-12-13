@@ -2,7 +2,7 @@ defmodule MishkaGervaz.TranslateTextBackendTest do
   @moduledoc """
   A string from the DSL is translated through whichever backend `:gettext_backend` names when it is
   drawn, so a host that switches it is read through its own messages. `MishkaGervaz.Test.Gettext`
-  and `MishkaGervaz.Test.OtherGettext` mark a `"fa"` string with their own prefix, so a test reads
+  and `MishkaGervaz.Test.OtherGettext` mark a `"ar"` string with their own prefix, so a test reads
   which of them answered.
 
   This changes the application environment, so it does not run beside the tests that read it.
@@ -15,15 +15,15 @@ defmodule MishkaGervaz.TranslateTextBackendTest do
 
   @test_backend MishkaGervaz.Test.Gettext
   @other_backend MishkaGervaz.Test.OtherGettext
-  @test_mark "[fa:mishka_gervaz] "
-  @other_mark "[other:fa:mishka_gervaz] "
+  @test_mark "[ar:mishka_gervaz] "
+  @other_mark "[other:ar:mishka_gervaz] "
 
   setup do
     previous = Application.get_env(:mishka_gervaz, :gettext_backend)
     on_exit(fn -> Application.put_env(:mishka_gervaz, :gettext_backend, previous) end)
 
-    Gettext.put_locale(@test_backend, "fa")
-    Gettext.put_locale(@other_backend, "fa")
+    Gettext.put_locale(@test_backend, "ar")
+    Gettext.put_locale(@other_backend, "ar")
     :ok
   end
 

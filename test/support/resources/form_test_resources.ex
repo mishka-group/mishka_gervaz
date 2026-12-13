@@ -403,7 +403,7 @@ defmodule MishkaGervaz.Test.Resources.FormPost do
         end
 
         field :language, :combobox do
-          options [{"English", "en"}, {"Persian", "fa"}, {"Arabic", "ar"}]
+          options [{"English", "en"}, {"Hebrew", "he"}, {"Arabic", "ar"}]
 
           ui do
             label "Language"

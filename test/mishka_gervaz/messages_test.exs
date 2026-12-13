@@ -32,14 +32,14 @@ defmodule MishkaGervaz.MessagesTest do
 
   setup do
     Gettext.put_locale("de")
-    Gettext.put_locale(@backend, "fa")
+    Gettext.put_locale(@backend, "ar")
     :ok
   end
 
   test "a task runs in the caller's locales" do
-    assert {"de", "fa"} == Task.async(Messages.in_caller_locale(&locales/0)) |> Task.await()
+    assert {"de", "ar"} == Task.async(Messages.in_caller_locale(&locales/0)) |> Task.await()
 
-    assert [ok: {:x, {"de", "fa"}}] ==
+    assert [ok: {:x, {"de", "ar"}}] ==
              Task.async_stream([:x], Messages.in_caller_locale(&{&1, locales()}))
              |> Enum.to_list()
   end
@@ -54,7 +54,7 @@ defmodule MishkaGervaz.MessagesTest do
   test "start_async runs its function in the caller's locales" do
     socket() |> Messages.start_async(:probe, &locales/0) |> await_task(:probe)
 
-    assert_received {:phoenix, :async_result, {:start, {_ref, _cid, :probe, {:ok, {"de", "fa"}}}}}
+    assert_received {:phoenix, :async_result, {:start, {_ref, _cid, :probe, {:ok, {"de", "ar"}}}}}
   end
 
   test "assign_async runs its function in the caller's locales" do
@@ -63,7 +63,7 @@ defmodule MishkaGervaz.MessagesTest do
     |> await_task([:probe])
 
     assert_received {:phoenix, :async_result,
-                     {:assign, {_ref, _cid, [:probe], {:ok, {:ok, %{probe: {"de", "fa"}}}}}}}
+                     {:assign, {_ref, _cid, [:probe], {:ok, {:ok, %{probe: {"de", "ar"}}}}}}}
   end
 
   describe "a registered process dictionary key" do
@@ -88,7 +88,7 @@ defmodule MishkaGervaz.MessagesTest do
       |> await_task(:probe)
 
       assert_received {:phoenix, :async_result,
-                       {:start, {_ref, _cid, :probe, {:ok, {{"acme", :unset}, {"de", "fa"}}}}}}
+                       {:start, {_ref, _cid, :probe, {:ok, {{"acme", :unset}, {"de", "ar"}}}}}}
     end
 
     test "is carried by assign_async" do

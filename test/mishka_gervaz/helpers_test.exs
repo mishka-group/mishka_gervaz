@@ -471,7 +471,7 @@ defmodule MishkaGervaz.HelpersTest do
       assert Helpers.relation_id_type(%{type: :select}, nil) == nil
     end
 
-    # Its values are the list's own, so a code like "fa" is a value to keep, not a search term.
+    # Its values are the list's own, so a code like "ar" is a value to keep, not a search term.
     test "is :string for a relation entity that brings its own option list" do
       for options <- [[{"EN", "en"}], fn -> [{"EN", "en"}] end, fn _state -> [] end] do
         entity = %{type: :relation, name: :language, source: nil, resource: nil, options: options}

@@ -51,9 +51,9 @@ defmodule MishkaGervaz.Form.Web.Events.ValidationHandlerTest do
     end
   end
 
-  describe "build_errors/1 in Persian" do
+  describe "build_errors/1 in Arabic" do
     test "translates each message, then fills its placeholders" do
-      Gettext.put_locale(MishkaGervaz.Test.Gettext, "fa")
+      Gettext.put_locale(MishkaGervaz.Test.Gettext, "ar")
 
       form = %Phoenix.HTML.Form{
         errors: [
@@ -65,8 +65,8 @@ defmodule MishkaGervaz.Form.Web.Events.ValidationHandlerTest do
       assert ValidationHandler.build_errors(form) ==
                %{
                  title: [
-                   "[fa:errors] is required",
-                   "[fa:errors] length must be greater than or equal to 3"
+                   "[ar:errors] is required",
+                   "[ar:errors] length must be greater than or equal to 3"
                  ]
                }
     end

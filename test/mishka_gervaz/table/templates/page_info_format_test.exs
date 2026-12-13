@@ -58,9 +58,9 @@ defmodule MishkaGervaz.Table.Templates.PageInfoFormatTest do
   end
 
   test "the message is translated before its placeholders are filled" do
-    Gettext.put_locale(MishkaGervaz.Messages.gettext_backend(), "fa")
+    Gettext.put_locale(MishkaGervaz.Messages.gettext_backend(), "ar")
 
-    assert render_footer("Page %{page} of %{total}") =~ "[fa:mishka_gervaz] Page 2 of 3"
+    assert render_footer("Page %{page} of %{total}") =~ "[ar:mishka_gervaz] Page 2 of 3"
   end
 
   test "prints {from} and {to} as written" do

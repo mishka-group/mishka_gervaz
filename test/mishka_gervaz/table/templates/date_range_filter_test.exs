@@ -13,7 +13,7 @@ defmodule MishkaGervaz.Table.Templates.DateRangeFilterTest do
   alias MishkaGervaz.Test.Resources.ComplexTestResource
 
   @backend MishkaGervaz.Test.Gettext
-  @fa "[fa:mishka_gervaz] "
+  @ar "[ar:mishka_gervaz] "
 
   defp render_filters(filter_values) do
     state =
@@ -102,11 +102,11 @@ defmodule MishkaGervaz.Table.Templates.DateRangeFilterTest do
   end
 
   test "names its inputs in the caller's locale" do
-    Gettext.put_locale(@backend, "fa")
+    Gettext.put_locale(@backend, "ar")
     group = render_filters(%{}) |> date_range_group()
 
-    assert group =~ ~s(aria-label="#{@fa}From")
-    assert group =~ ~s(aria-label="#{@fa}To")
+    assert group =~ ~s(aria-label="#{@ar}From")
+    assert group =~ ~s(aria-label="#{@ar}To")
   after
     Gettext.put_locale(@backend, "en")
   end

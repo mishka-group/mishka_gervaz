@@ -37,7 +37,7 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandlerTest do
     alias MishkaGervaz.Test.Resources.TranslatedLabels
 
     test "says a field's errors in the reader's language" do
-      Gettext.put_locale(MishkaGervaz.Test.Gettext, "fa")
+      Gettext.put_locale(MishkaGervaz.Test.Gettext, "ar")
       record = Ash.create!(TranslatedLabels, %{title: "A post"})
 
       form =
@@ -49,7 +49,7 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandlerTest do
         MishkaGervaz.Test.FormWebHelpers.build_state(mode: :update, form: form)
         |> RelationHandler.revalidate_form(%{title: nil})
 
-      assert state.errors[:title] == ["[fa:errors] is required"]
+      assert state.errors[:title] == ["[ar:errors] is required"]
     end
 
     test "runs the form's on_validate hook with the pick, as a typed change does" do

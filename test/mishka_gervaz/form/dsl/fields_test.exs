@@ -98,7 +98,7 @@ defmodule MishkaGervaz.Form.DSL.FieldsTest do
   describe "combobox field" do
     test "has options list" do
       field = FormInfo.field(FormPost, :language)
-      assert field.options == [{"English", "en"}, {"Persian", "fa"}, {"Arabic", "ar"}]
+      assert field.options == [{"English", "en"}, {"Hebrew", "he"}, {"Arabic", "ar"}]
     end
 
     test "has type_module resolved" do
