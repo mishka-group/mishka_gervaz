@@ -13,9 +13,12 @@ defmodule MishkaGervaz.Form.Types.Field.Json do
       field :schema, :json do
         ui do
           rows 8
-          placeholder ~s([{"@type": "BlogPosting"}])
+          placeholder ~S([\{"@type": "BlogPosting"\}])
         end
       end
+
+  A placeholder is read as an MF2 message when the form is translated, so each brace of a JSON
+  example is escaped with a backslash; the field shows `[{"@type": "BlogPosting"}]`.
 
   See `MishkaGervaz.Form.Behaviours.FieldType` and `MishkaGervaz.Form.Types.Field`.
   """
