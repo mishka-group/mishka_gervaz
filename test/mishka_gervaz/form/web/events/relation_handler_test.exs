@@ -11,6 +11,28 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandlerTest do
 
   alias MishkaGervaz.Form.Web.Events.RelationHandler
 
+  describe "relation_loader/1" do
+    test "is the loader the form's resource names, so a search reads through it" do
+      state =
+        MishkaGervaz.Test.FormWebHelpers.build_state(
+          static_opts: [resource: MishkaGervaz.Test.FormDataLoaderDsl.RelationOverrideResource]
+        )
+
+      assert RelationHandler.relation_loader(state) ==
+               MishkaGervaz.Test.FormDataLoaderDsl.CustomRelationLoader
+    end
+
+    test "is the default for a resource that names none" do
+      state =
+        MishkaGervaz.Test.FormWebHelpers.build_state(
+          static_opts: [resource: MishkaGervaz.Test.Resources.TranslatedLabels]
+        )
+
+      assert RelationHandler.relation_loader(state) ==
+               MishkaGervaz.Form.Web.DataLoader.RelationLoader.Default
+    end
+  end
+
   describe "revalidate_form/2" do
     alias MishkaGervaz.Test.Resources.TranslatedLabels
 

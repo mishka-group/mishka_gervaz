@@ -57,7 +57,7 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandler do
     with {:ok, field_atom, field} <- get_field(params, state),
          {:ok, search_term} <- get_search_term(params, field_atom) do
       if validate_min_chars(search_term, params) == :ok do
-        relation_mod = DataLoader.Default.relation_loader()
+        relation_mod = relation_loader(state)
 
         case relation_mod.search_options(field, state, search_term) do
           {:ok, options, has_more?} ->
@@ -83,7 +83,7 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandler do
         end
       else
         selected_options = resolve_selected_options(field, state, field_atom)
-        relation_mod = DataLoader.Default.relation_loader()
+        relation_mod = relation_loader(state)
 
         case relation_mod.load_options(field, state) do
           {:ok, options, has_more?} ->
@@ -118,7 +118,7 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandler do
   def do_handle("focus", params, state, socket) do
     with {:ok, field_atom, field} <- get_field(params, state) do
       selected_options = resolve_selected_options(field, state, field_atom)
-      relation_mod = DataLoader.Default.relation_loader()
+      relation_mod = relation_loader(state)
 
       case relation_mod.load_options(field, state) do
         {:ok, options, has_more?} ->
@@ -289,7 +289,7 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandler do
       current_opts = get_current_opts(state, field_atom)
       current_page = Map.get(current_opts, :page, 1)
       search_term = Map.get(current_opts, :search_term)
-      relation_mod = DataLoader.Default.relation_loader()
+      relation_mod = relation_loader(state)
 
       result =
         if search_term do
@@ -337,6 +337,22 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandler do
   def do_handle(_action, _params, _state, socket) do
     {:noreply, socket}
   end
+
+  @doc """
+  The relation loader the form of `state` reads its options through: the one its resource's
+  `data_loader` names (`relation MyApp.Form.RelationLoader`), else the default, so a search, a
+  focus, a page more and a picked label read as the form's first load does.
+  """
+  @spec relation_loader(state()) :: module()
+  def relation_loader(%{static: %{resource: resource}})
+      when is_atom(resource) and not is_nil(resource) do
+    case MishkaGervaz.Resource.Info.Form.data_loader(resource) do
+      %{relation: loader} when is_atom(loader) and not is_nil(loader) -> loader
+      _default -> DataLoader.Default.relation_loader()
+    end
+  end
+
+  def relation_loader(_state), do: DataLoader.Default.relation_loader()
 
   @doc false
   def get_field(params, state) do
@@ -401,7 +417,7 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandler do
     selected_list = get_current_selected_list(state, field_atom)
 
     if selected_list != [] and current_selected == [] do
-      relation_mod = DataLoader.Default.relation_loader()
+      relation_mod = relation_loader(state)
 
       case relation_mod.resolve_selected(field, state, selected_list) do
         {:ok, resolved} -> resolved
