@@ -223,7 +223,9 @@ defmodule MishkaGervaz.Table.Web.Live do
   reads its page. The footer counts the rows drawn.
 
   The calls of a burst, with the realtime notifications around them, are read together after it, in
-  one read; the two rows of a swap heard in two bursts end in the same rows. A table whose read
+  one read; the two rows of a swap heard in two bursts end in the same rows. A realtime update in
+  the burst of a row that read draws, or of a row shown that it leaves out, is older than the read
+  and is not placed again, so the row neither stands twice nor jumps to the top after the redraw. A table whose read
   cannot answer, such as a manual read, places the moved rows as a realtime update does.
 
       def handle_info(%Phoenix.Socket.Broadcast{payload: %{action: %{name: :reposition}} = n}, socket) do
@@ -777,11 +779,14 @@ defmodule MishkaGervaz.Table.Web.Live do
         |> Enum.reverse()
         |> Enum.split_with(&MapSet.member?(moved_ids, &1.id))
 
-      socket
-      |> assign(:realtime_pending, [])
-      |> assign(:realtime_moved, [])
-      |> reorder_rows(moved, MapSet.new(arriving, & &1.id))
-      |> place_pending(pending)
+      {drawn_socket, settled} =
+        socket
+        |> assign(:realtime_pending, [])
+        |> assign(:realtime_moved, [])
+        |> draw_moved(moved, MapSet.new(arriving, & &1.id))
+
+      drawn_socket
+      |> place_pending(Enum.reject(pending, &MapSet.member?(settled, &1.id)))
       |> DataLoader.refresh_total()
     else
       socket
@@ -792,28 +797,34 @@ defmodule MishkaGervaz.Table.Web.Live do
   defp place_pending(socket, []), do: socket
   defp place_pending(socket, records), do: place_rows(socket, socket.assigns.table_state, records)
 
-  @spec reorder_rows(Phoenix.LiveView.Socket.t(), [map()], MapSet.t()) ::
-          Phoenix.LiveView.Socket.t()
-  defp reorder_rows(socket, moved, arriving \\ MapSet.new())
+  @spec reorder_rows(Phoenix.LiveView.Socket.t(), [map()]) :: Phoenix.LiveView.Socket.t()
+  defp reorder_rows(socket, moved), do: socket |> draw_moved(moved, MapSet.new()) |> elem(0)
 
-  defp reorder_rows(socket, [], _arriving), do: socket
+  # Draws the rows in the table's order after `moved` changed their place, and answers the ids the
+  # read settled: the rows it drew and the rows shown before it, drawn again or left out. A realtime
+  # update of one of them heard in the same burst is older than the read, so it is not placed again.
+  @spec draw_moved(Phoenix.LiveView.Socket.t(), [map()], MapSet.t()) ::
+          {Phoenix.LiveView.Socket.t(), MapSet.t()}
+  defp draw_moved(socket, [], _arriving), do: {socket, MapSet.new()}
 
-  defp reorder_rows(
+  defp draw_moved(
          %{assigns: %{table_state: %State{loading: :loading, loading_type: :reset}}} = socket,
          _moved,
          _arriving
        ),
-       do: socket
+       do: {socket, MapSet.new()}
 
-  defp reorder_rows(socket, moved, arriving) do
+  defp draw_moved(socket, moved, arriving) do
     state = socket.assigns.table_state
 
     case DataLoader.rows_in_window(state, length(moved)) do
       {:ok, covered, next} ->
-        draw_in_order(socket, state, covered ++ moved_out(state, next, arriving))
+        rows = covered ++ moved_out(state, next, arriving)
+        settled = MapSet.union(state.shown_ids || MapSet.new(), MapSet.new(rows, & &1.id))
+        {draw_in_order(socket, state, rows), settled}
 
       :error ->
-        place_rows(socket, state, moved)
+        {place_rows(socket, state, moved), MapSet.new()}
     end
   end
 
