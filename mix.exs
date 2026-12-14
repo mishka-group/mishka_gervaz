@@ -1,7 +1,7 @@
 defmodule MishkaGervaz.MixProject do
   use Mix.Project
 
-  @version "0.0.14"
+  @version "0.0.15"
   @source_url "https://github.com/mishka-group/mishka_gervaz"
 
   def project do
@@ -37,11 +37,11 @@ defmodule MishkaGervaz.MixProject do
 
   defp deps do
     [
-      {:decimal, "~> 3.2"},
+      {:decimal, "~> 3.2 and >= 3.2.1"},
       {:spark, "~> 2.7"},
-      {:ash, "~> 3.39 and >= 3.39.1"},
+      {:ash, "~> 3.42"},
       {:splode, "~> 0.3"},
-      {:gettext, "~> 1.0"},
+      {:gettext, "~> 1.1"},
       {:phoenix_live_view, "~> 1.2", optional: true},
       {:ash_phoenix, "~> 2.3"},
       {:jason, "~> 1.4"},
@@ -51,10 +51,10 @@ defmodule MishkaGervaz.MixProject do
       {:ex_doc, "~> 0.40", only: [:dev, :test], runtime: false},
       {:sourceror, "~> 1.13", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
-      {:igniter, "~> 0.8", only: [:dev, :test], runtime: false},
+      {:igniter, "~> 0.9", only: [:dev, :test], runtime: false},
       {:mix_audit, "~> 2.1", only: [:dev, :test], runtime: false},
       {:ash_archival, "~> 2.0", only: :test},
-      {:lazy_html, "~> 0.1.13", only: :test}
+      {:lazy_html, "~> 0.1.16", only: :test}
     ]
   end
 
