@@ -7,7 +7,8 @@ defmodule MishkaGervaz.Table.Web.RealtimeReorderTest do
   each moved row, and draws them afresh in that order: a row moved in from a later page stands in
   its place, a row shown that now stands just past them stays below them, rows moved past them are
   not drawn, and a row shown further on leaves. A row handed in as a realtime notification in the
-  same burst counts as shown. The footer's `shown_ids` follows what is drawn, and a burst is read
+  same burst counts as shown, and an update heard in the burst of a row the read draws or leaves
+  out is not placed again after it. The footer's `shown_ids` follows what is drawn, and a burst is read
   once.
   """
   use ExUnit.Case, async: false
@@ -47,6 +48,14 @@ defmodule MishkaGervaz.Table.Web.RealtimeReorderTest do
     %Ash.Notifier.Notification{
       resource: BasicResource,
       action: Ash.Resource.Info.action(BasicResource, :create),
+      data: record
+    }
+  end
+
+  defp updated(record) do
+    %Ash.Notifier.Notification{
+      resource: BasicResource,
+      action: Ash.Resource.Info.action(BasicResource, :update),
       data: record
     }
   end
@@ -192,6 +201,35 @@ defmodule MishkaGervaz.Table.Web.RealtimeReorderTest do
     assert drawn_ids(socket) == ids(rows) ++ [arrived.id]
     assert MapSet.member?(socket.assigns.table_state.shown_ids, arrived.id)
     assert on_flush == 1
+  end
+
+  test "a row heard as an update in the burst of its neighbour's move is drawn once, in its place",
+       %{rows: rows} do
+    [first, second | _rest] = rows
+    {first, second} = swap!(first, second)
+
+    socket = rows |> shown() |> socket() |> connected()
+    socket = socket |> notify(updated(first)) |> reorder(second)
+
+    {socket, on_flush} = Queries.count(fn -> flush(socket) end)
+
+    assert drawn_ids(socket) == [second.id, first.id | rows |> Enum.slice(2, 3) |> ids()]
+    assert drawn_names(socket) == Enum.map(1..5, &"Item #{&1}")
+    assert on_flush == 1
+  end
+
+  test "a row heard as an update that the move's read does not draw still leaves the view",
+       %{rows: rows} do
+    [first | _rest] = rows
+    seventh = Enum.at(rows, 6)
+    {first, seventh} = swap!(first, seventh)
+
+    socket = rows |> shown() |> socket() |> connected()
+    socket = socket |> notify(updated(first)) |> reorder(seventh) |> flush()
+
+    assert drawn_ids(socket) == [seventh.id | rows |> Enum.slice(1, 4) |> ids()]
+    refute first.id in drawn_ids(socket)
+    refute MapSet.member?(socket.assigns.table_state.shown_ids, first.id)
   end
 
   test "a row handed in whose place is past a later page's rows waits for Load more",
