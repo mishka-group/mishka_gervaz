@@ -1,5 +1,8 @@
 # Changelog for MishkaGervaz 0.0.16
 
+### Features:
+- `drawer/1`, `sheet/1` and `window/1` take `return_focus`, a selector of the element that takes the focus back when a panel drawn with `show` closes, such as the button whose event asked the server to open it; a panel drawn with `show` used to hand the focus to the page's `<body>` (`MishkaGervaz.UIAdapters.Tailwind.drawer/1`)
+
 ### Bug fixes:
 - A search picker with `include_nil` (a form's relation or `:select` field in `:search` mode, a table's relation filter) no longer puts its empty choice above a typed search's matches, so typing a name and pressing Down and Enter picks the first match instead of the empty choice and clearing the field; the empty choice still leads the list no search narrows, and comes back when the box is emptied, a table filter's box too (`MishkaGervaz.Form.Web.DataLoader.RelationLoader.nil_choice/3`, `MishkaGervaz.Table.Web.DataLoader.RelationLoader.nil_choice/3`)
 - A drawer, sheet or window takes no clicks from the moment its close starts, so a click during its 200ms fade reaches the page under its backdrop instead of being lost; opening it again takes clicks as before (`MishkaGervaz.UIAdapters.Tailwind.hide_drawer/2`, `hide_sheet/2`, `hide_window/2`)

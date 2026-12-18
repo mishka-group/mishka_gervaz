@@ -176,6 +176,22 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
         assert attr(render(unquote(fun), %{}), "#edit", "phx-mounted") == []
       end
 
+      test "drawn with show and return_focus, it hands the focus back to that element as it closes" do
+        mounted = fn assigns ->
+          unquote(fun)
+          |> render(assigns)
+          |> attr("#edit", "phx-mounted")
+          |> hd()
+          |> JSON.decode!()
+        end
+
+        assert [["push_focus", %{"to" => "#open-edit"}] | _] =
+                 mounted.(%{show: true, return_focus: "#open-edit"})
+
+        assert [["push_focus", %{}] | _] = mounted.(%{show: true})
+        refute match?([["push_focus", %{"to" => _}] | _], mounted.(%{show: true}))
+      end
+
       test "closes from its button, its backdrop and Escape, running on_close" do
         doc = render(unquote(fun), %{on_close: JS.push("close_drawer")})
 
