@@ -1110,12 +1110,13 @@ defmodule MishkaGervaz.Table.Web.EventsTest do
   end
 
   describe "clear_selection redraws the rows it unchecks" do
-    test "each row chosen one by one is drawn again, unchecked" do
+    test "each shown row chosen one by one is drawn again, unchecked" do
       [first, second, third] = create_test_data(BasicResource, 3)
 
       state =
         init_loaded_state(BasicResource, master_user(),
-          selected_ids: MapSet.new([first.id, second.id])
+          selected_ids: MapSet.new([first.id, second.id]),
+          shown_ids: MapSet.new([first.id, second.id, third.id])
         )
 
       socket = create_socket(state, with_stream: true)

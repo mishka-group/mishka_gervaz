@@ -765,9 +765,9 @@ defmodule MishkaGervaz.Table.Web.Events do
     state = clear_selection(state)
 
     socket =
-      Enum.reduce(chosen, Phoenix.Component.assign(socket, :table_state, state), fn id, socket ->
-        safe_stream_reinsert(socket, state, get_record(state, id, state.archive_status))
-      end)
+      socket
+      |> Phoenix.Component.assign(:table_state, state)
+      |> redraw_unpicked(state, Enum.filter(chosen, &MapSet.member?(state.shown_ids, &1)))
 
     socket = apply_hook_result(state, :on_select, [state.selected_ids, socket], socket)
 
@@ -1383,6 +1383,41 @@ defmodule MishkaGervaz.Table.Web.Events do
     socket
     |> Phoenix.LiveView.stream_insert(state.static.stream_name, Shared.arrived(record), at: 0)
     |> Phoenix.Component.assign(:table_state, %{table_state | shown_ids: shown})
+  end
+
+  # Draws the rows `ids` the view shows again without their pick, read in one read as the table's
+  # read returns them now. A row it no longer finds, such as one a bulk action moved out of the
+  # table's filters, leaves the list instead of coming back from an older copy.
+  @spec redraw_unpicked(Phoenix.LiveView.Socket.t(), State.t(), [term()]) ::
+          Phoenix.LiveView.Socket.t()
+  defp redraw_unpicked(socket, _state, []), do: socket
+
+  defp redraw_unpicked(socket, state, ids) do
+    case DataLoader.rows_in_view(state, ids) do
+      {:ok, rows} ->
+        found = MapSet.new(rows, & &1.id)
+        gone = Enum.reject(ids, &MapSet.member?(found, &1))
+
+        rows
+        |> MishkaGervaz.Helpers.inject_preload_aliases(state.preload_aliases)
+        |> Enum.reduce(socket, &safe_stream_reinsert(&2, state, &1))
+        |> remove_gone(state, gone)
+
+      :error ->
+        Enum.reduce(ids, socket, fn id, acc ->
+          safe_stream_reinsert(acc, state, get_record(state, id, state.archive_status))
+        end)
+    end
+  end
+
+  @spec remove_gone(Phoenix.LiveView.Socket.t(), State.t(), [term()]) ::
+          Phoenix.LiveView.Socket.t()
+  defp remove_gone(socket, _state, []), do: socket
+
+  defp remove_gone(socket, state, ids) do
+    ids
+    |> Enum.reduce(socket, &remove_row(&2, state, struct(state.static.resource, id: &1)))
+    |> DataLoader.refresh_total()
   end
 
   @spec remove_row(Phoenix.LiveView.Socket.t(), State.t(), map()) :: Phoenix.LiveView.Socket.t()

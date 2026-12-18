@@ -64,6 +64,11 @@ defmodule MishkaGervaz.Table.Web.BulkSelectionLiveTest do
     render_async(view, @await)
   end
 
+  defp clear(view),
+    do: view |> element(~s|#items [phx-click*="clear_selection"]|) |> render_click()
+
+  defp row(item), do: ~s|#items [id$="-#{item.id}"]|
+
   defp bar(view) do
     view
     |> render()
@@ -121,6 +126,42 @@ defmodule MishkaGervaz.Table.Web.BulkSelectionLiveTest do
     a = Ash.update!(a, %{title: "a2"})
     notify(view, :update, a)
     assert bar(view) == "1 selected"
+  end
+
+  test "clearing the picks leaves out a picked row realtime moved out of the view, and redraws the rest",
+       %{items: [a | _]} do
+    ab = Ash.create!(PlainItem, %{title: "ab"})
+    view = open("/plain")
+    search(view, "a")
+    pick(view, a)
+    pick(view, ab)
+
+    a = Ash.update!(a, %{title: "z"})
+    notify(view, :update, a)
+    refute has_element?(view, row(a))
+
+    {_view, reads} = Queries.count(fn -> clear(view) end)
+
+    assert reads == 1
+    refute has_element?(view, row(a))
+    assert has_element?(view, row(ab))
+    assert bar(view) == nil
+  end
+
+  test "clearing the picks deletes a shown picked row the view no longer finds", %{
+    items: [a | _]
+  } do
+    ab = Ash.create!(PlainItem, %{title: "ab"})
+    view = open("/plain")
+    search(view, "a")
+    pick(view, a)
+    pick(view, ab)
+
+    Ash.update!(a, %{title: "z"})
+    clear(view)
+
+    refute has_element?(view, row(a))
+    assert has_element?(view, row(ab))
   end
 
   test "a search reads the picked rows once while rows are picked, and nothing more otherwise", %{
