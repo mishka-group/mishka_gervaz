@@ -176,6 +176,22 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
         assert attr(render(unquote(fun), %{}), "#edit", "phx-mounted") == []
       end
 
+      test "drawn with show and return_focus, it hands the focus back to that element as it closes" do
+        mounted = fn assigns ->
+          unquote(fun)
+          |> render(assigns)
+          |> attr("#edit", "phx-mounted")
+          |> hd()
+          |> JSON.decode!()
+        end
+
+        assert [["push_focus", %{"to" => "#open-edit"}] | _] =
+                 mounted.(%{show: true, return_focus: "#open-edit"})
+
+        assert [["push_focus", %{}] | _] = mounted.(%{show: true})
+        refute match?([["push_focus", %{"to" => _}] | _], mounted.(%{show: true}))
+      end
+
       test "closes from its button, its backdrop and Escape, running on_close" do
         doc = render(unquote(fun), %{on_close: JS.push("close_drawer")})
 
@@ -543,6 +559,24 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
   test "show_drawer/2 and hide_drawer/2 move the panel in and out by JS" do
     assert %JS{ops: [_ | _]} = Tailwind.show_drawer("edit")
     assert %JS{ops: [_ | _]} = Tailwind.hide_sheet(JS.push("closed"), "edit")
+  end
+
+  test "a close lets clicks through the panel and its backdrop from its start, an open takes them back" do
+    layers = "#edit, #edit-backdrop, #edit-panel"
+
+    for {show, hide} <- [
+          {&Tailwind.show_drawer/2, &Tailwind.hide_drawer/2},
+          {&Tailwind.show_sheet/2, &Tailwind.hide_sheet/2},
+          {&Tailwind.show_window/2, &Tailwind.hide_window/2}
+        ] do
+      assert [["add_class", %{names: ["pointer-events-none"], to: ^layers}] | _] =
+               hide.(%JS{}, "edit").ops
+
+      assert Enum.any?(
+               show.(%JS{}, "edit").ops,
+               &match?(["remove_class", %{names: ["pointer-events-none"], to: ^layers}], &1)
+             )
+    end
   end
 
   test "hide_drawer/2, hide_sheet/2 and hide_window/2 take the body's mark away" do

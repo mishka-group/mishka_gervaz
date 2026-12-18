@@ -68,6 +68,10 @@ defmodule MishkaGervaz.Messages do
   tenant a page renders for, say — reads it in the other process too. None is registered by
   default.
 
+  State a library keeps behind its own API, such as Localize's locale, is carried by a wrapper
+  registered with `carry_wrapper/2`: the caller's value is read with the library's getter, and the
+  work runs inside the library's own `with_*` function. None is registered by default.
+
   """
 
   @doc """
@@ -96,6 +100,7 @@ defmodule MishkaGervaz.Messages do
                     end)
 
   @carried {__MODULE__, :carried_process_keys}
+  @wrappers {__MODULE__, :carried_wrappers}
   @unset {__MODULE__, :unset}
   @reads {__MODULE__, :reads}
 
@@ -234,8 +239,45 @@ defmodule MishkaGervaz.Messages do
   def carried_process_keys, do: :persistent_term.get(@carried, [])
 
   @doc """
+  Registers a wrapper that `in_caller_locale/1`, `start_async/4` and `assign_async/4` run the work
+  they start inside, for state a library keeps behind its own API rather than a key it names.
+
+  `read` is called in the calling process when the work is wrapped, and `wrap` in the other process
+  with what `read` returned and the work, which it must call and whose result it returns. Call it
+  when the application starts, with remote captures so registering it again changes nothing.
+
+  ## Examples
+
+      MishkaGervaz.Messages.carry_wrapper(&Localize.get_locale/0, &Localize.with_locale/2)
+
+      Localize.put_locale("ar")
+
+      Task.async(MishkaGervaz.Messages.in_caller_locale(fn -> Localize.get_locale() end))
+      |> Task.await()
+      #=> the "ar" tag
+  """
+  @spec carry_wrapper((-> state), (state, (-> result) -> result)) :: :ok
+        when state: term(), result: term()
+  def carry_wrapper(read, wrap) when is_function(read, 0) and is_function(wrap, 2) do
+    registered = carried_wrappers()
+
+    case Enum.uniq(registered ++ [{read, wrap}]) do
+      ^registered -> :ok
+      updated -> :persistent_term.put(@wrappers, updated)
+    end
+  end
+
+  @doc """
+  The wrappers `carry_wrapper/2` registered, as `{read, wrap}` pairs in the order they were first
+  registered.
+  """
+  @spec carried_wrappers() :: [{(-> term()), (term(), (-> term()) -> term())}]
+  def carried_wrappers, do: :persistent_term.get(@wrappers, [])
+
+  @doc """
   Wraps `fun`, of arity 0 or 1, to run in the Gettext locales of the process that calls this, with
-  the values it holds for the keys `carry_process_keys/1` registered.
+  the values it holds for the keys `carry_process_keys/1` registered and inside each wrapper
+  `carry_wrapper/2` registered.
 
   Give the wrapped function to the work another process runs, such as `Task.async/1` or
   `Task.async_stream/3`: a new process starts with no locale of its own, so words it translates are
@@ -255,28 +297,31 @@ defmodule MishkaGervaz.Messages do
   def in_caller_locale(fun) when is_function(fun, 0) do
     locales = caller_locales()
     values = caller_values()
+    wrappers = caller_wrappers()
 
     fn ->
       put_locales(locales)
       put_values(values)
-      fun.()
+      wrapped(wrappers, fun)
     end
   end
 
   def in_caller_locale(fun) when is_function(fun, 1) do
     locales = caller_locales()
     values = caller_values()
+    wrappers = caller_wrappers()
 
     fn arg ->
       put_locales(locales)
       put_values(values)
-      fun.(arg)
+      wrapped(wrappers, fn -> fun.(arg) end)
     end
   end
 
   @doc """
   `Phoenix.LiveView.start_async/4`, with `fun` run in the caller's Gettext locales and with its
-  values for the keys `carry_process_keys/1` registered (`in_caller_locale/1`).
+  values for the keys `carry_process_keys/1` registered, inside the wrappers `carry_wrapper/2`
+  registered (`in_caller_locale/1`).
 
   Use it in place of `Phoenix.LiveView.start_async/4` wherever the result holds words a person
   reads.
@@ -343,7 +388,8 @@ defmodule MishkaGervaz.Messages do
 
   @doc """
   `Phoenix.LiveView.assign_async/4`, with `fun` run in the caller's Gettext locales and with its
-  values for the keys `carry_process_keys/1` registered (`in_caller_locale/1`).
+  values for the keys `carry_process_keys/1` registered, inside the wrappers `carry_wrapper/2`
+  registered (`in_caller_locale/1`).
   """
   @spec assign_async(
           Phoenix.LiveView.Socket.t(),
@@ -383,4 +429,12 @@ defmodule MishkaGervaz.Messages do
   end
 
   defp put_values(values), do: Enum.each(values, fn {key, value} -> Process.put(key, value) end)
+
+  defp caller_wrappers, do: Enum.map(carried_wrappers(), fn {read, wrap} -> {wrap, read.()} end)
+
+  defp wrapped(wrappers, fun) do
+    wrappers
+    |> Enum.reduce(fun, fn {wrap, state}, inner -> fn -> wrap.(state, inner) end end)
+    |> then(& &1.())
+  end
 end

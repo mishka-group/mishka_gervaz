@@ -263,6 +263,60 @@ defmodule MishkaGervaz.Form.Web.DataLoader.RelationLoaderTest do
   end
 
   # ============================================================================
+  # search_options - include_nil
+  # ============================================================================
+
+  describe "search_options with include_nil" do
+    setup do
+      create_records(OptionalPaginationResource, 3, fn i -> %{name: "Alpha #{i}"} end)
+      create_records(OptionalPaginationResource, 2, fn i -> %{name: "Beta #{i}"} end)
+
+      field =
+        build_field(OptionalPaginationResource,
+          mode: :search,
+          search_field: :name,
+          include_nil: fn -> "All items" end
+        )
+
+      %{field: field, state: build_state(master_user())}
+    end
+
+    test "a typed search lists only its matches, so the first one is the first Down picks", %{
+      field: field,
+      state: state
+    } do
+      assert {:ok, found, false} = RelationLoader.search_options(field, state, "Alpha")
+
+      assert length(found) == 3
+      refute Enum.any?(found, fn {_label, value} -> value == "__nil__" end)
+    end
+
+    test "the list no search narrows still leads with the empty choice", %{
+      field: field,
+      state: state
+    } do
+      assert {:ok, [{"All items", "__nil__"} | rest], false} =
+               RelationLoader.load_options(field, state)
+
+      assert length(rest) == 5
+
+      assert {:ok, [{"All items", "__nil__"} | _], false} =
+               RelationLoader.search_options(field, state, "")
+    end
+
+    test "nil_choice/3 keeps the empty choice for the first page of an unsearched list only" do
+      field = %{include_nil: "None"}
+      alias MishkaGervaz.Form.Web.DataLoader.RelationLoader, as: Loader
+
+      assert Loader.nil_choice(field, 1, nil) == "None"
+      assert Loader.nil_choice(field, 1, {:name, ""}) == "None"
+      assert Loader.nil_choice(field, 1, {:name, "Al"}) == false
+      assert Loader.nil_choice(field, 1, "Al") == false
+      assert Loader.nil_choice(field, 2, nil) == false
+    end
+  end
+
+  # ============================================================================
   # search_options - letter case
   # ============================================================================
 
@@ -474,14 +528,17 @@ defmodule MishkaGervaz.Form.Web.DataLoader.RelationLoaderTest do
                RelationLoader.resolve_selected(language_field(), picked("site-a"), ["ar"])
     end
 
-    test "include_nil leads its options, on a load and on a search, as it does a resource's" do
+    test "include_nil leads the options no search narrows, and a typed search shows only its matches" do
       field = Map.put(language_field(), :include_nil, fn -> "Every language" end)
 
       assert {:ok, [{"Every language", "__nil__"}, {"EN", "en"}, {"AR", "ar"}], false} =
                RelationLoader.load_options(field, picked("site-a"))
 
-      assert {:ok, [{"Every language", "__nil__"}, {"AR", "ar"}], false} =
+      assert {:ok, [{"AR", "ar"}], false} =
                RelationLoader.search_options(field, picked("site-a"), "ar")
+
+      assert {:ok, [{"Every language", "__nil__"} | _], false} =
+               RelationLoader.search_options(field, picked("site-a"), "")
     end
 
     test "grouped options are searched by group and by option, and read back with their group" do

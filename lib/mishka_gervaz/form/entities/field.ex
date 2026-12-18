@@ -333,7 +333,7 @@ defmodule MishkaGervaz.Form.Entities.Field do
                   type: {:or, [:boolean, :string, {:fun, 0}]},
                   default: false,
                   doc:
-                    "Include nil option in select. String or `fn -> gettext(...) end` sets label."
+                    "Include nil option in select. String or `fn -> gettext(...) end` sets label. A search picker shows it on the first page of the unsearched list, never among a typed search's matches."
                 ],
                 min: [
                   type:

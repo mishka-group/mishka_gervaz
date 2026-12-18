@@ -78,6 +78,16 @@ defmodule MishkaGervaz.Table.Web.DataLoader.RelationLoaderTest do
                RelationLoader.resolve_selected(filter, @no_resource, ["__nil__"])
     end
 
+    test "a typed search lists only its matches, the nil option back once the box is empty" do
+      filter = static_filter(%{include_nil: "No language"})
+
+      assert {:ok, %{options: [{"AR", "ar"}]}} =
+               RelationLoader.search_options(filter, @no_resource, "ar")
+
+      assert {:ok, %{options: [{"No language", "__nil__"} | _]}} =
+               RelationLoader.search_options(filter, @no_resource, "")
+    end
+
     test "takes a plain list as well as a function" do
       filter = static_filter(%{options: [{"EN", "en"}]})
       assert {:ok, %{options: [{"EN", "en"}]}} = RelationLoader.load_options(filter, @no_resource)
@@ -549,6 +559,22 @@ defmodule MishkaGervaz.Table.Web.DataLoader.RelationLoaderTest do
       assert hd(result.options) == {"(None)", "__nil__"}
       # 10 records + 1 nil option = 11
       assert length(result.options) == 11
+    end
+
+    test "include_nil does not lead a typed search's matches, and leads the emptied search's list" do
+      create_records(OptionalPaginationResource, 3, fn i -> %{name: "Alpha #{i}"} end)
+      create_records(OptionalPaginationResource, 2, fn i -> %{name: "Beta #{i}"} end)
+
+      filter = build_filter(OptionalPaginationResource, mode: :search, include_nil: "All")
+      state = build_mock_state(master_user())
+
+      {:ok, found} = RelationLoader.search_options(filter, state, "Beta")
+      {:ok, emptied} = RelationLoader.search_options(filter, state, "")
+
+      assert length(found.options) == 2
+      refute Enum.any?(found.options, fn {_, v} -> v == "__nil__" end)
+      assert [{"All", "__nil__"} | rest] = emptied.options
+      assert length(rest) == 5
     end
 
     test "include_nil does NOT prepend on subsequent pages - 30 items" do

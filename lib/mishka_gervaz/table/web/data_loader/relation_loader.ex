@@ -68,6 +68,18 @@ defmodule MishkaGervaz.Table.Web.DataLoader.RelationLoader do
   @callback load_with_selected(filter(), state(), list(), keyword()) ::
               {:ok, load_result()} | {:error, term()}
 
+  @doc """
+  The `include_nil` a page of options leads with: the filter's own on the first page of a list no
+  typed search narrows, and none on a later page or while a search narrows it. The matches then
+  come first, so Down and Enter after typing pick one of them, never the empty choice; clearing the
+  search brings the empty choice back.
+  """
+  @spec nil_choice(map(), pos_integer(), {atom(), String.t() | nil} | String.t() | nil) ::
+          boolean() | String.t()
+  def nil_choice(filter, 1, {_search_field, term}), do: nil_choice(filter, 1, term)
+  def nil_choice(filter, 1, term) when term in [nil, ""], do: filter[:include_nil]
+  def nil_choice(_filter, _page, _search), do: false
+
   @doc false
   @spec get_nil_option(map()) :: list({String.t(), String.t()})
   def get_nil_option(%{include_nil: label}) when is_binary(label), do: [{label, "__nil__"}]
@@ -127,11 +139,12 @@ defmodule MishkaGervaz.Table.Web.DataLoader.RelationLoader do
     opts = [action: action, actor: actor, authorize?: false, page: page_opts]
     opts = if tenant, do: Keyword.put(opts, :tenant, tenant), else: opts
 
+    include_nil = nil_choice(filter, page, search)
+
     case Ash.read(query, opts) do
       {:ok, %{results: records} = page_result} ->
         has_more? = length(records) > page_size
         actual_records = if has_more?, do: Enum.take(records, page_size), else: records
-        include_nil = if page == 1, do: filter[:include_nil], else: false
         options = build_options(actual_records, display_field, include_nil, state)
 
         {:ok,
@@ -145,7 +158,6 @@ defmodule MishkaGervaz.Table.Web.DataLoader.RelationLoader do
       {:ok, records} when is_list(records) ->
         has_more? = length(records) > page_size
         actual_records = if has_more?, do: Enum.take(records, page_size), else: records
-        include_nil = if page == 1, do: filter[:include_nil], else: false
         options = build_options(actual_records, display_field, include_nil, state)
 
         {:ok, %{options: options, page: page, has_more?: has_more?, total_count: nil}}
@@ -285,23 +297,22 @@ defmodule MishkaGervaz.Table.Web.DataLoader.RelationLoader do
   defp own_options(_filter), do: nil
 
   @doc """
-  A page of a static option list: all of it, or the options whose label or value contains `term`,
-  ignoring case.
+  A page of a static option list: all of it, led by the filter's `include_nil` choice, or the
+  options whose label or value contains `term`, ignoring case, with no empty choice before them.
   """
   @spec static_page(map(), list({String.t(), any()}), String.t() | nil) :: map()
-  def static_page(filter, options, term) do
-    matching =
-      case term do
-        blank when blank in [nil, ""] -> options
-        term -> Enum.filter(options, &static_match?(&1, String.downcase(term)))
-      end
-
+  def static_page(filter, options, term) when term in [nil, ""] do
     %{
-      options: get_nil_option(filter) ++ matching,
+      options: get_nil_option(filter) ++ options,
       page: 1,
       has_more?: false,
-      total_count: length(matching)
+      total_count: length(options)
     }
+  end
+
+  def static_page(_filter, options, term) do
+    matching = Enum.filter(options, &static_match?(&1, String.downcase(term)))
+    %{options: matching, page: 1, has_more?: false, total_count: length(matching)}
   end
 
   defp static_match?({label, value}, term),
@@ -397,6 +408,7 @@ defmodule MishkaGervaz.Table.Web.DataLoader.RelationLoader do
       import MishkaGervaz.Table.Web.DataLoader.RelationLoader,
         only: [
           get_nil_option: 1,
+          nil_choice: 3,
           load_all_options: 4,
           load_paginated_options: 6,
           maybe_apply_custom_load: 3,

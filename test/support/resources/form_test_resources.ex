@@ -2938,8 +2938,9 @@ defmodule MishkaGervaz.Test.Resources.SearchSelectEntry do
   A form of two `:select` fields in `:search` mode over their own options: `:country`, 43
   `{name, code}` options from a function of the mount's `defaults`, not required, and the required
   `:currency`, bare codes in a list with `page_size 5`, and `:amounts`, a key list whose
-  `:currency` key is a search picker of the same codes, 4 a page, and `:settings`, a key map whose
-  `:region` key is a search picker.
+  `:currency` key is a search picker of the same codes, 4 a page, `:settings`, a key map whose
+  `:region` key is a search picker, and `:market`, four bare regions led by an `include_nil`
+  choice.
   """
   use Ash.Resource,
     domain: MishkaGervaz.Test.Domain,
@@ -3006,6 +3007,12 @@ defmodule MishkaGervaz.Test.Resources.SearchSelectEntry do
         field :settings, :key_map do
           options [[name: :region, type: :select, mode: :search, options: ~w(North South East)]]
         end
+
+        field :market, :select do
+          mode :search
+          include_nil "Every market"
+          options ~w(North South East West)
+        end
       end
     end
   end
@@ -3017,14 +3024,15 @@ defmodule MishkaGervaz.Test.Resources.SearchSelectEntry do
     attribute :currency, :string, public?: true
     attribute :amounts, {:array, :map}, public?: true, default: []
     attribute :settings, :map, public?: true
+    attribute :market, :string, public?: true
   end
 
   actions do
     defaults [
       :read,
       :destroy,
-      create: [:name, :country, :currency, :amounts, :settings],
-      update: [:name, :country, :currency, :amounts, :settings]
+      create: [:name, :country, :currency, :amounts, :settings, :market],
+      update: [:name, :country, :currency, :amounts, :settings, :market]
     ]
   end
 end

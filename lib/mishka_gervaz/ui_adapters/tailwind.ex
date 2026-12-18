@@ -5062,7 +5062,11 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   first field and not on its tabs. The panel itself takes no focus (it has no `tabindex`): LiveView's
   focus wrap focuses its panel as the open's transition ends, which would take the focus from that
   field. The close button comes before the body, so Shift+Tab reaches it, as does Escape. Closing it scrolls its body back to the
-  top, so it opens at the top again and not where the reader left it.
+  top, so it opens at the top again and not where the reader left it. From the moment a close
+  starts, the panel and its backdrop take no clicks, so a click during their fade reaches the page
+  under them, and the focus goes back to the element that opened the panel while it is still in
+  the page (`Phoenix.LiveView.JS.pop_focus/1`): the element clicked for `show_drawer(id)`, or the
+  `:return_focus` element for a panel drawn with `show`.
 
   While it is open the page's `<body>` carries `data-gervaz-panel="drawer"` (`"sheet"` for
   `sheet/1`, `"window"` for `window/1`), so what sits fixed over the page can make room for the
@@ -5085,6 +5089,10 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       described by it
     * `:chips` - chips under the title, each a label or a `{tone, label}` pair, tones as `:tone`
     * `:on_close` - a `Phoenix.LiveView.JS` run as it closes, such as `JS.push("close_drawer")`
+    * `:return_focus` - a selector of the element that takes the focus back when a panel drawn with
+      `show` closes, such as `"#open-rules"` for the button whose event asked the server to open
+      it; without it a panel opened by a click on `show_drawer(id)` hands the focus back to what
+      was clicked, and one drawn with `show` to the page
     * `:confirm_close` - a question the close button and the backdrop ask first through
       `data-confirm`, such as "Discard your changes?" while the form in it holds changes (see
       `MishkaGervaz.Form.Web.Live`'s `notify_dirty`); `nil` closes at once
@@ -5222,9 +5230,10 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   @spec hide_window(JS.t(), String.t()) :: JS.t()
   def hide_window(js \\ %JS{}, id), do: hide_panel(js, id, @window_motion)
 
-  defp show_panel(js, id, kind, {property, away, shown}) do
+  defp show_panel(js, id, kind, {property, away, shown}, return_focus \\ nil) do
     js
-    |> JS.push_focus()
+    |> push_focus(return_focus)
+    |> JS.remove_class("pointer-events-none", to: panel_layers(id))
     |> JS.show(to: "#" <> id)
     |> JS.show(
       to: "#" <> id <> "-backdrop",
@@ -5243,6 +5252,11 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     |> JS.focus_first(to: panel_focus(id))
   end
 
+  defp push_focus(js, nil), do: JS.push_focus(js)
+  defp push_focus(js, return_focus), do: JS.push_focus(js, to: return_focus)
+
+  defp panel_layers(id), do: "#" <> id <> ", #" <> id <> "-backdrop, #" <> id <> "-panel"
+
   defp panel_focus(id) do
     body = "#" <> id <> "-body"
     body <> ":not(:has([data-panel-focus])), " <> body <> " [data-panel-focus]"
@@ -5250,6 +5264,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
   defp hide_panel(js, id, {property, away, shown}) do
     js
+    |> JS.add_class("pointer-events-none", to: panel_layers(id))
     |> JS.focus(to: "#" <> id <> "-body-start")
     |> JS.hide(
       to: "#" <> id <> "-backdrop",
@@ -5278,6 +5293,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:chips, fn -> [] end)
       |> assign_new(:on_close, fn -> %JS{} end)
       |> assign_new(:confirm_close, fn -> nil end)
+      |> assign_new(:return_focus, fn -> nil end)
       |> assign_new(:request_close, fn -> nil end)
       |> assign_new(:footer, fn -> [] end)
       |> assign_new(:actions, fn -> [] end)
@@ -5304,7 +5320,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
     assigns =
       assigns
-      |> assign(:open_js, open_js(assigns.kind, assigns.id))
+      |> assign(:open_js, open_js(assigns.kind, assigns.id, assigns.return_focus))
       |> assign(
         :close_js,
         assigns.request_close || close_js(assigns.kind, assigns.on_close, assigns.id)
@@ -5508,9 +5524,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   defp panel_tile_class(:mute), do: "bg-[#f2f1ec] text-[#5c5a54]"
   defp panel_tile_class(_info), do: "bg-[#f2f1fc] text-[#4f4bcc]"
 
-  defp open_js(:drawer, id), do: show_drawer(id)
-  defp open_js(:sheet, id), do: show_sheet(id)
-  defp open_js(:window, id), do: show_window(id)
+  defp open_js(:drawer, id, to), do: show_panel(%JS{}, id, :drawer, @drawer_motion, to)
+  defp open_js(:sheet, id, to), do: show_panel(%JS{}, id, :sheet, @sheet_motion, to)
+  defp open_js(:window, id, to), do: show_panel(%JS{}, id, :window, @window_motion, to)
 
   # Escape sends the panel's focused field first, then runs the close. A field's typing waits out
   # its debounce before the server hears it, and a blur sends it at once, so the server knows the

@@ -38,23 +38,21 @@ defmodule MishkaGervaz.MixProject do
   defp deps do
     [
       {:decimal, "~> 3.2 and >= 3.2.1"},
-      {:spark, "~> 2.7"},
-      {:ash, "~> 3.42"},
-      {:splode, "~> 0.3"},
-      {:gettext, "~> 1.1"},
-      {:phoenix_live_view, "~> 1.2", optional: true},
-      {:ash_phoenix, "~> 2.3"},
-      {:jason, "~> 1.4"},
-      {:html_sanitize_ex, "~> 1.5"},
-
-      # Test&Dev-only dependencies
-      {:ex_doc, "~> 0.40", only: [:dev, :test], runtime: false},
-      {:sourceror, "~> 1.13", only: [:dev, :test], runtime: false},
-      {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
-      {:igniter, "~> 0.9", only: [:dev, :test], runtime: false},
-      {:mix_audit, "~> 2.1", only: [:dev, :test], runtime: false},
-      {:ash_archival, "~> 2.0", only: :test},
-      {:lazy_html, "~> 0.1.16", only: :test}
+      {:spark, "~> 2.7 and >= 2.7.12"},
+      {:ash, "~> 3.42 and >= 3.42.1"},
+      {:splode, "~> 0.3 and >= 0.3.3"},
+      {:gettext, "~> 1.1 and >= 1.1.0"},
+      {:phoenix_live_view, "~> 1.2 and >= 1.2.18", optional: true},
+      {:ash_phoenix, "~> 2.3 and >= 2.3.27"},
+      {:jason, "~> 1.4 and >= 1.4.5"},
+      {:html_sanitize_ex, "~> 1.5 and >= 1.5.6"},
+      {:ex_doc, "~> 0.40 and >= 0.40.5", only: [:dev, :test], runtime: false},
+      {:sourceror, "~> 1.13 and >= 1.13.1", only: [:dev, :test], runtime: false},
+      {:dialyxir, "~> 1.4 and >= 1.4.9", only: [:dev, :test], runtime: false},
+      {:igniter, "~> 0.9 and >= 0.9.0", only: [:dev, :test], runtime: false},
+      {:mix_audit, "~> 2.1 and >= 2.1.5", only: [:dev, :test], runtime: false},
+      {:ash_archival, "~> 2.0 and >= 2.0.5", only: :test},
+      {:lazy_html, "~> 0.1.17", only: :test}
     ]
   end
 

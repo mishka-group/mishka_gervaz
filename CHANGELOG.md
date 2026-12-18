@@ -1,6 +1,16 @@
 # Changelog for MishkaGervaz 0.0.16
 
+### Features:
+- `MishkaGervaz.Messages.carry_wrapper/2` registers a wrapper that `in_caller_locale/1`, `start_async/4` and `assign_async/4` run their work inside: a getter read in the caller and a `with_*` function given its value in the task, so state a library keeps behind its own API is carried by that API, such as Localize's locale with `carry_wrapper(&Localize.get_locale/0, &Localize.with_locale/2)`, without naming its process dictionary key
+- `drawer/1`, `sheet/1` and `window/1` take `return_focus`, a selector of the element that takes the focus back when a panel drawn with `show` closes, such as the button whose event asked the server to open it; a panel drawn with `show` used to hand the focus to the page's `<body>` (`MishkaGervaz.UIAdapters.Tailwind.drawer/1`)
+
+### Dependencies:
+- Every requirement in `mix.exs` names the newest release on Hex: ash 3.42.1 and ash_phoenix 2.3.27 (they fix EEF-CVE-2026-137151, EEF-CVE-2026-141257 and EEF-CVE-2026-149224), spark 2.7.12, splode 0.3.3, jason 1.4.5, html_sanitize_ex 1.5.6, lazy_html 0.1.17, phoenix_live_view 1.2.18 (it fixes EEF-CVE-2026-134907, EEF-CVE-2026-144882 and EEF-CVE-2026-147458) and the dev tools
+
 ### Bug fixes:
+- Clearing a table's picks (`"clear_selection"`, as a page sends it after its own bulk action) no longer brings back a picked row that left the view: a row realtime had removed, such as one the bulk action archived out of the table's filters, stayed on screen in its old state until a reload. The picked rows the view shows are read again in one read of the table's own query and drawn unchecked, a row it no longer finds leaves the list, and a picked row the view does not show is not drawn; it used to read each picked row by id, one read a row, past the filters
+- A search picker with `include_nil` (a form's relation or `:select` field in `:search` mode, a table's relation filter) no longer puts its empty choice above a typed search's matches, so typing a name and pressing Down and Enter picks the first match instead of the empty choice and clearing the field; the empty choice still leads the list no search narrows, and comes back when the box is emptied, a table filter's box too (`MishkaGervaz.Form.Web.DataLoader.RelationLoader.nil_choice/3`, `MishkaGervaz.Table.Web.DataLoader.RelationLoader.nil_choice/3`)
+- A drawer, sheet or window takes no clicks from the moment its close starts, so a click during its 200ms fade reaches the page under its backdrop instead of being lost; opening it again takes clicks as before (`MishkaGervaz.UIAdapters.Tailwind.hide_drawer/2`, `hide_sheet/2`, `hide_window/2`)
 - A realtime update heard in the same burst as `MishkaGervaz.Table.Web.Live.reorder/2`, such as the other file of a swap heard on the table's own topic, is no longer placed again after the redraw: the row the redraw read stands once, in its place, instead of moving to the top or the end, and a row the redraw leaves out stays out until Load more reads its page
 
 # Changelog for MishkaGervaz 0.0.15
