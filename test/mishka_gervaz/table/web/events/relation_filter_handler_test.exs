@@ -23,6 +23,20 @@ defmodule MishkaGervaz.Table.Web.Events.RelationFilterHandlerTest do
     end
   end
 
+  describe "validate_min_chars/2" do
+    test "reads an emptied box, so the whole list comes back with its empty choice" do
+      assert RelationFilterHandler.validate_min_chars("", %{"min-chars" => "3"}) == :ok
+    end
+
+    test "waits for min-chars letters before a typed search reads" do
+      assert RelationFilterHandler.validate_min_chars("ab", %{"min-chars" => "3"}) ==
+               {:error, :below_min_chars}
+
+      assert RelationFilterHandler.validate_min_chars("abc", %{"min-chars" => "3"}) == :ok
+      assert RelationFilterHandler.validate_min_chars("a", %{}) == :ok
+    end
+  end
+
   describe "skip_relation_search_term?/2" do
     test "returns true for search term in relation filter with search mode and UUID id_type" do
       filter = %{type: :relation, mode: :search, id_type: :uuid}

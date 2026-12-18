@@ -390,7 +390,13 @@ defmodule MishkaGervaz.Table.Web.Events.RelationFilterHandler do
     {:ok, search_term}
   end
 
-  @doc false
+  @doc """
+  `:ok` when the typed search is long enough to read: `min-chars` letters, `1` when not given. An
+  emptied box is read too, so the whole list comes back with its `include_nil` choice first.
+  """
+  @spec validate_min_chars(String.t(), map()) :: :ok | {:error, :below_min_chars}
+  def validate_min_chars("", _params), do: :ok
+
   def validate_min_chars(search_term, params) do
     min_chars = String.to_integer(params["min-chars"] || "1")
 

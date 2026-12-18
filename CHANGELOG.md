@@ -1,6 +1,7 @@
 # Changelog for MishkaGervaz 0.0.16
 
 ### Bug fixes:
+- A search picker with `include_nil` (a form's relation or `:select` field in `:search` mode, a table's relation filter) no longer puts its empty choice above a typed search's matches, so typing a name and pressing Down and Enter picks the first match instead of the empty choice and clearing the field; the empty choice still leads the list no search narrows, and comes back when the box is emptied, a table filter's box too (`MishkaGervaz.Form.Web.DataLoader.RelationLoader.nil_choice/3`, `MishkaGervaz.Table.Web.DataLoader.RelationLoader.nil_choice/3`)
 - A realtime update heard in the same burst as `MishkaGervaz.Table.Web.Live.reorder/2`, such as the other file of a swap heard on the table's own topic, is no longer placed again after the redraw: the row the redraw read stands once, in its place, instead of moving to the top or the end, and a row the redraw leaves out stays out until Load more reads its page
 
 # Changelog for MishkaGervaz 0.0.15

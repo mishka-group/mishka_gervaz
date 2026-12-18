@@ -207,7 +207,8 @@ defmodule MishkaGervaz.Table.Entities.Filter do
     include_nil: [
       type: {:or, [:boolean, :string]},
       default: false,
-      doc: "Include nil option."
+      doc:
+        "Include nil option. A search picker shows it on the first page of the unsearched list, never among a typed search's matches."
     ],
     min: [
       type: :integer,

@@ -31,7 +31,7 @@ defmodule MishkaGervaz.Form.Web.DataLoader.RelationLoader do
       end
 
   Top-level helpers (`load_all_options/4`, `load_paginated_options/6`,
-  `build_options/4`, `prepend_nil_option/2`, `resolve_display_field/2`,
+  `build_options/4`, `prepend_nil_option/2`, `nil_choice/3`, `resolve_display_field/2`,
   `resolve_load_action/3`, `get_tenant/1`, `maybe_apply_search/2`,
   `maybe_apply_custom_load/3`, `read_selected/4`, `read_left_out/5`,
   `resolve_selected_fallback/7`) are public
@@ -95,7 +95,7 @@ defmodule MishkaGervaz.Form.Web.DataLoader.RelationLoader do
     opts = [action: action, actor: actor, authorize?: false, page: page_opts]
     opts = if tenant, do: Keyword.put(opts, :tenant, tenant), else: opts
 
-    include_nil = if page == 1, do: field[:include_nil], else: false
+    include_nil = nil_choice(field, page, search)
 
     case Ash.read(query, opts) do
       {:ok, %{results: records}} ->
@@ -265,6 +265,18 @@ defmodule MishkaGervaz.Form.Web.DataLoader.RelationLoader do
   def prepend_nil_option(options, label) when is_function(label, 0) do
     [{MishkaGervaz.Helpers.resolve_label(label), "__nil__"} | options]
   end
+
+  @doc """
+  The `include_nil` a page of options leads with: the field's own on the first page of a list no
+  typed search narrows, and none on a later page or while a search narrows it. The matches then
+  come first, so Down and Enter after typing pick one of them, never the empty choice; clearing the
+  search brings the empty choice back.
+  """
+  @spec nil_choice(map(), pos_integer(), {atom(), String.t() | nil} | String.t() | nil) ::
+          boolean() | String.t() | (-> String.t())
+  def nil_choice(field, 1, {_search_field, term}), do: nil_choice(field, 1, term)
+  def nil_choice(field, 1, term) when term in [nil, ""], do: field[:include_nil]
+  def nil_choice(_field, _page, _search), do: false
 
   @doc false
   def get_record_value(record, nil), do: to_string(record.id)
@@ -517,6 +529,7 @@ defmodule MishkaGervaz.Form.Web.DataLoader.RelationLoader do
           read_left_out: 5,
           field_options: 2,
           prepend_nil_option: 2,
+          nil_choice: 3,
           matching_options: 2,
           flat_options: 1,
           page_of: 3
@@ -531,8 +544,7 @@ defmodule MishkaGervaz.Form.Web.DataLoader.RelationLoader do
           nil ->
             page = Keyword.get(opts, :page, 1)
             {shown, more?} = field |> field_options(state) |> page_of(field, page)
-            include_nil = if page == 1, do: field[:include_nil], else: false
-            {:ok, prepend_nil_option(shown, include_nil), more?}
+            {:ok, prepend_nil_option(shown, nil_choice(field, page, nil)), more?}
 
           resource when is_atom(resource) ->
             page = Keyword.get(opts, :page, 1)
@@ -560,8 +572,7 @@ defmodule MishkaGervaz.Form.Web.DataLoader.RelationLoader do
               |> matching_options(search_term)
               |> page_of(field, page)
 
-            include_nil = if page == 1, do: field[:include_nil], else: false
-            {:ok, prepend_nil_option(shown, include_nil), more?}
+            {:ok, prepend_nil_option(shown, nil_choice(field, page, search_term)), more?}
 
           resource when is_atom(resource) ->
             page = Keyword.get(opts, :page, 1)

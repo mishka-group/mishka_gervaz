@@ -97,6 +97,8 @@ defmodule MishkaGervaz.Form.Web.SearchSelectFieldTest do
     nodes |> LazyHTML.query(selector) |> LazyHTML.attribute(name) |> List.first()
   end
 
+  defp hd_value(nodes), do: nodes |> LazyHTML.attribute("phx-value-id") |> List.first()
+
   defp options(socket, field), do: socket.assigns.form_state.relation_options[field]
 
   describe "drawing" do
@@ -152,6 +154,21 @@ defmodule MishkaGervaz.Form.Web.SearchSelectFieldTest do
 
       assert length(labels(socket, "country")) == 15
       assert options(socket, :country).has_more?
+    end
+
+    test "a typed search lists only its matches, so Down then Enter picks a match, not the empty choice" do
+      socket = mount() |> focus("market")
+
+      assert labels(socket, "market") == ["Every market", "North", "South", "East", "West"]
+
+      socket = search(socket, "market", "st")
+
+      assert labels(socket, "market") == ["East", "West"]
+
+      assert socket |> picker("market") |> LazyHTML.query("[role=option]") |> hd_value() ==
+               "East"
+
+      assert socket |> search("market", "") |> labels("market") |> hd() == "Every market"
     end
 
     test "a search that matches nothing reads the field's empty text" do
