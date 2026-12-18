@@ -5062,7 +5062,10 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   first field and not on its tabs. The panel itself takes no focus (it has no `tabindex`): LiveView's
   focus wrap focuses its panel as the open's transition ends, which would take the focus from that
   field. The close button comes before the body, so Shift+Tab reaches it, as does Escape. Closing it scrolls its body back to the
-  top, so it opens at the top again and not where the reader left it.
+  top, so it opens at the top again and not where the reader left it. From the moment a close
+  starts, the panel and its backdrop take no clicks, so a click during their fade reaches the page
+  under them, and the focus goes back to the element that opened the panel while it is still in
+  the page (`Phoenix.LiveView.JS.pop_focus/1`).
 
   While it is open the page's `<body>` carries `data-gervaz-panel="drawer"` (`"sheet"` for
   `sheet/1`, `"window"` for `window/1`), so what sits fixed over the page can make room for the
@@ -5225,6 +5228,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   defp show_panel(js, id, kind, {property, away, shown}) do
     js
     |> JS.push_focus()
+    |> JS.remove_class("pointer-events-none", to: panel_layers(id))
     |> JS.show(to: "#" <> id)
     |> JS.show(
       to: "#" <> id <> "-backdrop",
@@ -5243,6 +5247,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     |> JS.focus_first(to: panel_focus(id))
   end
 
+  defp panel_layers(id), do: "#" <> id <> ", #" <> id <> "-backdrop, #" <> id <> "-panel"
+
   defp panel_focus(id) do
     body = "#" <> id <> "-body"
     body <> ":not(:has([data-panel-focus])), " <> body <> " [data-panel-focus]"
@@ -5250,6 +5256,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
   defp hide_panel(js, id, {property, away, shown}) do
     js
+    |> JS.add_class("pointer-events-none", to: panel_layers(id))
     |> JS.focus(to: "#" <> id <> "-body-start")
     |> JS.hide(
       to: "#" <> id <> "-backdrop",

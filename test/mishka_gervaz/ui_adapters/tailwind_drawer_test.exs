@@ -545,6 +545,24 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
     assert %JS{ops: [_ | _]} = Tailwind.hide_sheet(JS.push("closed"), "edit")
   end
 
+  test "a close lets clicks through the panel and its backdrop from its start, an open takes them back" do
+    layers = "#edit, #edit-backdrop, #edit-panel"
+
+    for {show, hide} <- [
+          {&Tailwind.show_drawer/2, &Tailwind.hide_drawer/2},
+          {&Tailwind.show_sheet/2, &Tailwind.hide_sheet/2},
+          {&Tailwind.show_window/2, &Tailwind.hide_window/2}
+        ] do
+      assert [["add_class", %{names: ["pointer-events-none"], to: ^layers}] | _] =
+               hide.(%JS{}, "edit").ops
+
+      assert Enum.any?(
+               show.(%JS{}, "edit").ops,
+               &match?(["remove_class", %{names: ["pointer-events-none"], to: ^layers}], &1)
+             )
+    end
+  end
+
   test "hide_drawer/2, hide_sheet/2 and hide_window/2 take the body's mark away" do
     for hide <- [&Tailwind.hide_drawer/2, &Tailwind.hide_sheet/2, &Tailwind.hide_window/2] do
       assert ["remove_attr", %{attr: "data-gervaz-panel", to: "body"}] in hide.(%JS{}, "edit").ops
