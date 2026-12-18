@@ -42,7 +42,7 @@ defmodule MishkaGervaz.MixProject do
       {:ash, "~> 3.42 and >= 3.42.1"},
       {:splode, "~> 0.3 and >= 0.3.3"},
       {:gettext, "~> 1.1 and >= 1.1.0"},
-      {:phoenix_live_view, "~> 1.2 and >= 1.2.16", optional: true},
+      {:phoenix_live_view, "~> 1.2 and >= 1.2.18", optional: true},
       {:ash_phoenix, "~> 2.3 and >= 2.3.27"},
       {:jason, "~> 1.4 and >= 1.4.5"},
       {:html_sanitize_ex, "~> 1.5 and >= 1.5.6"},

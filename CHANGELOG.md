@@ -4,7 +4,7 @@
 - `drawer/1`, `sheet/1` and `window/1` take `return_focus`, a selector of the element that takes the focus back when a panel drawn with `show` closes, such as the button whose event asked the server to open it; a panel drawn with `show` used to hand the focus to the page's `<body>` (`MishkaGervaz.UIAdapters.Tailwind.drawer/1`)
 
 ### Dependencies:
-- Every requirement in `mix.exs` names the newest release on Hex: ash 3.42.1 and ash_phoenix 2.3.27 (they fix EEF-CVE-2026-137151, EEF-CVE-2026-141257 and EEF-CVE-2026-149224), spark 2.7.12, splode 0.3.3, jason 1.4.5, html_sanitize_ex 1.5.6, lazy_html 0.1.17 and the dev tools; phoenix_live_view is tested on 1.2.18 but asks only `>= 1.2.16`, so an application that holds an older 1.2 release still resolves
+- Every requirement in `mix.exs` names the newest release on Hex: ash 3.42.1 and ash_phoenix 2.3.27 (they fix EEF-CVE-2026-137151, EEF-CVE-2026-141257 and EEF-CVE-2026-149224), spark 2.7.12, splode 0.3.3, jason 1.4.5, html_sanitize_ex 1.5.6, lazy_html 0.1.17, phoenix_live_view 1.2.18 (it fixes EEF-CVE-2026-134907, EEF-CVE-2026-144882 and EEF-CVE-2026-147458) and the dev tools
 
 ### Bug fixes:
 - A search picker with `include_nil` (a form's relation or `:select` field in `:search` mode, a table's relation filter) no longer puts its empty choice above a typed search's matches, so typing a name and pressing Down and Enter picks the first match instead of the empty choice and clearing the field; the empty choice still leads the list no search narrows, and comes back when the box is emptied, a table filter's box too (`MishkaGervaz.Form.Web.DataLoader.RelationLoader.nil_choice/3`, `MishkaGervaz.Table.Web.DataLoader.RelationLoader.nil_choice/3`)
