@@ -10,6 +10,22 @@ defmodule MishkaGervaz.MessagesTest do
   @backend MishkaGervaz.Test.Gettext
   @tenant {__MODULE__, :tenant}
   @unregistered {__MODULE__, :unregistered}
+  @scope {__MODULE__, :scope}
+
+  @doc false
+  def read_scope, do: Process.get(@scope, :unset)
+
+  @doc false
+  def in_scope(value, fun) do
+    previous = Process.get(@scope, :unset)
+    Process.put(@scope, {:inside, value})
+
+    try do
+      fun.()
+    after
+      Process.put(@scope, previous)
+    end
+  end
 
   defp socket do
     %Phoenix.LiveView.Socket{
@@ -117,6 +133,56 @@ defmodule MishkaGervaz.MessagesTest do
       :ok = Messages.carry_process_keys([@tenant, @tenant])
 
       assert Enum.count(Messages.carried_process_keys(), &(&1 == @tenant)) == 1
+    end
+  end
+
+  describe "a registered wrapper" do
+    setup do
+      :ok = Messages.carry_wrapper(&__MODULE__.read_scope/0, &__MODULE__.in_scope/2)
+      Process.put(@scope, "ar")
+      :ok
+    end
+
+    test "runs a task inside it, with what its read gave in the caller" do
+      assert {:inside, "ar"} ==
+               Task.async(Messages.in_caller_locale(&read_scope/0)) |> Task.await()
+
+      assert [ok: {:x, {:inside, "ar"}}] ==
+               Task.async_stream([:x], Messages.in_caller_locale(&{&1, read_scope()}))
+               |> Enum.to_list()
+    end
+
+    test "is used by start_async and assign_async, beside the locales" do
+      socket()
+      |> Messages.start_async(:probe, fn -> {read_scope(), locales()} end)
+      |> await_task(:probe)
+
+      assert_received {:phoenix, :async_result,
+                       {:start, {_ref, _cid, :probe, {:ok, {{:inside, "ar"}, {"de", "ar"}}}}}}
+
+      socket()
+      |> Messages.assign_async(:probe, fn -> {:ok, %{probe: read_scope()}} end)
+      |> await_task([:probe])
+
+      assert_received {:phoenix, :async_result,
+                       {:assign, {_ref, _cid, [:probe], {:ok, {:ok, %{probe: {:inside, "ar"}}}}}}}
+    end
+
+    test "reads the caller's value when the function is wrapped" do
+      wrapped = Messages.in_caller_locale(&read_scope/0)
+      Process.put(@scope, "changed after")
+
+      assert {:inside, "ar"} == Task.async(wrapped) |> Task.await()
+    end
+
+    test "returns what the work returns and is listed once however often it is registered" do
+      :ok = Messages.carry_wrapper(&__MODULE__.read_scope/0, &__MODULE__.in_scope/2)
+
+      assert :done == Messages.in_caller_locale(fn -> :done end).()
+
+      pair = {&__MODULE__.read_scope/0, &__MODULE__.in_scope/2}
+
+      assert Enum.count(Messages.carried_wrappers(), fn registered -> registered == pair end) == 1
     end
   end
 end

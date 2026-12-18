@@ -1,6 +1,7 @@
 # Changelog for MishkaGervaz 0.0.16
 
 ### Features:
+- `MishkaGervaz.Messages.carry_wrapper/2` registers a wrapper that `in_caller_locale/1`, `start_async/4` and `assign_async/4` run their work inside: a getter read in the caller and a `with_*` function given its value in the task, so state a library keeps behind its own API is carried by that API, such as Localize's locale with `carry_wrapper(&Localize.get_locale/0, &Localize.with_locale/2)`, without naming its process dictionary key
 - `drawer/1`, `sheet/1` and `window/1` take `return_focus`, a selector of the element that takes the focus back when a panel drawn with `show` closes, such as the button whose event asked the server to open it; a panel drawn with `show` used to hand the focus to the page's `<body>` (`MishkaGervaz.UIAdapters.Tailwind.drawer/1`)
 
 ### Dependencies:
