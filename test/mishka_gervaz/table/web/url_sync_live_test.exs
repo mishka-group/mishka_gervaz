@@ -182,6 +182,20 @@ defmodule MishkaGervaz.Table.Web.UrlSyncLiveTest do
       assert_patch(view, "/items?filter_status=published")
     end
 
+    test "keeps the filter the page fixed, whatever the URL filters or searches" do
+      view = open("/items?fixed=draft")
+      assert shown(view) == ["draft"]
+
+      render_patch(view, "/items?fixed=draft&search=A")
+      assert shown(view) == ["draft"]
+
+      render_patch(view, "/items?fixed=draft&filter_status=published")
+      assert shown(view) == ["draft"]
+
+      render_patch(view, "/items?fixed=draft")
+      assert shown(view) == ["draft"]
+    end
+
     test "is followed after the table wrote its own" do
       view = open("/items")
 

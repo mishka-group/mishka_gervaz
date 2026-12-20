@@ -76,6 +76,7 @@ defmodule MishkaGervaz.Form.Web.Events do
   }
 
   alias MishkaGervaz.Form.Types.Field.Relation, as: RelationType
+  alias MishkaGervaz.Form.Types.Field.Select
   alias MishkaGervaz.Form.Types.Field.DateTime, as: DateTimeField
   alias MishkaGervaz.Form.Web.UploadHelpers
   alias MishkaGervaz.Resource.Info.Form, as: Info
@@ -1305,6 +1306,11 @@ defmodule MishkaGervaz.Form.Web.Events do
   drawn as a plain select (`MishkaGervaz.Form.Types.Field.Relation.select_mode?/1`) posted in
   `params["form"]`.
 
+  A `:select` in `:search` mode (`MishkaGervaz.Form.Types.Field.Select.search?/1`) posts its pick
+  the same way, so a value an `on_validate` or `before_save` hook writes into its params, an exact
+  id typed in its search box say, becomes its pick and is shown. An empty value leaves its pick to
+  the clear button.
+
   An empty pick takes the field's value out of `state.field_values`. A field the select did not
   post, or one the user may not change (`MishkaGervaz.Form.Web.Events.SubmitHandler.field_protected?/2`),
   keeps its value.
@@ -1317,8 +1323,9 @@ defmodule MishkaGervaz.Form.Web.Events do
       when is_map(form_params) do
     picks =
       for field <- fields,
-          RelationType.select_mode?(field),
+          posted_pick?(field),
           {:ok, value} when is_binary(value) <- [Map.fetch(form_params, to_string(field.name))],
+          value != "" or RelationType.select_mode?(field),
           not SubmitHandler.field_protected?(field, state),
           to_string(Map.get(state.field_values, field.name) || "") != value,
           do: {field.name, value}
@@ -1339,6 +1346,8 @@ defmodule MishkaGervaz.Form.Web.Events do
   end
 
   def put_select_picks(state, _params), do: {state, []}
+
+  defp posted_pick?(field), do: RelationType.select_mode?(field) or Select.search?(field)
 
   @doc false
   def decode_constrained_map_params(%{"form" => form_params} = params, fields)

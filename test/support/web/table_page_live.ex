@@ -41,6 +41,9 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
   the page counts the notifications the `/tally` table is handed in `#handed`. `?pass=see` attaches
   with `halt: false` too, but the page's `handle_info/2` forwards nothing by hand.
 
+  With `?fixed=<status>` the page mounts the table with its `status` fixed to that value
+  (`fixed_filters`), as a page about one thing keeps its table to it.
+
   On `/items/bare` the page hands the table no `url_state` at all, as a page that mounts it with
   `url_sync={false}` and nothing of the URL does.
 
@@ -84,6 +87,7 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
         handed: 0,
         pass: params["pass"] == "1",
         picked: nil,
+        fixed: params["fixed"] && %{status: params["fixed"]},
         url_state: nil
       )
       |> MishkaGervaz.Table.Realtime.attach(halt: params["pass"] not in ["1", "see"])
@@ -159,6 +163,7 @@ defmodule MishkaGervaz.Test.Web.TablePageLive do
       current_user={@current_user}
       url_state={@url_state}
       url_sync={@live_action not in [:keeps_url, :bare]}
+      fixed_filters={@fixed}
     >
       <:rail>
         <p id="activity">{@activity}</p>

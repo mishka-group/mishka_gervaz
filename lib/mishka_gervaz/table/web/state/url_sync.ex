@@ -20,6 +20,9 @@ defmodule MishkaGervaz.Table.Web.State.UrlSync do
   and a filter or search the URL no longer carries is dropped. Following a URL gives the filters a
   fresh load of that URL gives, so a patch that keeps a filter and drops the search (or drops one
   of two filters) clears what it dropped. A URL without any filter opens the table with none.
+  The values the page fixed for its mount (`fixed_filters`) are kept whatever the URL says, over
+  its own value for the same filter, so a table kept to one thing stays on it as the reader
+  filters, searches and pages.
   The URL's search is the table's search filter, `:search`, or `:q` on a table whose search filter
   is named so (`apply_url_search/2`,
   `MishkaGervaz.Table.Web.State.Helpers.search_filter_name/1`).
@@ -69,13 +72,17 @@ defmodule MishkaGervaz.Table.Web.State.UrlSync do
   @doc false
   @spec apply_url_filters(map(), map()) :: map()
   def apply_url_filters(state, %{filters: filters}) when filters != %{} do
-    valid_filters = validate_url_filters(filters, state)
-    filter_values = Map.merge(filter_defaults(state), valid_filters)
+    filter_values =
+      state
+      |> filter_defaults()
+      |> Map.merge(validate_url_filters(filters, state))
+      |> Map.merge(fixed(state))
+
     %{state | filter_values: filter_values}
   end
 
   def apply_url_filters(state, %{filters: _filters}) do
-    %{state | filter_values: %{}, relation_filter_state: %{}}
+    %{state | filter_values: fixed(state), relation_filter_state: %{}}
   end
 
   def apply_url_filters(state, _), do: state
@@ -91,6 +98,9 @@ defmodule MishkaGervaz.Table.Web.State.UrlSync do
   end
 
   defp filter_defaults(_state), do: %{}
+
+  # The values the page fixed for this mount (`fixed_filters`), which every URL keeps.
+  defp fixed(state), do: Map.get(state, :fixed_filters) || %{}
 
   defp validate_url_filters(url_filters, state) do
     url_filters
