@@ -191,6 +191,20 @@ defmodule MishkaGervaz.Form.Web.SearchSelectFieldTest do
       refute options(socket, :country).dropdown_open?
     end
 
+    test "picking the picked option again keeps it, so a required field stays filled" do
+      socket = mount() |> pick("currency", "EUR", "EUR") |> focus("currency")
+      socket = pick(socket, "currency", "EUR", "EUR")
+      currency = picker(socket, "currency")
+
+      assert socket.assigns.form_state.field_values[:currency] == "EUR"
+      assert attribute(currency, "input[type=hidden]", "value") == "EUR"
+      assert attribute(currency, "input[role=combobox]", "value") == "EUR"
+      refute options(socket, :currency).dropdown_open?
+
+      event(socket, "save", %{"form" => %{"name" => "Entry", "currency" => ""}})
+      assert [%{currency: "EUR"}] = Ash.read!(SearchSelectEntry)
+    end
+
     test "a save posts the picked values" do
       mount()
       |> pick("country", "DE", "Germany")
