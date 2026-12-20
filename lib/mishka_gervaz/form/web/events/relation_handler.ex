@@ -12,7 +12,8 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandler do
     text typed into it and not picked is dropped and the box shows what the field holds. A shut
     list changes nothing: the click-away fires on every click outside the select, and a redraw
     there would close a native `<select>` of the same form that the click just opened
-  - `select` - Single select (for :search mode)
+  - `select` - Single select (for :search mode): the picked option picked again empties a
+    relation's picker, and keeps a `:select`'s pick, as a native select does
   - `toggle` - Toggle selection (for :search_multi mode)
   - `clear` - Clear all selections; the search box keeps its place (`:drawn` is kept), so the
     clear button of a search select can hand the focus back to it
@@ -43,6 +44,7 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandler do
   sub-handlers.
   """
 
+  alias MishkaGervaz.Form.Types.Field.Select
   alias MishkaGervaz.Form.Web.{State, DataLoader}
 
   @type state :: State.t()
@@ -174,13 +176,13 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandler do
   end
 
   def do_handle("select", params, state, socket) do
-    with {:ok, field_atom, _field} <- get_field(params, state) do
+    with {:ok, field_atom, field} <- get_field(params, state) do
       value = params["id"] || params["value"] || ""
       label = params["label"] || ""
       current_value = Map.get(state.field_values, field_atom)
 
       {new_field_values, new_selected_options, form_value} =
-        if to_string(current_value) == to_string(value) do
+        if to_string(current_value) == to_string(value) and not Select.search?(field) do
           {Map.delete(state.field_values, field_atom), [], nil}
         else
           {Map.put(state.field_values, field_atom, value), [{label, value}], value}
