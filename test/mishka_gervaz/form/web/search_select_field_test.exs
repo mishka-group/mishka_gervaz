@@ -205,6 +205,38 @@ defmodule MishkaGervaz.Form.Web.SearchSelectFieldTest do
       assert [%{currency: "EUR"}] = Ash.read!(SearchSelectEntry)
     end
 
+    test "a value in the validated params, as an on_validate hook writes, becomes the pick" do
+      socket = mount() |> focus("country")
+
+      socket =
+        event(socket, "validate", %{
+          "_target" => ["_search_country"],
+          "_search_country" => "Sweden",
+          "form" => %{"name" => "Entry", "country" => "SE"}
+        })
+
+      assert socket.assigns.form_state.field_values[:country] == "SE"
+      assert attribute(picker(socket, "country"), "input[type=hidden]", "value") == "SE"
+
+      socket = event(socket, "relation_close_dropdown", %{"filter" => "country"})
+      assert attribute(picker(socket, "country"), "input[type=hidden]", "value") == "SE"
+
+      event(socket, "save", %{"form" => %{"name" => "Entry", "country" => "SE"}})
+      assert [%{country: "SE"}] = Ash.read!(SearchSelectEntry)
+    end
+
+    test "an empty value in the params leaves the pick to the clear button" do
+      socket = mount() |> pick("country", "DE", "Germany")
+
+      socket =
+        event(socket, "validate", %{
+          "_target" => ["form", "name"],
+          "form" => %{"name" => "Entry", "country" => ""}
+        })
+
+      assert socket.assigns.form_state.field_values[:country] == "DE"
+    end
+
     test "a save posts the picked values" do
       mount()
       |> pick("country", "DE", "Germany")
