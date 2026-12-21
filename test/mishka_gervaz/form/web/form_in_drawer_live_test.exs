@@ -6,7 +6,8 @@ defmodule MishkaGervaz.Form.Web.FormInDrawerLiveTest do
   The drawer's close button and backdrop ask "Discard your changes?" only while the form holds
   changes, and Escape closes it only while it holds none. Its close runs the page's `close_drawer`,
   which takes it away. Its tabs and its submit row stay in view while its fields scroll. A form that
-  starts over in it draws a new `<form>`, which takes the focus the drawer's open gave the old one.
+  starts over in it draws a new `<form>`, which takes the focus the drawer's open gave the old one,
+  unless the drawer marks another element as the one to focus.
   """
   use ExUnit.Case, async: false
 
@@ -30,9 +31,9 @@ defmodule MishkaGervaz.Form.Web.FormInDrawerLiveTest do
   end
 
   # The elements the drawer's open runs `focus_first` on, found in the page as the browser finds them.
-  defp focused_on_open(view) do
+  defp focused_on_open(view, drawer \\ "#plan-drawer") do
     doc = view |> render() |> LazyHTML.from_fragment()
-    [mounted] = doc |> LazyHTML.query("#plan-drawer") |> LazyHTML.attribute("phx-mounted")
+    [mounted] = doc |> LazyHTML.query(drawer) |> LazyHTML.attribute("phx-mounted")
 
     [selector] =
       for ["focus_first", %{"to" => to}] <- Jason.decode!(mounted), do: to
@@ -41,9 +42,9 @@ defmodule MishkaGervaz.Form.Web.FormInDrawerLiveTest do
   end
 
   # The elements the form's `<form>` runs `focus_first` on as it is drawn.
-  defp focused_on_draw(view) do
+  defp focused_on_draw(view, form \\ "form#plan-form") do
     doc = view |> render() |> LazyHTML.from_fragment()
-    [mounted] = doc |> LazyHTML.query("form#plan-form") |> LazyHTML.attribute("phx-mounted")
+    [mounted] = doc |> LazyHTML.query(form) |> LazyHTML.attribute("phx-mounted")
 
     [selector] =
       for ["focus_first", %{"to" => to}] <- Jason.decode!(mounted), do: to
@@ -113,6 +114,20 @@ defmodule MishkaGervaz.Form.Web.FormInDrawerLiveTest do
     refute has_element?(view, ~s|#plan-form input[value="Half typed"]|)
     assert focused_on_draw(view) == ["plan-step-basics"]
     assert focused_on_draw(view) == focused_on_open(view)
+  end
+
+  test "a mark elsewhere in the panel keeps the focus: the form below it takes none as it is drawn" do
+    {:ok, view, _html} = live(build_conn(), "/crates/drawer?list=1")
+    render_async(view)
+
+    assert focused_on_open(view, "#crate-drawer") == ["crate-list"]
+    assert has_element?(view, "#crate-drawer-body form#crate-form")
+    assert focused_on_draw(view, "form#crate-form") == []
+
+    {:ok, view, _html} = live(build_conn(), "/crates/drawer")
+    render_async(view)
+
+    assert focused_on_draw(view, "form#crate-form") == ["crate-form"]
   end
 
   test "outside a panel the drawn form focuses nothing" do

@@ -76,7 +76,8 @@ defmodule MishkaGervaz.Form.Templates.Standard do
   opener that pushes the form's `reset` focuses the old form's field before the new one arrives. So
   the `<form>`, as it is drawn in a panel's body, focuses that field again, the current step's first
   field or its own first one, and an edit drawn once its record has loaded takes the focus the same
-  way. In a hidden panel, and outside a panel, it focuses nothing.
+  way. In a hidden panel, outside a panel, and in a panel whose body marks an element outside the
+  form `data-panel-focus` (a list above the form, say), it focuses nothing: the mark has the focus.
 
   ## Placed groups
 
@@ -269,12 +270,19 @@ defmodule MishkaGervaz.Form.Templates.Standard do
   end
 
   # A form drawn in an open panel's body focuses the field the panel focuses as it opens: its current
-  # step's first field, or its own first one. Outside a panel, or in a hidden one, nothing is focused.
+  # step's first field, or its own first one. Outside a panel, in a hidden one, or in one whose mark
+  # stands outside the form, nothing is focused.
   defp panel_focus_js(form_id) do
-    form = ~s|[data-role="gervaz-panel-body"] #| <> form_id
+    body = ~s|[data-role="gervaz-panel-body"]|
+    form = " #" <> form_id
 
     JS.focus_first(
-      to: form <> ":not(:has([data-panel-focus])), " <> form <> " [data-panel-focus]"
+      to:
+        body <>
+          ":not(:has([data-panel-focus]))" <>
+          form <>
+          ", " <>
+          body <> form <> " [data-panel-focus]"
     )
   end
 

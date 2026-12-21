@@ -1,3 +1,8 @@
+# Changelog for MishkaGervaz 0.0.17
+
+### Bug fixes:
+- A form in a drawer, a sheet or a window leaves the focus to an element marked `data-panel-focus` elsewhere in the panel's body, such as a list above the form. The form focused its own first field as it was drawn, so the panel scrolled past the list to the form (`MishkaGervaz.Form.Templates.Standard`)
+
 # Changelog for MishkaGervaz 0.0.16
 
 ### Features:
