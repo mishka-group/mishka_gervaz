@@ -5,7 +5,7 @@
 - `drawer/1`, `sheet/1` and `window/1` take `return_focus`, a selector of the element that takes the focus back when a panel drawn with `show` closes, such as the button whose event asked the server to open it; a panel drawn with `show` used to hand the focus to the page's `<body>` (`MishkaGervaz.UIAdapters.Tailwind.drawer/1`)
 
 ### Dependencies:
-- Every requirement in `mix.exs` names the newest release on Hex: ash 3.42.1 and ash_phoenix 2.3.27 (they fix EEF-CVE-2026-137151, EEF-CVE-2026-141257 and EEF-CVE-2026-149224), spark 2.7.12, splode 0.3.3, jason 1.4.5, html_sanitize_ex 1.5.6, lazy_html 0.1.17, phoenix_live_view 1.2.18 (it fixes EEF-CVE-2026-134907, EEF-CVE-2026-144882 and EEF-CVE-2026-147458) and the dev tools
+- Every requirement in `mix.exs` names the newest release on Hex: ash 3.42.1 and ash_phoenix 2.3.27 (they fix EEF-CVE-2026-137151, EEF-CVE-2026-141257 and EEF-CVE-2026-149224), spark 2.7.12, splode 0.3.3, jason 1.4.5, html_sanitize_ex 1.5.6, lazy_html 0.1.17, phoenix_live_view 1.2.18 (it fixes EEF-CVE-2026-134907, EEF-CVE-2026-144882 and EEF-CVE-2026-147458), the dev tools and earmark_parser 1.4.49 (ex_doc's parser)
 
 ### Bug fixes:
 - A table mounted with `fixed_filters` keeps them when the URL changes: a tab, a filter or a search the reader picks patches the URL, and the table used to open only the URL's filters, so a page kept to one record (an eval suite's cases, a workflow's runs) dropped the record and its rows stayed as they were, or its read failed for a missing argument. The fixed values now stand over every URL, its own value for the same filter included (`MishkaGervaz.Table.Web.State.UrlSync.apply_url_filters/2`)
