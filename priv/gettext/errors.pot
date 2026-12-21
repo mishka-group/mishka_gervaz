@@ -16,14 +16,14 @@ msgstr ""
 msgid "is invalid"
 msgstr ""
 
-#: lib/mishka_gervaz/form/types/field/json.ex:38
-#: lib/mishka_gervaz/form/types/field/json.ex:55
+#: lib/mishka_gervaz/form/types/field/json.ex:41
+#: lib/mishka_gervaz/form/types/field/json.ex:58
 #, elixir-autogen, elixir-format
 msgid "must be a JSON array"
 msgstr ""
 
-#: lib/mishka_gervaz/form/types/field/json.ex:35
-#: lib/mishka_gervaz/form/types/field/json.ex:52
+#: lib/mishka_gervaz/form/types/field/json.ex:38
+#: lib/mishka_gervaz/form/types/field/json.ex:55
 #, elixir-autogen, elixir-format
 msgid "must be a JSON object"
 msgstr ""
@@ -50,12 +50,12 @@ msgstr ""
 msgid "must be a whole number"
 msgstr ""
 
-#: lib/mishka_gervaz/form/types/field/json.ex:62
+#: lib/mishka_gervaz/form/types/field/json.ex:65
 #, elixir-autogen, elixir-format
 msgid "must be valid JSON"
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:2883
+#: lib/mishka_gervaz/form/templates/standard.ex:2962
 #, elixir-autogen, elixir-format
 msgid "is required"
 msgstr ""
@@ -88,4 +88,9 @@ msgstr ""
 #: lib/mishka_gervaz/form/types/field/text.ex:62
 #, elixir-autogen, elixir-format
 msgid "must be plain text, without HTML tags"
+msgstr ""
+
+#: lib/mishka_gervaz/form/types/field/time.ex:31
+#, elixir-autogen, elixir-format
+msgid "must be a valid time"
 msgstr ""
