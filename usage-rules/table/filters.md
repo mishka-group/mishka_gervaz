@@ -168,7 +168,8 @@ end
 Read it as two halves: `options` / `load` / `display_field` / `preload` decide **what the reader
 can pick**; `source` / `fields` / `apply` decide **what picking it does**.
 
-`mode` is a third axis — it decides *how the options arrive*: `:static` loads all of them,
+`mode` is a third axis — it decides *how the options arrive*: `:static` loads all of them once,
+as the reader, when the table's state is built (a filter with `depends_on` has none then),
 `:load_more` pages, `:search` / `:search_multi` query as the reader types. `min_chars` and
 `page_size` only matter for the paginated modes.
 
