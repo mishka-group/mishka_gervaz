@@ -110,6 +110,8 @@ defmodule MishkaGervaz.Form.Web.WizardLiveTest do
       assert shown_step(view) == ["where"]
       assert has_element?(view, ~s|nav [data-step="where"][data-status="error"]|)
       assert render(view) =~ "is required"
+      assert has_element?(view, ~s|input[name="form[title]"][aria-invalid="true"]|)
+      refute has_element?(view, ~s|input[name="form[address]"][aria-invalid]|)
 
       next(view, %{"title" => "Hello"})
       assert shown_step(view) == ["what"]

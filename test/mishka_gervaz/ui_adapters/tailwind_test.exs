@@ -223,6 +223,49 @@ defmodule MishkaGervaz.UIAdapters.TailwindTest do
     end
   end
 
+  describe "aria_invalid" do
+    test "marks the control of a field in error, and no other" do
+      for control <- [
+            :text_input,
+            :password_input,
+            :number_input,
+            :textarea,
+            :date_input,
+            :select
+          ] do
+        draw = fn assigns ->
+          html =
+            render_component(
+              &apply(Tailwind, control, [&1]),
+              Map.merge(%{name: "x", value: ""}, assigns)
+            )
+
+          html
+          |> LazyHTML.from_fragment()
+          |> LazyHTML.query("[aria-invalid=true]")
+          |> Enum.count()
+        end
+
+        assert {control, draw.(%{aria_invalid: true})} == {control, 1}
+        assert {control, draw.(%{aria_invalid: false})} == {control, 0}
+        assert {control, draw.(%{})} == {control, 0}
+      end
+    end
+  end
+
+  describe "dropdown/1" do
+    test "its menu runs the keys hook an adapter's own menu can name too" do
+      doc =
+        (&Tailwind.dropdown/1) |> render_component(%{inner_block: []}) |> LazyHTML.from_fragment()
+
+      menu = LazyHTML.query(doc, "[popover]")
+      [id] = LazyHTML.attribute(menu, "id")
+
+      assert LazyHTML.attribute(menu, "phx-hook") == [Tailwind.menu_hook()]
+      assert doc |> LazyHTML.query("##{id}-trigger[aria-controls=#{id}]") |> Enum.count() == 1
+    end
+  end
+
   describe "copy_button/1" do
     defp copy_button(assigns \\ %{}) do
       html =

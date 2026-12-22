@@ -173,6 +173,9 @@ All three end up behind the same `ui_adapter` DSL option, and all three fall bac
   `field_error` `step_indicator` `step_navigation` `upload_dropzone` `upload_preview`
   `upload_progress` `upload_file_input` `upload_existing_file` `nested_fields` `array_fields`
 
+The inputs of a field in error are given `aria_invalid: true`; an input of your own says it to a
+screen reader with `aria-invalid={@aria_invalid && "true"}`.
+
 One adapter serves **both** the table and the form — there is no separate form adapter.
 
 ## Drawer and bottom sheet

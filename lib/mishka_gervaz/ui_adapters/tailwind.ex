@@ -168,6 +168,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:icon, fn -> nil end)
       |> assign_new(:search, fn -> false end)
       |> assign_new(:disabled, fn -> false end)
+      |> assign_new(:aria_invalid, fn -> nil end)
       |> assign_new(:readonly, fn -> false end)
       |> assign_new(:autocomplete, fn -> nil end)
       |> assign_new(:maxlength, fn -> nil end)
@@ -205,6 +206,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           maxlength={@maxlength}
           required={@required}
           aria-label={@aria_label}
+          aria-invalid={@aria_invalid && "true"}
           aria-describedby={units_ids(@id, @prefix, @suffix)}
           dir={icon_dir(@search, @dir)}
           class={[
@@ -233,6 +235,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         end
       end)
       |> assign_new(:disabled, fn -> false end)
+      |> assign_new(:aria_invalid, fn -> nil end)
       |> assign_new(:readonly, fn -> false end)
       |> assign_new(:placeholder, fn -> nil end)
       |> assign_new(:autocomplete, fn -> "new-password" end)
@@ -256,6 +259,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         autocomplete={@autocomplete}
         maxlength={@maxlength}
         required={@required}
+        aria-invalid={@aria_invalid && "true"}
         aria-describedby={units_ids(@id, @prefix, @suffix)}
         dir={@dir}
         class={[
@@ -409,6 +413,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:prompt, fn -> select_prompt(assigns[:variant]) end)
       |> assign_new(:icon, fn -> nil end)
       |> assign_new(:disabled, fn -> false end)
+      |> assign_new(:aria_invalid, fn -> nil end)
       |> assign_new(:required, fn -> false end)
       |> assign_new(:id, fn -> nil end)
 
@@ -423,6 +428,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         id={@id}
         name={@name}
         disabled={@disabled}
+        aria-invalid={@aria_invalid && "true"}
         required={@required}
         class={[
           @class,
@@ -1482,6 +1488,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:icon, fn -> nil end)
       |> assign_new(:aria_label, fn -> nil end)
       |> assign_new(:disabled, fn -> false end)
+      |> assign_new(:aria_invalid, fn -> nil end)
       |> assign_new(:readonly, fn -> false end)
 
     ~H"""
@@ -1500,6 +1507,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         max={@max}
         disabled={@disabled}
         readonly={@readonly}
+        aria-invalid={@aria_invalid && "true"}
         aria-label={@aria_label}
         class={[
           @class,
@@ -1640,6 +1648,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:required, fn -> false end)
       |> assign_new(:icon, fn -> nil end)
       |> assign_new(:disabled, fn -> false end)
+      |> assign_new(:aria_invalid, fn -> nil end)
       |> assign_new(:readonly, fn -> false end)
       |> assign_new(:id, fn -> nil end)
       |> assign_new(:prefix, fn -> nil end)
@@ -1667,6 +1676,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           required={@required}
           disabled={@disabled}
           readonly={@readonly}
+          aria-invalid={@aria_invalid && "true"}
           aria-describedby={units_ids(@id, @prefix, @suffix)}
           dir={@dir}
           class={[
@@ -2111,6 +2121,11 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   popover does itself, and so does a click on one of its items, through the trigger's
   `phx-click-away`.
 
+  The keys of a menu work in it (the colocated `.MenuKeys` hook): it opens with the focus on its first
+  item, Down and Up move through its items and round its ends, Home and End go to the first and the
+  last, and Down on the trigger opens it. An adapter that draws a popover menu of its own, with its
+  trigger's id the menu's and `-trigger`, gets them with `phx-hook={Tailwind.menu_hook()}` on the menu.
+
   A custom adapter's menu that stays inside the page sets `aria-expanded` on its trigger, `"true"`
   while the menu is shown: a table's sticky Actions cell is then drawn above the rows after it.
 
@@ -2144,6 +2159,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       </button>
       <div
         id={@menu_id}
+        phx-hook=".MenuKeys"
         popover="auto"
         style={"position-anchor: --#{@menu_id}; position-area: block-end span-inline-start; position-try-fallbacks: flip-block"}
         class="w-[210px] overflow-hidden rounded-[14px] border border-[#ecebe6] bg-white p-1.5 text-inherit shadow-[0_18px_44px_rgba(30,28,24,0.16)] supports-[position-area:block-end]:m-0 supports-[position-area:block-end]:mt-2"
@@ -2152,9 +2168,54 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           {render_slot(@inner_block)}
         </div>
       </div>
+      <script :type={Phoenix.LiveView.ColocatedHook} name=".MenuKeys">
+        export default {
+          mounted() {
+            const items = () => [...this.el.querySelectorAll("a[href], button:not([disabled])")]
+              .filter((item) => item.getClientRects().length > 0);
+            const focus = (item) => item?.focus({ preventScroll: true });
+
+            this.trigger = document.getElementById(`${this.el.id}-trigger`);
+            this.down = (e) => {
+              if (e.key !== "ArrowDown" || this.el.matches(":popover-open")) return;
+              e.preventDefault();
+              this.trigger.click();
+            };
+            this.trigger?.addEventListener("keydown", this.down);
+
+            this.el.addEventListener("toggle", (e) => {
+              if (e.target === this.el && e.newState === "open") focus(items()[0]);
+            });
+
+            this.el.addEventListener("keydown", (e) => {
+              const list = items();
+              const at = list.indexOf(document.activeElement);
+              const to = {
+                ArrowDown: (at + 1) % list.length,
+                ArrowUp: (Math.max(at, 0) - 1 + list.length) % list.length,
+                Home: 0,
+                End: list.length - 1
+              }[e.key];
+              if (to === undefined || list.length === 0) return;
+              e.preventDefault();
+              focus(list[to]);
+            });
+          },
+          destroyed() {
+            this.trigger?.removeEventListener("keydown", this.down);
+          }
+        };
+      </script>
     </div>
     """
   end
+
+  @doc """
+  The name of the hook that gives a popover menu its keys, for the menu an adapter of your own draws:
+  `phx-hook={MishkaGervaz.UIAdapters.Tailwind.menu_hook()}`. See `dropdown/1` for what they are.
+  """
+  @spec menu_hook() :: String.t()
+  def menu_hook, do: inspect(__MODULE__) <> ".MenuKeys"
 
   @doc """
   Render empty cell value (nil/missing data).
@@ -3908,6 +3969,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         end
       end)
       |> assign_new(:disabled, fn -> false end)
+      |> assign_new(:aria_invalid, fn -> nil end)
       |> assign_new(:readonly, fn -> false end)
       |> assign_new(:id, fn -> nil end)
       |> assign_new(:maxlength, fn -> nil end)
@@ -3921,6 +3983,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       placeholder={@placeholder}
       maxlength={@maxlength}
       required={@required}
+      aria-invalid={@aria_invalid && "true"}
       rows={@rows}
       disabled={@disabled}
       readonly={@readonly}

@@ -1,3 +1,13 @@
+# Changelog for MishkaGervaz 0.0.17
+
+### Features:
+- The menu of a table's row actions works with the keyboard as a menu does: it opens with the focus on its first item, Down and Up move through its items and round its ends, Home and End go to the first and the last, and Down on its trigger opens it (`MishkaGervaz.UIAdapters.Tailwind.dropdown/1`). An adapter that draws a popover menu of its own gets the same keys with `phx-hook={MishkaGervaz.UIAdapters.Tailwind.menu_hook()}`
+- A form marks the control of a field in error with `aria-invalid`, so a screen reader says it is wrong: `text_input/1`, `password_input/1`, `number_input/1`, `textarea/1`, `date_input/1` and `select/1` take `aria_invalid`, which the form gives every control it draws, a custom adapter's included
+
+### Bug fixes:
+- A table's `:relation` filter in `:static` mode over its own `resource` offers that resource's records: only a filter named after a `belongs_to` relationship was filled, so any other showed its empty choice alone. The options are read once, by the table's relation loader, as the reader, when the table's state is built; a filter with `depends_on` is left as it was (`MishkaGervaz.Table.Web.State.Helpers.load_static_options/2`)
+- A `:static` relation filter set by the URL keeps its options: reading the label of its value used to empty the list, so the select showed the empty choice and could not be changed (`MishkaGervaz.Table.Web.State.Helpers.hydrate_filter/3`)
+
 # Changelog for MishkaGervaz 0.0.16
 
 ### Features:

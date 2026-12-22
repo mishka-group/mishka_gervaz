@@ -2054,6 +2054,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       |> assign(:module, ui)
       |> assign(:phx_debounce, debounce)
       |> assign(:extra, extra)
+      |> assign(:aria_invalid, assigns.errors != [])
       |> put_present(:rows, get_in_map(field, [:ui, :rows]))
       |> put_present(:dir, Map.get(extra, :dir))
       |> put_present(:maxlength, Map.get(field, :max_length))
