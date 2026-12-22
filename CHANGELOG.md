@@ -9,6 +9,7 @@
 - Taking a chip off a `:search_multi` relation leaves its list as it was, open or shut; it used to open the list (`MishkaGervaz.Form.Web.Events.RelationHandler`, `"toggle"`)
 - A form in a drawer, a sheet or a window leaves the focus to an element marked `data-panel-focus` elsewhere in the panel's body, such as a list above the form. The form focused its own first field as it was drawn, so the panel scrolled past the list to the form (`MishkaGervaz.Form.Templates.Standard`)
 - A picked row that is archived, brought back or destroyed elsewhere leaves the picks as it leaves the list, so the bulk bar counts only rows an action can reach; the row went and the bar still counted it. A row a filter hides stays picked, as before (`MishkaGervaz.Table.Web.Live`)
+- The open list of a `:search_multi` relation lies right under its input, over the picks, and a pick scrolls nothing while the list is open: each new chip pushed the list down, so a quick second press landed on the row above. The closed look is the same (`MishkaGervaz.UIAdapters.Tailwind.multi_select/1`)
 
 # Changelog for MishkaGervaz 0.0.16
 

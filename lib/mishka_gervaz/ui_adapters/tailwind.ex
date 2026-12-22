@@ -880,9 +880,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
             const chips = picks();
             const count = chips?.childElementCount || 0;
             if (open() && !this.shown && inPanel(list)) list.scrollIntoView({ block: "nearest" });
-            else if (count > this.picked && inPanel(chips)) chips.scrollIntoView({ block: "nearest" });
+            else if (!open() && count > this.picked && inPanel(chips)) chips.scrollIntoView({ block: "nearest" });
             this.shown = open();
-            this.picked = count;
+            if (!open()) this.picked = count;
           };
 
           // A list closed without a pick puts back the picked label (`data-label`, empty when
@@ -1292,35 +1292,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
       <input :for={val <- @selected} type="hidden" name={"#{@name}[]"} value={val} />
 
-      <div
-        :if={@show_selected and @selected != []}
-        data-role="gervaz-multi-selected"
-        class="mt-2 flex flex-wrap gap-[6px]"
-      >
-        <span
-          :for={val <- @selected}
-          class="inline-flex items-center gap-1 rounded-[7px] border border-[#e4e2f7] bg-[#f2f1fc] py-[3px] ps-[9px] pe-[4px] text-[11px] font-semibold text-[#4f4bcc]"
-        >
-          {Map.get(@selected_labels, to_string(val), val)}
-          <button
-            type="button"
-            aria-label={
-              dgettext("mishka_gervaz", "Remove %{label}",
-                label: Map.get(@selected_labels, to_string(val), val)
-              )
-            }
-            class="grid size-4 place-items-center rounded-[5px] text-[#8a87d8] hover:bg-[#e4e2f7] hover:text-[#4f4bcc]"
-            phx-click="relation_toggle"
-            phx-target={@myself}
-            phx-value-filter={@filter_name}
-            phx-value-id={val}
-            phx-value-label={Map.get(@selected_labels, to_string(val), val)}
-          >
-            <.render_icon name="hero-x-mark" class="w-3 h-3" />
-          </button>
-        </span>
-      </div>
-
+      <%!-- The list comes before the picks, so it opens right under the input and lies over them: a new
+            chip does not move the row under the pointer. --%>
       <div
         :if={@dropdown_open?}
         data-role="gervaz-relation-list"
@@ -1375,6 +1348,35 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
             {dgettext("mishka_gervaz", "Load more...")}
           </.working>
         </button>
+      </div>
+
+      <div
+        :if={@show_selected and @selected != []}
+        data-role="gervaz-multi-selected"
+        class="mt-2 flex flex-wrap gap-[6px]"
+      >
+        <span
+          :for={val <- @selected}
+          class="inline-flex items-center gap-1 rounded-[7px] border border-[#e4e2f7] bg-[#f2f1fc] py-[3px] ps-[9px] pe-[4px] text-[11px] font-semibold text-[#4f4bcc]"
+        >
+          {Map.get(@selected_labels, to_string(val), val)}
+          <button
+            type="button"
+            aria-label={
+              dgettext("mishka_gervaz", "Remove %{label}",
+                label: Map.get(@selected_labels, to_string(val), val)
+              )
+            }
+            class="grid size-4 place-items-center rounded-[5px] text-[#8a87d8] hover:bg-[#e4e2f7] hover:text-[#4f4bcc]"
+            phx-click="relation_toggle"
+            phx-target={@myself}
+            phx-value-filter={@filter_name}
+            phx-value-id={val}
+            phx-value-label={Map.get(@selected_labels, to_string(val), val)}
+          >
+            <.render_icon name="hero-x-mark" class="w-3 h-3" />
+          </button>
+        </span>
       </div>
     </div>
     """
