@@ -878,16 +878,21 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
           const inPanel = (el) => !!el && !!el.closest("[data-role=gervaz-panel-body]");
           const picks = () => this.el.querySelector("[data-role=gervaz-multi-selected]");
+          const height = (list) => (open() && list ? list.offsetHeight : 0);
           this.shown = open();
+          this.height = height(this.el.querySelector("[data-role=gervaz-relation-list]"));
           this.picked = picks()?.childElementCount || 0;
 
           this.inView = () => {
             const list = this.el.querySelector("[data-role=gervaz-relation-list]");
             const chips = picks();
             const count = chips?.childElementCount || 0;
-            if (open() && !this.shown && inPanel(list)) list.scrollIntoView({ block: "nearest" });
+            // Again when an open one grows, as a calendar does on a month of six weeks.
+            const grew = !this.shown || height(list) > this.height;
+            if (open() && grew && inPanel(list)) list.scrollIntoView({ block: "nearest" });
             else if (count > this.picked && inPanel(chips)) chips.scrollIntoView({ block: "nearest" });
             this.shown = open();
+            this.height = height(list);
             this.picked = count;
           };
 
