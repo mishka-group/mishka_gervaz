@@ -8,6 +8,7 @@
 
 ### Bug fixes:
 - A table's and a form's read is no longer stopped when its component leaves the page or the page closes: LiveView stops the task in the middle of its query, and each one cost the pool a connection, and a test its shared Ecto sandbox (`DBConnection.OwnershipError`). The read ends its queries and its answer goes nowhere; a table's total after realtime changes and a group's Load more are read so too (`MishkaGervaz.Messages.start_read/3`)
+- A form that is drawn anew, because its record was read again or its changes were discarded, puts the new value in the input that has the focus too: LiveView leaves a focused input alone, so the old value stayed in it and the next save wrote it back (`MishkaGervaz.Form.Templates.Standard`)
 - An error on a key of a map field that does not draw its keys is no longer named by a key that is an id or a path, such as `0193….sku SKU is there twice`: only a key that reads as a word names its message (`MishkaGervaz.Form.Templates.Standard`)
 - A drawer, sheet or window gives the focus back when it closes on a page with more than one of them, and when the server opened it: every panel hears an Escape, and a closed one took the focus the open one was to give back, so the keyboard fell to the page's start (`MishkaGervaz.UIAdapters.Tailwind.window/1`)
 - A toast with an Undo stays 20 seconds: it left after 8, often before it was read, and a late press landed on what lay under it; `ms:` sets its own time (`MishkaGervaz.Toast.push/4`)

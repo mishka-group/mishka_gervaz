@@ -191,6 +191,27 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       phx-mounted={@init_js}
       hidden={@state.loading == :denied and not @placed?}
     >
+      <script :type={Phoenix.LiveView.ColocatedHook} name=".DrawnAnew">
+        export default {
+          // LiveView leaves the value of the input that has the focus alone, so typing is not
+          // lost to a redraw. A form that is drawn anew (a record read again, a Discard) is not
+          // such a redraw: the value kept there would be posted as a change nobody made.
+          beforeUpdate(next) {
+            const box = document.activeElement;
+            this.box = null;
+            if (next.dataset.drawn === this.el.dataset.drawn || !this.el.contains(box)) return;
+            this.box = box;
+            const drawn = box.id && next.querySelector("#" + CSS.escape(box.id));
+            if (drawn) drawn.setAttribute("phx-patch-focused", "");
+          },
+          updated() {
+            const box = this.box;
+            this.box = null;
+            if (box && box.isConnected && box.matches("input:not([type=checkbox]):not([type=radio]), textarea"))
+              if (box.value !== box.defaultValue) box.value = box.defaultValue;
+          }
+        }
+      </script>
       <%= cond do %>
         <% @state.loading == :denied -> %>
           <%= if @placed? do %>
@@ -205,6 +226,8 @@ defmodule MishkaGervaz.Form.Templates.Standard do
             for={@state.form}
             id={@static.id <> "-form"}
             class={get_in_map(@static, [:theme, :form_class])}
+            data-drawn={"#{@state.opened || 0}-#{@state.loading}"}
+            phx-hook=".DrawnAnew"
             phx-mounted={panel_focus_js(@static.id <> "-form")}
             phx-change="validate"
             phx-submit="save"
