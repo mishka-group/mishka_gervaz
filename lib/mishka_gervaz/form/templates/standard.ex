@@ -394,9 +394,13 @@ defmodule MishkaGervaz.Form.Templates.Standard do
 
   defp named_key_errors(key_errors) do
     Enum.map(key_errors, fn {key, message} ->
-      MishkaGervaz.Errors.label_message(message, humanize_key(key))
+      MishkaGervaz.Errors.label_message(message, key_name(to_string(key)))
     end)
   end
+
+  # Only a key that reads as a word names its message. One made of an id or a path, such as
+  # `"0193…-….sku"`, is for the field type to find its box by and says nothing to a reader.
+  defp key_name(key), do: if(key =~ ~r/\A\p{L}[\p{L}\d]*(_[\p{L}\d]+)*\z/u, do: humanize_key(key))
 
   defp humanize_key(key),
     do: key |> to_string() |> String.replace("_", " ") |> String.capitalize()
