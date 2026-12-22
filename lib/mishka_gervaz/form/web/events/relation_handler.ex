@@ -234,7 +234,7 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandler do
           has_more?: Map.get(current_opts, :has_more?, false),
           page: Map.get(current_opts, :page, 1),
           selected_options: new_selected_options,
-          dropdown_open?: true
+          dropdown_open?: Map.get(current_opts, :dropdown_open?, false)
         })
 
       new_field_values =

@@ -327,6 +327,20 @@ defmodule MishkaGervaz.Form.Web.Events.DependentPickersTest do
       assert {saved.region_ids, saved.workspace_id} == {[ctx.south.id], nil}
     end
 
+    test "taking a chip off leaves the list as it was, open or shut", ctx do
+      open? = fn socket ->
+        socket.assigns.form_state.relation_options.region_ids.dropdown_open?
+      end
+
+      shut = scoped_form() |> toggle(:region_ids, ctx.north)
+      refute open?.(shut)
+
+      {:noreply, opened} = Events.handle("relation_focus", %{"filter" => "region_ids"}, shut)
+      assert open?.(opened)
+      assert opened |> toggle(:region_ids, ctx.south) |> open?.()
+      assert opened |> toggle(:region_ids, ctx.north) |> open?.()
+    end
+
     test "a multi-select toggled down to nothing saves an empty list", ctx do
       socket =
         scoped_form()
