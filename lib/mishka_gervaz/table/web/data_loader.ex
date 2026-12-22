@@ -819,7 +819,7 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
         socket
         |> Phoenix.Component.assign(:refresh_total_running, true)
         |> Phoenix.Component.assign(:refresh_total_again, false)
-        |> MishkaGervaz.Messages.start_async(:refresh_total, fn -> {marker, load_total(state)} end)
+        |> MishkaGervaz.Messages.start_read(:refresh_total, fn -> {marker, load_total(state)} end)
       end
 
       @spec refresh_total_done(Phoenix.LiveView.Socket.t(), tuple() | nil, term()) ::
@@ -1121,7 +1121,7 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
 
         socket
         |> Phoenix.Component.assign(:table_state, reading)
-        |> MishkaGervaz.Messages.start_async({:load_group, group, token}, fn ->
+        |> MishkaGervaz.Messages.start_read({:load_group, group, token}, fn ->
           {read_group(state, query, size), size}
         end)
       end

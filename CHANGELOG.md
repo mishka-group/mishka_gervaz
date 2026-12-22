@@ -6,6 +6,7 @@
 - F8 moves the focus to the first button of a page's toasts, so a keyboard reaches an Undo at once, and the focus goes back to where it was when that toast leaves (`MishkaGervaz.Toast.toasts/1`)
 
 ### Bug fixes:
+- A table's and a form's read is no longer stopped when its component leaves the page or the page closes: LiveView stops the task in the middle of its query, and each one cost the pool a connection, and a test its shared Ecto sandbox (`DBConnection.OwnershipError`). The read ends its queries and its answer goes nowhere; a table's total after realtime changes and a group's Load more are read so too (`MishkaGervaz.Messages.start_read/3`)
 - A drawer, sheet or window gives the focus back when it closes on a page with more than one of them, and when the server opened it: every panel hears an Escape, and a closed one took the focus the open one was to give back, so the keyboard fell to the page's start (`MishkaGervaz.UIAdapters.Tailwind.window/1`)
 - A toast with an Undo stays 20 seconds: it left after 8, often before it was read, and a late press landed on what lay under it; `ms:` sets its own time (`MishkaGervaz.Toast.push/4`)
 - A table's `:relation` filter in `:static` mode over its own `resource` offers that resource's records: only a filter named after a `belongs_to` relationship was filled, so any other showed its empty choice alone. The options are read once, by the table's relation loader, as the reader, when the table's state is built; a filter with `depends_on` is left as it was (`MishkaGervaz.Table.Web.State.Helpers.load_static_options/2`)
