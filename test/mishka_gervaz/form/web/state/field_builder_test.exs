@@ -86,6 +86,7 @@ defmodule MishkaGervaz.Form.Web.State.FieldBuilderTest do
 
       assert result.name == :title
       assert result.attribute == %{type: Ash.Type.String}
+      assert result.ash_type == Ash.Type.String
       assert result.resolved_type == :text
       assert Map.has_key?(result, :resolved_label)
     end
@@ -94,6 +95,7 @@ defmodule MishkaGervaz.Form.Web.State.FieldBuilderTest do
       field = %{name: :virtual_field, type: :text}
       result = FieldBuilder.build_field_config(field, %{}, %{})
       assert result.attribute == nil
+      assert result.ash_type == nil
     end
   end
 

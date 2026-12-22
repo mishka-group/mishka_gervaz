@@ -89,7 +89,9 @@ defmodule MishkaGervaz.Form.Web.State.FieldBuilder do
       @doc """
       Builds a single field's configuration map.
 
-      Merges DSL field config with resource attribute metadata.
+      Merges DSL field config with resource attribute metadata. `:ash_type` is the type of the
+      attribute the field writes, `nil` for a field with none, so the field type's `validate/2`
+      knows a whole number from any other.
       """
       @spec build_field_config(map(), map(), map()) :: map()
       def build_field_config(field, attributes, _config) do
@@ -99,6 +101,7 @@ defmodule MishkaGervaz.Form.Web.State.FieldBuilder do
 
         field
         |> Map.put(:attribute, attr)
+        |> Map.put(:ash_type, attr && attr.type)
         |> Map.put(:resolved_label, label)
         |> Map.put(:resolved_type, resolve_type(field, attributes))
         |> Map.put(:custom_sanitize?, Helpers.exports?(type_mod, :sanitize, 2))
