@@ -293,12 +293,12 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
                "Starter kit"
     end
 
-    test "with no search the pick leads the list" do
+    test "with no search a pick the loaded options do not hold is listed after them" do
       {html, doc} = searched_multi(nil, [{"Pro kit", "p2"}])
 
       assert listed_ids(doc) == [
-               "multi-select-coupon-products-list-p1",
-               "multi-select-coupon-products-list-p2"
+               "multi-select-coupon-products-list-p2",
+               "multi-select-coupon-products-list-p1"
              ]
 
       refute html =~ "Nothing matches"

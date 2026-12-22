@@ -106,6 +106,31 @@ defmodule MishkaGervaz.Form.Web.SearchMultiSelectedLiveTest do
       refute list =~ "No tag matches"
     end
 
+    test "keeps its order while it is open, and opens again with the picks first" do
+      for name <- ~w(Alpha Beta Gamma), do: Ash.create!(CrateTag, %{name: name})
+      view = edit(Ash.create!(CrateItem, %{title: "Glass"})) |> opened()
+
+      order = names(view)
+      assert Enum.sort(order) == ~w(Alpha Beta Gamma)
+
+      for name <- [List.last(order), Enum.at(order, 1), List.last(order)] do
+        view |> element("#{@list} [role=option]", name) |> render_click()
+        assert names(view) == order
+      end
+
+      view |> element(@list) |> render_keydown(%{"key" => "Escape"})
+      assert view |> opened() |> names() |> hd() == Enum.at(order, 1)
+    end
+
+    defp names(view) do
+      view
+      |> element(@list)
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("[role=option]")
+      |> Enum.map(&(&1 |> LazyHTML.text() |> String.trim()))
+    end
+
     test "closes on Escape pressed anywhere on the page" do
       Ash.create!(CrateTag, %{name: "Heavy"})
       view = edit(Ash.create!(CrateItem, %{title: "Glass"})) |> opened()

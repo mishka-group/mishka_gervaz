@@ -56,6 +56,7 @@ defmodule MishkaGervaz.Table.Web.Events.RelationFilterHandler do
   `SelectionHandler`, `BulkActionHandler`, `HookRunner`.
   """
 
+  alias MishkaGervaz.Form.Web.Events.RelationHandler
   alias MishkaGervaz.Table.Web.{State, DataLoader}
   alias MishkaGervaz.Table.Web.DataLoader.RelationLoader
   alias MishkaGervaz.Resource.Info.Table, as: Info
@@ -223,7 +224,11 @@ defmodule MishkaGervaz.Table.Web.Events.RelationFilterHandler do
       case relation_loader(state).load_options(filter_map, state, page: 1) do
         {:ok, result} ->
           socket =
-            update_relation_state(socket, state, filter_atom, result,
+            update_relation_state(
+              socket,
+              state,
+              filter_atom,
+              picks_first(result, filter, selected_options),
               selected_options: selected_options,
               dropdown_open?: true
             )
@@ -435,6 +440,12 @@ defmodule MishkaGervaz.Table.Web.Events.RelationFilterHandler do
   @doc false
   def to_filter_map(filter) when is_struct(filter), do: Map.from_struct(filter)
   def to_filter_map(filter) when is_map(filter), do: filter
+
+  # A list that takes many opens with its picks first. A press then moves no row of it.
+  defp picks_first(result, %{mode: :search_multi}, picks),
+    do: %{result | options: RelationHandler.prepend_selected(picks, result.options)}
+
+  defp picks_first(result, _filter, _picks), do: result
 
   @doc false
   def resolve_selected_options(filter_map, state, filter_atom) do
