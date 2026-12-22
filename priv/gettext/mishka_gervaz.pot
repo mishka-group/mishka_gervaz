@@ -57,7 +57,7 @@ msgstr ""
 msgid "Clear filter"
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:1259
+#: lib/mishka_gervaz/form/templates/standard.ex:1267
 #: lib/mishka_gervaz/form/types/field/relation.ex:213
 #: lib/mishka_gervaz/table/templates/shared.ex:799
 #: lib/mishka_gervaz/ui_adapters/tailwind.ex:698
@@ -66,7 +66,7 @@ msgstr ""
 msgid "Search..."
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:2033
+#: lib/mishka_gervaz/form/templates/standard.ex:2041
 #: lib/mishka_gervaz/table/templates/shared.ex:759
 #, elixir-autogen
 msgid "Select %{field} first"
@@ -150,7 +150,7 @@ msgstr ""
 msgid "Confirm"
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:1507
+#: lib/mishka_gervaz/form/templates/standard.ex:1515
 #: lib/mishka_gervaz/ui_adapters/tailwind.ex:5595
 #, elixir-autogen
 msgid "Cancel"
@@ -260,10 +260,10 @@ msgstr ""
 msgid "%{unarchived}, %{skipped} — a record with the same name already exists."
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:1188
-#: lib/mishka_gervaz/form/templates/standard.ex:2453
-#: lib/mishka_gervaz/form/templates/standard.ex:2615
-#: lib/mishka_gervaz/form/templates/standard.ex:2665
+#: lib/mishka_gervaz/form/templates/standard.ex:1196
+#: lib/mishka_gervaz/form/templates/standard.ex:2461
+#: lib/mishka_gervaz/form/templates/standard.ex:2704
+#: lib/mishka_gervaz/form/templates/standard.ex:2756
 #: lib/mishka_gervaz/ui_adapters/tailwind.ex:4038
 #, elixir-autogen, elixir-format
 msgid "+ Add"
@@ -344,7 +344,7 @@ msgstr ""
 msgid "From"
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:2016
+#: lib/mishka_gervaz/form/templates/standard.ex:2024
 #, elixir-autogen, elixir-format
 msgid "Loading options..."
 msgstr ""
@@ -359,10 +359,10 @@ msgstr ""
 msgid "Record Details"
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:1165
-#: lib/mishka_gervaz/form/templates/standard.ex:2456
-#: lib/mishka_gervaz/form/templates/standard.ex:2619
-#: lib/mishka_gervaz/form/templates/standard.ex:2669
+#: lib/mishka_gervaz/form/templates/standard.ex:1173
+#: lib/mishka_gervaz/form/templates/standard.ex:2464
+#: lib/mishka_gervaz/form/templates/standard.ex:2708
+#: lib/mishka_gervaz/form/templates/standard.ex:2760
 #: lib/mishka_gervaz/ui_adapters/tailwind.ex:4039
 #, elixir-autogen, elixir-format
 msgid "Remove"
@@ -373,8 +373,8 @@ msgstr ""
 msgid "Restore this record?"
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:1432
-#: lib/mishka_gervaz/form/templates/standard.ex:1458
+#: lib/mishka_gervaz/form/templates/standard.ex:1440
+#: lib/mishka_gervaz/form/templates/standard.ex:1466
 #, elixir-autogen, elixir-format
 msgid "Saving…"
 msgstr ""
@@ -404,7 +404,7 @@ msgstr ""
 msgid "Some operations failed; check logs."
 msgstr ""
 
-#: lib/mishka_gervaz/form/web/events.ex:915
+#: lib/mishka_gervaz/form/web/events.ex:929
 #: lib/mishka_gervaz/form/web/events/submit_handler.ex:148
 #, elixir-autogen, elixir-format
 msgid "The changes were not saved."
@@ -415,7 +415,7 @@ msgstr ""
 msgid "To"
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:1431
+#: lib/mishka_gervaz/form/templates/standard.ex:1439
 #: lib/mishka_gervaz/ui_adapters/tailwind.ex:3723
 #, elixir-autogen, elixir-format
 msgid "Uploading…"
@@ -448,7 +448,7 @@ msgstr ""
 msgid "You are not allowed to do this."
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:312
+#: lib/mishka_gervaz/form/templates/standard.ex:320
 #: lib/mishka_gervaz/table/templates/shared.ex:1341
 #: lib/mishka_gervaz/table/templates/shared.ex:1741
 #: lib/mishka_gervaz/table/templates/shared.ex:1827
@@ -491,7 +491,7 @@ msgstr ""
 msgid "Back"
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:3312
+#: lib/mishka_gervaz/form/templates/standard.ex:3413
 #, elixir-autogen, elixir-format
 msgid "Cancel upload"
 msgstr ""
@@ -522,7 +522,7 @@ msgstr ""
 msgid "Featured"
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:3350
+#: lib/mishka_gervaz/form/templates/standard.ex:3451
 #: lib/mishka_gervaz/ui_adapters/tailwind.ex:4784
 #, elixir-autogen, elixir-format
 msgid "File"
@@ -567,7 +567,7 @@ msgstr ""
 msgid "Next"
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:1651
+#: lib/mishka_gervaz/form/templates/standard.ex:1659
 #, elixir-autogen, elixir-format
 msgid "Other ways to create this"
 msgstr ""
@@ -603,12 +603,12 @@ msgstr ""
 msgid "Search %{label}..."
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:175
+#: lib/mishka_gervaz/form/templates/standard.ex:176
 #, elixir-autogen, elixir-format
 msgid "Standard Form"
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:1502
+#: lib/mishka_gervaz/form/templates/standard.ex:1510
 #, elixir-autogen, elixir-format
 msgid "Submit"
 msgstr ""
@@ -888,7 +888,7 @@ msgstr ""
 msgid "All %{count} selected"
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:1530
+#: lib/mishka_gervaz/form/templates/standard.ex:1538
 #, elixir-autogen, elixir-format
 msgid "Discard"
 msgstr ""
@@ -920,12 +920,12 @@ msgstr ""
 msgid "File type not accepted"
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:3313
+#: lib/mishka_gervaz/form/templates/standard.ex:3414
 #, elixir-autogen, elixir-format
 msgid "Remove %{name}"
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:3250
+#: lib/mishka_gervaz/form/templates/standard.ex:3351
 #, elixir-autogen, elixir-format
 msgid "This file is empty: %{name}"
 msgstr ""
@@ -952,7 +952,7 @@ msgid_plural "You can add up to %{count} files"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:1372
+#: lib/mishka_gervaz/form/templates/standard.ex:1380
 #, elixir-autogen, elixir-format
 msgid "Choose"
 msgstr ""
@@ -962,9 +962,9 @@ msgstr ""
 msgid "New"
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:1449
-#: lib/mishka_gervaz/form/templates/standard.ex:1459
-#: lib/mishka_gervaz/form/templates/standard.ex:1463
+#: lib/mishka_gervaz/form/templates/standard.ex:1457
+#: lib/mishka_gervaz/form/templates/standard.ex:1467
+#: lib/mishka_gervaz/form/templates/standard.ex:1471
 #: lib/mishka_gervaz/ui_adapters/tailwind.ex:1718
 #: lib/mishka_gervaz/ui_adapters/tailwind.ex:2769
 #: lib/mishka_gervaz/ui_adapters/tailwind.ex:3602
@@ -995,7 +995,7 @@ msgstr ""
 msgid "Wait for the file to finish uploading, then save again."
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:2318
+#: lib/mishka_gervaz/form/templates/standard.ex:2326
 #, elixir-autogen, elixir-format
 msgid "+%{count} more"
 msgstr ""
@@ -1010,4 +1010,14 @@ msgstr[1] ""
 #: lib/mishka_gervaz/ui_adapters/tailwind.ex:4416
 #, elixir-autogen, elixir-format
 msgid "Nothing in the list holds it: what you typed is kept."
+msgstr ""
+
+#: lib/mishka_gervaz/form/templates/standard.ex:2606
+#, elixir-autogen, elixir-format
+msgid "Move %{row} down"
+msgstr ""
+
+#: lib/mishka_gervaz/form/templates/standard.ex:2605
+#, elixir-autogen, elixir-format
+msgid "Move %{row} up"
 msgstr ""

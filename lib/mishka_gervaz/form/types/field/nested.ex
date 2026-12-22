@@ -19,6 +19,9 @@ defmodule MishkaGervaz.Form.Types.Field.Nested do
         end
       end
 
+  With `movable true` on the field, each row's head gets a "Move up" and a "Move down" button, so a
+  person puts the rows in the order they should be saved in.
+
   ## Sub-field values are cast on the way in
 
   `parse_params/2` casts each row by its sub-field's declared type before the value reaches the

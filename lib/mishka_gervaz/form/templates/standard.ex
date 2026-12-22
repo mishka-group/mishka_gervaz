@@ -2543,13 +2543,43 @@ defmodule MishkaGervaz.Form.Templates.Standard do
   attr(:field, :string, default: nil)
   attr(:index, :string, default: nil)
 
+  # The row's place, `%{id: the list's id, field: its name, at: the row's index from 0, last: the
+  # last row's}`, when it can be moved.
+  attr(:place, :map, default: nil)
+
   slot(:inner_block, required: true)
 
   defp nested_card(assigns) do
     ~H"""
     <div class="rounded-[14px] border border-[#ecebe6] bg-white p-4">
       <div class="mb-[14px] flex items-start justify-between gap-3">
-        <span class="text-[12px] font-bold text-[#3a382f]">{@title}</span>
+        <span class="min-w-0 flex-1 text-[12px] font-bold text-[#3a382f]">{@title}</span>
+        <span :if={@place && @place.last > 0} class="flex shrink-0 items-center gap-1">
+          <button
+            :for={{to, label, icon} <- moves(@title)}
+            id={move_id(@place, @place.at, to)}
+            type="button"
+            title={label}
+            aria-label={label}
+            data-role={"gervaz-move-#{to}"}
+            disabled={moved_to(@place, to) == nil}
+            phx-click={move_row(@place, to, @target)}
+            class="inline-flex size-7 items-center justify-center rounded-[8px] text-[#6b6860] transition-colors hover:bg-[#f2f1fc] hover:text-[#4f4bcc] focus-visible:ring-2 focus-visible:ring-[#c3c1f0] focus-visible:outline-none disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-[#6b6860]"
+          >
+            <svg
+              class="size-3.5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d={icon} />
+            </svg>
+          </button>
+        </span>
         <button
           :if={@removable}
           type="button"
@@ -2568,6 +2598,56 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       </div>
     </div>
     """
+  end
+
+  defp moves(title) do
+    [
+      {"up", dgettext("mishka_gervaz", "Move %{row} up", row: title), "m18 15-6-6-6 6"},
+      {"down", dgettext("mishka_gervaz", "Move %{row} down", row: title), "m6 9 6 6 6-6"}
+    ]
+  end
+
+  # Moves the row and takes the focus to the button of the same direction where the row goes, or to
+  # the other one at an end of the list, so the next press moves the same row again.
+  defp move_row(place, to, target) do
+    row = %{field: place.field, index: place.at, to: to}
+    push = JS.push("move_nested", value: row, target: target)
+
+    case moved_to(place, to) do
+      nil ->
+        push
+
+      at ->
+        button = if moved_to(%{place | at: at}, to), do: to, else: other_way(to)
+        JS.focus(push, to: "##{move_id(place, at, button)}")
+    end
+  end
+
+  defp moved_to(%{at: at}, "up") when at > 0, do: at - 1
+  defp moved_to(%{at: at, last: last}, "down") when at < last, do: at + 1
+  defp moved_to(_place, _to), do: nil
+
+  defp other_way("up"), do: "down"
+  defp other_way("down"), do: "up"
+
+  defp move_id(%{id: id}, at, to), do: "#{id}-#{at}-move-#{to}"
+
+  # The place of the row at `index` of a list that can be reordered, `nil` for one that cannot.
+  defp row_place(%{movable?: true, nested_field: field} = assigns, index) do
+    %{
+      id: "#{assigns.static.id}_#{field.name}",
+      field: field.name,
+      at: index,
+      last: assigns.rows - 1
+    }
+  end
+
+  defp row_place(_assigns, _index), do: nil
+
+  defp assign_moves(assigns, field, rows) do
+    assigns
+    |> assign(:movable?, assigns.removable? and Map.get(field, :movable, false))
+    |> assign(:rows, rows)
   end
 
   attr(:show, :boolean, required: true)
@@ -2618,6 +2698,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       |> assign(:form_path, assigns.state.form.name <> "[#{field.name}]")
       |> assign(:nested_mode, nested_mode)
       |> assign(:removable?, nested_mode == :array and not parent_readonly)
+      |> assign_moves(field, embedded_rows(assigns.state.form, field.name))
       |> assign(
         :add_label,
         resolve_nested_label(field, :add_label, dgettext("mishka_gervaz", "+ Add"))
@@ -2637,6 +2718,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
           removable={@removable?}
           remove_label={@remove_label}
           path={nested_form.name}
+          place={row_place(assigns, nested_form.index)}
           target={@target}
         >
           <%= for sf <- @sub_fields do %>
@@ -2668,6 +2750,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       |> assign(:entries, judged_entries(field, nested_fields, assigns.state))
       |> assign(:form_name, assigns.state.form.name)
       |> assign(:removable?, nested_mode == :array and not parent_readonly)
+      |> then(&assign_moves(&1, field, length(&1.entries)))
       |> assign(
         :add_label,
         resolve_nested_label(field, :add_label, dgettext("mishka_gervaz", "+ Add"))
@@ -2688,6 +2771,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         remove_label={@remove_label}
         field={to_string(@nested_field.name)}
         index={to_string(idx)}
+        place={row_place(assigns, idx)}
         target={@target}
       >
         <%= for sf <- @sub_fields do %>
@@ -2728,6 +2812,15 @@ defmodule MishkaGervaz.Form.Templates.Standard do
 
   defp submitted_once?(%{form: %{source: %{submitted_once?: submitted}}}), do: submitted
   defp submitted_once?(_state), do: false
+
+  defp embedded_rows(%{source: %AshPhoenix.Form{forms: forms}}, name) do
+    case Map.get(forms, name) do
+      rows when is_list(rows) -> length(rows)
+      _one_or_none -> 0
+    end
+  end
+
+  defp embedded_rows(_form, _name), do: 0
 
   # An embedded row's current values, keyed by sub-field name, for a sub-field's `visible fn row`.
   defp embedded_row(nested_form, sub_fields),

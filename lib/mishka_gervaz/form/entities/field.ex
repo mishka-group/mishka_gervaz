@@ -96,6 +96,7 @@ defmodule MishkaGervaz.Form.Entities.Field do
           nested_fields: list(),
           add_label: String.t() | nil,
           remove_label: String.t() | nil,
+          movable: boolean(),
           row_label:
             atom()
             | (map() -> String.t() | nil)
@@ -143,6 +144,7 @@ defmodule MishkaGervaz.Form.Entities.Field do
     _nested_field_entities: [],
     add_label: nil,
     remove_label: nil,
+    movable: false,
     row_label: nil,
     ui: nil,
     preload: nil,
@@ -401,6 +403,12 @@ defmodule MishkaGervaz.Form.Entities.Field do
                   type: {:or, [:string, {:fun, 0}]},
                   doc:
                     "Label for remove button in array/nested/string_list fields. String or `fn -> gettext(...) end`."
+                ],
+                movable: [
+                  type: :boolean,
+                  default: false,
+                  doc:
+                    "Whether the rows of a `:nested` list can be put in another order: each row's head gets a \"Move up\" and a \"Move down\" button, one place a press, by mouse, touch or keyboard, and the focus follows the row. The rows are saved in the order they stand. A read-only field draws none."
                 ],
                 row_label: [
                   type: {:or, [:atom, {:fun, 1}, {:fun, 2}]},

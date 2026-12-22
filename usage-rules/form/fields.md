@@ -114,6 +114,7 @@ second lines are translated. The UI adapter draws them with `choice_cards/1` and
 | `auto_fields` | bool | `false` | on `:nested`, auto-detect the sub-fields you did not declare |
 | `nested_fields` | list | `[]` | filled by the `nested_field` entities |
 | `add_label` / `remove_label` | string \| `fn -> string` | — | repeater buttons |
+| `movable` | boolean | `false` | each row of a `:nested` list gets "Move up" and "Move down" buttons (mouse, touch and keyboard); the rows are saved in the order they stand |
 | `row_label` | atom \| `fn row ->` \| `fn row, index ->` | — | what each `:key_list` row's head reads in place of its number: a key whose value names the row, or a function of the row (string keys, index from 0); `nil` or blank reads "New" |
 
 ## `ui do … end`

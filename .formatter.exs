@@ -174,6 +174,7 @@ spark_locals_without_parens = [
   mobile_layout: 1,
   mode: 1,
   module: 1,
+  movable: 1,
   name: 1,
   navigation: 1,
   nested_field: 2,

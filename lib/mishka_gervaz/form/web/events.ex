@@ -526,6 +526,20 @@ defmodule MishkaGervaz.Form.Web.Events do
     end
   end
 
+  # A row of a `movable` field one place up or down. A row that is not there, or one already at
+  # that end, changes nothing.
+  def do_handle("move_nested", %{"field" => name, "index" => index, "to" => to}, state, socket) do
+    with %Phoenix.HTML.Form{} = form <- state.form,
+         %{movable: true} = field <- Enum.find(state.static.fields, &(to_string(&1.name) == name)),
+         {:ok, at} <- whole_number(index),
+         {:ok, moved, errors} <- move_row(form, field, at, to, state) do
+      state = State.update(state, form: moved, errors: errors, dirty?: true)
+      {:noreply, Phoenix.Component.assign(socket, :form_state, state)}
+    else
+      _nothing_to_move -> {:noreply, socket}
+    end
+  end
+
   def do_handle("add_list_item", %{"field" => field_name}, state, socket) do
     with true <- MishkaGervaz.Helpers.known_name?(field_name, state),
          %Phoenix.HTML.Form{} = form <- state.form do
@@ -1495,6 +1509,71 @@ defmodule MishkaGervaz.Form.Web.Events do
       false -> %{}
     end
   end
+
+  # `form` with the row at `at` of `field` one place `"up"` or `"down"`, and the errors it shows. The
+  # rows of an embedded list are forms of their own; those of a list of maps are in the params, and
+  # the form's `on_validate` hook hears them as it hears an added row.
+  defp move_row(%{source: source} = form, %{name: name} = field, at, to, state) do
+    case Map.get(source.forms || %{}, name) do
+      rows when is_list(rows) ->
+        with {:ok, _rows} <- moved(rows, at, to) do
+          instruction = if to == "up", do: :decrement, else: :increment
+
+          moved =
+            source
+            |> AshPhoenix.Form.sort_forms([name, at], instruction)
+            |> Phoenix.Component.to_form()
+
+          params = AshPhoenix.Form.params(moved.source)
+          {:ok, moved, moved_errors(nil, form, moved, params, state)}
+        end
+
+      _not_embedded ->
+        move_map_row(form, field, at, to, state)
+    end
+  end
+
+  defp move_map_row(%{source: source} = form, field, at, to, state) do
+    name = to_string(field.name)
+    params = AshPhoenix.Form.params(source)
+
+    with {:ok, rows} <- params |> get_constrained_map_entries(name, form) |> moved(at, to) do
+      json_subs = json_sub_field_names(field)
+
+      rows =
+        rows
+        |> Enum.with_index()
+        |> Map.new(fn {row, i} -> {to_string(i), decode_constrained_entry(row, json_subs)} end)
+
+      {new_params, hook_errors} = rows_changed(state, name, Map.put(params, name, rows))
+      validated = source |> AshPhoenix.Form.validate(new_params) |> Phoenix.Component.to_form()
+
+      {:ok, validated, moved_errors(hook_errors, form, validated, new_params, state)}
+    end
+  end
+
+  # `rows` with the row at `at` one place `"up"` or `"down"`.
+  defp moved(rows, at, to) do
+    case {to, Enum.split(rows, at)} do
+      {"up", {[_ | _], [_ | _]}} -> {:ok, Enum.slide(rows, at, at - 1)}
+      {"down", {_before, [_, _ | _]}} -> {:ok, Enum.slide(rows, at, at + 1)}
+      _at_that_end -> :error
+    end
+  end
+
+  # What a move shows: a moved row's values are the ones that were there, so a new record's form
+  # keeps the errors it shows while typing.
+  defp moved_errors(
+         nil,
+         %{source: %{type: :create, submitted_once?: false}},
+         form,
+         params,
+         state
+       ),
+       do: ValidationHandler.unsaved_errors(validation_handler(state), state, form, params)
+
+  defp moved_errors(hook_errors, form, validated, _params, state),
+    do: row_errors(hook_errors, form, validated, state)
 
   @doc false
   def blank_value?(nil), do: true
