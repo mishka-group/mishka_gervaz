@@ -76,8 +76,10 @@ defmodule MishkaGervaz.Form.Templates.Standard do
   opener that pushes the form's `reset` focuses the old form's field before the new one arrives. So
   the `<form>`, as it is drawn in a panel's body, focuses that field again, the current step's first
   field or its own first one, and an edit drawn once its record has loaded takes the focus the same
-  way. In a hidden panel, outside a panel, and in a panel whose body marks an element outside the
-  form `data-panel-focus` (a list above the form, say), it focuses nothing: the mark has the focus.
+  way. A page that mounts the form with `focus_field` has that field's box marked in place of the
+  step, so the panel and the form open on it. In a hidden panel, outside a panel, and in a panel
+  whose body marks an element outside the form `data-panel-focus` (a list above the form, say), it
+  focuses nothing: the mark has the focus.
 
   ## Placed groups
 
@@ -628,7 +630,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         role={@tabs? && "tabpanel"}
         aria-labelledby={@tabs? && @static.id <> "-tab-" <> to_string(step.name)}
         hidden={step.name != @state.current_step}
-        data-panel-focus={step.name == @state.current_step}
+        data-panel-focus={step.name == @state.current_step and not focus_in?(assigns, groups)}
         data-role="gervaz-form-groups"
         class="space-y-4"
       >
@@ -644,6 +646,23 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       </div>
     </div>
     """
+  end
+
+  # Whether the page opens the form on the field `name` (`focus_field`), given as an atom or as the
+  # string a URL carries.
+  defp focus_field?(%{focus_field: asked}, name) when not is_nil(asked),
+    do: to_string(asked) == to_string(name)
+
+  defp focus_field?(_assigns, _name), do: false
+
+  # Whether one of `groups` draws the field the page opens the form on, so its step leaves the focus
+  # to that field.
+  defp focus_in?(assigns, groups) do
+    Enum.any?(assigns.static.fields, fn field ->
+      focus_field?(assigns, field.name) and
+        Enum.any?(groups, &(field.name in Map.get(&1, :fields, []))) and
+        accessible?(field, assigns.state) and show_on_mode?(field, assigns.state.mode)
+    end)
   end
 
   # The page's `:in_step` entries by the step they name, in their order.
@@ -1056,6 +1075,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         <% field_assigns = assign(assigns, :field, field) %>
         <div
           id={"#{@static.id}-field-#{field.name}"}
+          data-panel-focus={focus_field?(assigns, field.name)}
           class={field_span_class(get_in_map(field, [:ui, :span]), @grid_columns)}
         >
           {render_field(field_assigns)}

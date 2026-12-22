@@ -2,6 +2,7 @@
 
 ### Features:
 - `field :labels, :nested do movable true end` lets a person put the rows of a nested list in another order: each row's head gets a "Move up" and a "Move down" button, one place a press, by mouse, touch or keyboard, and the focus follows the row (`Phoenix.LiveView.JS`). It works for an embedded list and for a list of maps, whose `on_validate` hook hears the new order as it hears an added row (`move_nested`, `MishkaGervaz.Form.Web.Events`)
+- `focus_field` on `MishkaGervaz.Form.Web.Live` names the field a drawer, a sheet or a window opens the form on, such as the one a link says to change; it opened on the first field, over a `JS.focus/1` the page sent
 
 ### Bug fixes:
 - A pick in a relation's list shows the errors of the fields that declare `live_errors` before a new record's first save, as typing does; a pick used to clear them (`MishkaGervaz.Form.Web.Events.ValidationHandler.unsaved_errors/4`)

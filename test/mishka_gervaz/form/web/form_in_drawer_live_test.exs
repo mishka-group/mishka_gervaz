@@ -7,7 +7,7 @@ defmodule MishkaGervaz.Form.Web.FormInDrawerLiveTest do
   changes, and Escape closes it only while it holds none. Its close runs the page's `close_drawer`,
   which takes it away. Its tabs and its submit row stay in view while its fields scroll. A form that
   starts over in it draws a new `<form>`, which takes the focus the drawer's open gave the old one,
-  unless the drawer marks another element as the one to focus.
+  unless the drawer marks another element as the one to focus, or the page names the form's field.
   """
   use ExUnit.Case, async: false
 
@@ -125,6 +125,33 @@ defmodule MishkaGervaz.Form.Web.FormInDrawerLiveTest do
     assert focused_on_draw(view, "form#crate-form") == []
 
     {:ok, view, _html} = live(build_conn(), "/crates/drawer")
+    render_async(view)
+
+    assert focused_on_draw(view, "form#crate-form") == ["crate-form"]
+  end
+
+  test "a page that names the field to open on has the drawer and the drawn form focus it" do
+    {:ok, view, _html} = live(build_conn(), "/crates/drawer?focus=weight")
+    render_async(view)
+
+    assert focused_on_open(view, "#crate-drawer") == ["crate-field-weight"]
+    assert focused_on_draw(view, "form#crate-form") == ["crate-field-weight"]
+    assert has_element?(view, "#crate-field-weight input[name='form[weight]']")
+  end
+
+  test "a field to open on of another tab gives way to the tab that is open, until its own opens" do
+    {:ok, view, _html} = live(build_conn(), "/plans/drawer?focus=discount")
+    render_async(view)
+
+    assert "plan-step-basics" in focused_on_open(view)
+
+    view |> element(~s|#plan-tab-pricing|) |> render_click()
+
+    assert focused_on_open(view) == ["plan-field-discount"]
+  end
+
+  test "a field to open on the form does not draw leaves the focus on its first one" do
+    {:ok, view, _html} = live(build_conn(), "/crates/drawer?focus=gone")
     render_async(view)
 
     assert focused_on_draw(view, "form#crate-form") == ["crate-form"]

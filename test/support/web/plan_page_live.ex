@@ -16,7 +16,8 @@ defmodule MishkaGervaz.Test.Web.PlanPageLive do
 
   On `/plans/drawer` the form sits in the Tailwind adapter's drawer, `#plan-drawer`, open as the
   page opens. While the form holds changes the drawer asks "Discard your changes?" before it
-  closes; its close sends the page `close_drawer`, which takes it away.
+  closes; its close sends the page `close_drawer`, which takes it away. Opened with
+  `?focus=<field>`, the form opens on that field.
   """
 
   use Phoenix.LiveView
@@ -38,6 +39,7 @@ defmodule MishkaGervaz.Test.Web.PlanPageLive do
         defaults: params["shop"] && %{shop: params["shop"]},
         navigation: navigation(params["navigation"]),
         step: params["step"],
+        focus: params["focus"],
         told: nil
       )
 
@@ -97,6 +99,7 @@ defmodule MishkaGervaz.Test.Web.PlanPageLive do
         resource={MishkaGervaz.Test.Web.PlanItem}
         current_user={@master}
         record_id={@record_id}
+        focus_field={@focus}
         notify_dirty={true}
       />
     </Helpers.dynamic_component>

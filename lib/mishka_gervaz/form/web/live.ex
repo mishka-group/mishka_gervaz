@@ -163,6 +163,25 @@ defmodule MishkaGervaz.Form.Web.Live do
       def handle_info({:form_step, "post-form", step}, socket),
         do: {:noreply, push_patch(socket, to: ~p"/posts/\#{socket.assigns.post_id}?step=\#{step}")}
 
+  ## The field a panel opens on
+
+  A form in the UI adapter's `drawer/1`, `sheet/1` or `window/1` opens on its first field. A page
+  that opens it for another one, a link that says which value to raise say, names it with
+  `focus_field`, an atom or its string as a URL carries it:
+
+      <.live_component
+        module={MishkaGervaz.Form.Web.Live}
+        id="budget-form"
+        resource={MyApp.Budget}
+        current_user={@current_user}
+        focus_field={@field}
+      />
+
+  The field's box is marked `data-panel-focus`, so the panel and the form both focus it as they
+  open. A `JS.focus/1` the page sends beside them does not: the browser keeps the first focus of
+  the three. A field of another step waits until its step is open, and one the form does not draw
+  leaves the focus on the first field.
+
   ## Buttons the page draws
 
   A form mounted with `submit={:external}` draws no submit row. The page draws its buttons where
@@ -560,6 +579,7 @@ defmodule MishkaGervaz.Form.Web.Live do
 
     new_socket =
       socket
+      |> assign(:focus_field, Map.get(assigns, :focus_field, socket.assigns[:focus_field]))
       |> put_navigation(assigns)
       |> follow_step(assigns, socket.assigns.form_state.opened != opened)
       |> keep_passed_record_id(assigns)
