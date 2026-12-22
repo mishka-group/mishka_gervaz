@@ -5623,7 +5623,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   A question window, the confirm dialog a row action, a bulk action or a form's submit button asks
   before it acts (see `MishkaGervaz.Question`): an alert dialog in the middle of the screen, a
   bottom sheet below 640px, over a backdrop. It is drawn while the server holds the question and
-  taken away when it does not; nothing in it is JavaScript.
+  taken away when it does not. A click or tap on its confirm button counts from half a second after
+  it opened, so the second tap of a double tap on the button that asked never answers it.
 
   The window is a form: its button submits it with `on_confirm`, so Enter answers too. With an
   `answer`, a field named `answer` asks the reader to type it, each change is sent with
@@ -5717,6 +5718,22 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
                 ? target
                 : target?.querySelector("button:not([disabled])");
               first?.focus();
+
+              // On a phone the question is a sheet, and its confirm can open right under the finger
+              // that asked for it: a press by a pointer counts only once the reader had time to see
+              // it. Enter, whose click has no `detail`, is let through.
+              const opened = Date.now();
+              this.el.addEventListener(
+                "click",
+                (e) => {
+                  const confirm = e.target.closest("[data-role=gervaz-question-confirm]");
+                  if (confirm && e.detail > 0 && Date.now() - opened < 500) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }
+                },
+                true
+              );
             },
             destroyed() {
               const back = this.back;
