@@ -6,6 +6,7 @@
 - F8 moves the focus to the first button of a page's toasts, so a keyboard reaches an Undo at once, and the focus goes back to where it was when that toast leaves (`MishkaGervaz.Toast.toasts/1`)
 
 ### Bug fixes:
+- A drawer, sheet or window gives the focus back when it closes on a page with more than one of them, and when the server opened it: every panel hears an Escape, and a closed one took the focus the open one was to give back, so the keyboard fell to the page's start (`MishkaGervaz.UIAdapters.Tailwind.window/1`)
 - A toast with an Undo stays 20 seconds: it left after 8, often before it was read, and a late press landed on what lay under it; `ms:` sets its own time (`MishkaGervaz.Toast.push/4`)
 - A table's `:relation` filter in `:static` mode over its own `resource` offers that resource's records: only a filter named after a `belongs_to` relationship was filled, so any other showed its empty choice alone. The options are read once, by the table's relation loader, as the reader, when the table's state is built; a filter with `depends_on` is left as it was (`MishkaGervaz.Table.Web.State.Helpers.load_static_options/2`)
 - A `:static` relation filter set by the URL keeps its options: reading the label of its value used to empty the list, so the select showed the empty choice and could not be changed (`MishkaGervaz.Table.Web.State.Helpers.hydrate_filter/3`)

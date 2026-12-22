@@ -5312,11 +5312,22 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     )
     |> JS.add_class("overflow-hidden", to: "body")
     |> JS.set_attribute({"data-gervaz-panel", Atom.to_string(kind)}, to: "body")
+    |> JS.set_attribute({"data-open", "true"}, to: "#" <> id)
     |> JS.focus_first(to: panel_focus(id))
   end
 
-  defp push_focus(js, nil), do: JS.push_focus(js)
-  defp push_focus(js, return_focus), do: JS.push_focus(js, to: return_focus)
+  # Two elements are kept, for `focus_back/0` to give the focus to the last that takes it: the one
+  # that runs the JS, which is the button pressed (Safari does not focus it), and the one that has
+  # the focus, which is the button when the server opens the panel and the panel itself runs the JS.
+  defp push_focus(js, nil),
+    do: js |> JS.push_focus(to: "body:not(:has(:focus)), :focus") |> JS.push_focus()
+
+  defp push_focus(js, return_focus),
+    do: js |> JS.push_focus(to: return_focus) |> JS.push_focus(to: return_focus)
+
+  # Kept on the panel and run by a close only while it is open. Every panel of a page hears an
+  # Escape, and a closed one would take the focus that the open one is to give back.
+  defp focus_back, do: JS.pop_focus() |> JS.pop_focus()
 
   defp panel_layers(id), do: "#" <> id <> ", #" <> id <> "-backdrop, #" <> id <> "-panel"
 
@@ -5342,7 +5353,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     |> JS.hide(to: "#" <> id, time: 200, transition: {"block", "block", "block"})
     |> JS.remove_class("overflow-hidden", to: "body")
     |> JS.remove_attribute("data-gervaz-panel", to: "body")
-    |> JS.pop_focus()
+    |> JS.exec("data-focus-back", to: "#" <> id <> "[data-open]")
+    |> JS.remove_attribute("data-open", to: "#" <> id)
   end
 
   defp side_panel(assigns) do
@@ -5403,6 +5415,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       data-role={"gervaz-#{@kind}"}
       phx-mounted={@show && @open_js}
       phx-remove={@hide_js}
+      data-focus-back={focus_back()}
       class="relative z-50 hidden"
     >
       <div

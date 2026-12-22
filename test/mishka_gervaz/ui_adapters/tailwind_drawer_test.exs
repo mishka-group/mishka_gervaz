@@ -149,7 +149,7 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
 
         assert [["focus", %{"to" => "#edit-body-start"}]] = focus_ops(click)
         assert Enum.find_index(ops, &(&1 == "focus")) < Enum.find_index(ops, &(&1 == "hide"))
-        assert List.last(ops) == "pop_focus"
+        assert Enum.take(ops, -2) == ["exec", "remove_attr"]
       end
 
       test "runs its request_close in place of the close, from its button, its backdrop and Escape" do
@@ -188,8 +188,11 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
         assert [["push_focus", %{"to" => "#open-edit"}] | _] =
                  mounted.(%{show: true, return_focus: "#open-edit"})
 
-        assert [["push_focus", %{}] | _] = mounted.(%{show: true})
-        refute match?([["push_focus", %{"to" => _}] | _], mounted.(%{show: true}))
+        assert [["push_focus", %{"to" => active}], ["push_focus", source] | _] =
+                 mounted.(%{show: true})
+
+        assert active =~ ":focus"
+        refute source["to"]
       end
 
       test "closes from its button, its backdrop and Escape, running on_close" do
@@ -596,7 +599,44 @@ defmodule MishkaGervaz.UIAdapters.TailwindDrawerTest do
 
     assert shown =~ "sm:scale-95"
     assert hidden =~ "closed"
-    assert hidden =~ "pop_focus"
+    assert hidden =~ "data-focus-back"
+  end
+
+  test "the focus goes back to the button pressed or, when the server opened the panel, to the element that had it" do
+    for fun <- [:drawer, :sheet, :window] do
+      assert ops(attr(render(fun, %{}), "#edit", "data-focus-back")) == [
+               ["pop_focus", %{}],
+               ["pop_focus", %{}]
+             ]
+    end
+
+    assert [
+             ["push_focus", %{to: "body:not(:has(:focus)), :focus"}],
+             ["push_focus", source] | _
+           ] = Tailwind.show_window("edit").ops
+
+    refute source[:to]
+  end
+
+  test "a close gives the focus back only while its panel is open, so one Escape heard by every panel does it once" do
+    for {show, hide} <- [
+          {&Tailwind.show_drawer/2, &Tailwind.hide_drawer/2},
+          {&Tailwind.show_sheet/2, &Tailwind.hide_sheet/2},
+          {&Tailwind.show_window/2, &Tailwind.hide_window/2}
+        ] do
+      assert Enum.any?(
+               show.(%JS{}, "edit").ops,
+               &match?(["set_attr", %{attr: ["data-open", "true"], to: "#edit"}], &1)
+             )
+
+      ops = hide.(%JS{}, "edit").ops
+      refute Enum.any?(ops, &match?(["pop_focus", _], &1))
+
+      assert [
+               ["exec", %{attr: "data-focus-back", to: "#edit[data-open]"}],
+               ["remove_attr", %{attr: "data-open", to: "#edit"}]
+             ] = Enum.take(ops, -2)
+    end
   end
 
   describe "an Escape right after typing" do
