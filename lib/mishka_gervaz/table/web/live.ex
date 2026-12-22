@@ -710,7 +710,7 @@ defmodule MishkaGervaz.Table.Web.Live do
         if matches_view? do
           place_row(socket, state, record)
         else
-          delete_row(socket, state, record)
+          leave_for_good(socket, state, record)
         end
 
       :destroy ->
@@ -723,10 +723,10 @@ defmodule MishkaGervaz.Table.Web.Live do
           if state.archive_status == :archived do
             place_row(socket, state, record)
           else
-            delete_row(socket, state, record)
+            leave_for_good(socket, state, record)
           end
         else
-          delete_row(socket, state, record)
+          leave_for_good(socket, state, record)
         end
     end
   end
@@ -930,6 +930,22 @@ defmodule MishkaGervaz.Table.Web.Live do
   end
 
   defp leave_view(socket, state, record), do: delete_row(socket, state, record)
+
+  # A row archived, brought back or destroyed is no longer one this view can act on, so it leaves
+  # the picks too; a picked row a filter hides stays picked (`hidden_ids`).
+  @spec leave_for_good(Phoenix.LiveView.Socket.t(), State.t(), map()) ::
+          Phoenix.LiveView.Socket.t()
+  defp leave_for_good(socket, state, %{id: id} = record) do
+    new_socket = delete_row(socket, state, record)
+    table_state = new_socket.assigns.table_state
+
+    assign(new_socket, :table_state, %{
+      table_state
+      | selected_ids: MapSet.delete(table_state.selected_ids, id),
+        excluded_ids: MapSet.delete(table_state.excluded_ids, id),
+        hidden_ids: MapSet.delete(table_state.hidden_ids, id)
+    })
+  end
 
   @spec load_and_insert(Phoenix.LiveView.Socket.t(), State.t(), map()) ::
           Phoenix.LiveView.Socket.t()

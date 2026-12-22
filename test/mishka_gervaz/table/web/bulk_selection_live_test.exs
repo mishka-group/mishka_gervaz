@@ -7,7 +7,7 @@ defmodule MishkaGervaz.Table.Web.BulkSelectionLiveTest do
   read still finds and names how many the filters hide. A load that starts the list afresh while
   rows are picked reads which of them it still finds, in one read of their ids; a load with no
   picked rows reads nothing more. A picked row realtime moves out of the view, or back, follows
-  with no read of its own.
+  with no read of its own, and one archived or destroyed elsewhere is picked no more.
   """
   use ExUnit.Case, async: false
 
@@ -126,6 +126,24 @@ defmodule MishkaGervaz.Table.Web.BulkSelectionLiveTest do
     a = Ash.update!(a, %{title: "a2"})
     notify(view, :update, a)
     assert bar(view) == "1 selected"
+  end
+
+  test "a picked row archived or destroyed elsewhere leaves the picks with the list", %{
+    items: [a, b, _c]
+  } do
+    view = open("/plain")
+    pick(view, a)
+    pick(view, b)
+    assert bar(view) == "2 selected"
+
+    notify(view, :update, Map.put(a, :archived_at, DateTime.utc_now()))
+    refute has_element?(view, row(a))
+    assert bar(view) == "1 selected"
+
+    Ash.destroy!(b)
+    notify(view, :destroy, b)
+    refute has_element?(view, row(b))
+    assert bar(view) == nil
   end
 
   test "clearing the picks leaves out a picked row realtime moved out of the view, and redraws the rest",
