@@ -5,10 +5,14 @@ defmodule MishkaGervaz.Form.Types.Field.Date do
   `min` and `max` bound the days the picker offers and the save takes, as they do for
   `MishkaGervaz.Form.Types.Field.DateTime`.
 
+  Its calendar marks today, which is the day in UTC. `today` names another, such as the day of the
+  place the form is about; the day the calendar opens on follows it.
+
   ## Example
 
       field :published_on, :date do
         min fn -> Date.utc_today() end
+        today fn state -> MyApp.today_of(state.current_user) end
         ui do label "Publish date" end
       end
 

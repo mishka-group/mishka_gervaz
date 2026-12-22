@@ -2165,6 +2165,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         |> assign(:min, DateTimeField.bound(field, :min, kind))
         |> assign(:max, DateTimeField.bound(field, :max, kind))
         |> put_present(:step, get_in_map(field, [:ui, :step]))
+        |> put_present(:today, DateTimeField.today(field))
         |> put_present(:first_day_of_week, get_in_map(field, [:ui, :first_day_of_week]))
         |> dynamic_component()
 

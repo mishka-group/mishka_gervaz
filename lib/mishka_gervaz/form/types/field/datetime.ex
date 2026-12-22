@@ -115,6 +115,19 @@ defmodule MishkaGervaz.Form.Types.Field.DateTime do
   end
 
   @doc """
+  The day the `today` of a `:date` or `:datetime` field says it is, `nil` when the field says none.
+  A function is called, so it is the day of this moment.
+  """
+  @spec today(map()) :: Date.t() | nil
+  def today(field) do
+    case Map.get(field, :today) do
+      fun when is_function(fun, 0) -> fun.()
+      %Date{} = day -> day
+      _none -> nil
+    end
+  end
+
+  @doc """
   `{:ok, value}` when the time `at` of `value` is within the `min` and `max` of `field`, compared by
   the day for a `:date` field; otherwise the field's error.
   """

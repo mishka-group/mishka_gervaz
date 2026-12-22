@@ -163,6 +163,7 @@ spark_locals_without_parens = [
   max_file_size: 1,
   max_filter_length: 1,
   max_length: 1,
+  today: 1,
   max_page_size: 1,
   max_width: 1,
   menu_group: 1,

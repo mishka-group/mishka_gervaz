@@ -4522,7 +4522,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         hour: hour,
         minute: minute,
         month: month,
-        today: Date.utc_today(),
+        today: assigns[:today] || Date.utc_today(),
         stored: if(day, do: DateTimeField.value(day, {hour, minute}, assigns.kind), else: ""),
         days: month && calendar_days(month, week_start),
         weekdays: weekday_names(week_start),
