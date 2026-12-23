@@ -444,6 +444,23 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
       end
     end
 
+    test "the first arrow goes on from the picked option, which leads the list" do
+      [js] =
+        [
+          Mix.Project.build_path(),
+          "phoenix-colocated/mishka_gervaz/MishkaGervaz.UIAdapters.Tailwind/*.js"
+        ]
+        |> Path.join()
+        |> Path.wildcard()
+        |> Enum.map(&File.read!/1)
+        |> Enum.filter(&(&1 =~ "gervaz-relation-list"))
+
+      assert js =~
+               ~s|current === -1 && one ? options.findIndex((o) => o.getAttribute("aria-selected") === "true") : current|
+
+      assert js =~ "(from + step + options.length) % options.length"
+    end
+
     test "the hook selects the picked label on focus so typing replaces it" do
       [js] =
         [
