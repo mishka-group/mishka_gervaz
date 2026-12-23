@@ -21,6 +21,7 @@
 - A form of a record that is there already no longer says "is required" of an empty field the person was not in yet: a change of any other field showed every error at once, so a box that opened with a choice was refused before a word was typed. The field speaks once the person leaves it, and all of them from the first save on (`MishkaGervaz.Form.Web.Events.ValidationHandler.validate/5`)
 - A save refused for a field that `visible` hides says so on the form, named by the field: a value typed before the person chose another way (an amount, then percent) refused the save with nothing on the screen (`MishkaGervaz.Form.Web.Events.SubmitHandler.error_fields/1`)
 - The time of a toast with an Undo or a link starts as the browser has drawn it, not as the server pushed it, so a slow page takes no part of it (`MishkaGervaz.Toast.toasts/1`)
+- More rows asked for while a filter, a sort or a new URL still loads, as the scroll of an `:infinite` table does by itself, no longer take that load's place: the table read the second page of the new list and never its first, so a filter with a few rows showed none. `load_more/2` and `load_earlier/2` do nothing while a load runs (`MishkaGervaz.Table.Web.DataLoader`)
 
 # Changelog for MishkaGervaz 0.0.16
 
