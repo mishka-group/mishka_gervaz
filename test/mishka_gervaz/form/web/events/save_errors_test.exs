@@ -152,6 +152,21 @@ defmodule MishkaGervaz.Form.Web.Events.SaveErrorsTest do
       assert state.form_errors == ["Title is required"]
     end
 
+    test "so does an error on a field its visible hides as the form is saved" do
+      hidden = Map.put(@title, :visible, fn _state -> false end)
+      state = save([], fields: [@labels, hidden], title: nil)
+
+      assert state.form_errors == ["Title is required"]
+    end
+
+    test "a field its visible shows keeps its own error" do
+      shown = Map.put(@title, :visible, fn _state -> true end)
+      state = save([], fields: [@labels, shown], title: nil)
+
+      assert [_ | _] = state.errors[:title]
+      assert state.form_errors == []
+    end
+
     test "a field drawn only when creating keeps its own error on a create form" do
       state = save([], fields: [@labels, Map.put(@title, :show_on, :create)], title: nil)
 

@@ -18,6 +18,8 @@
 - A `:static` relation filter set by the URL keeps its options: reading the label of its value used to empty the list, so the select showed the empty choice and could not be changed (`MishkaGervaz.Table.Web.State.Helpers.hydrate_filter/3`)
 - A form's `:number` field over an integer attribute says "must be a whole number" when a fraction such as `1.5` is typed: the field's type was asked without the attribute's type, so the action's own "is invalid" was shown instead. A field type's `validate/2` now finds the type of the attribute the field writes in `:ash_type` of its config, so a `:json` field also says whether an object or an array is wanted (`MishkaGervaz.Form.Web.State.FieldBuilder.build_field_config/3`)
 - A form of a record that is there already no longer says "is required" of an empty field the person was not in yet: a change of any other field showed every error at once, so a box that opened with a choice was refused before a word was typed. The field speaks once the person leaves it, and all of them from the first save on (`MishkaGervaz.Form.Web.Events.ValidationHandler.validate/5`)
+- A save refused for a field that `visible` hides says so on the form, named by the field: a value typed before the person chose another way (an amount, then percent) refused the save with nothing on the screen (`MishkaGervaz.Form.Web.Events.SubmitHandler.error_fields/1`)
+- The time of a toast with an Undo or a link starts as the browser has drawn it, not as the server pushed it, so a slow page takes no part of it (`MishkaGervaz.Toast.toasts/1`)
 
 # Changelog for MishkaGervaz 0.0.16
 

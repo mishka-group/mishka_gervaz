@@ -311,6 +311,22 @@ defmodule MishkaGervaz.ToastHoldTest do
     refute has_element?(view, @toast)
   end
 
+  test "its time starts as the browser has drawn it, once" do
+    view = open()
+    press(view, "deleted")
+    id = toast_id(view)
+
+    hold(view, "gervaz_toast_drawn", id)
+    send(view.pid, {:gervaz_toast_expire, id, 0})
+    handled(view)
+    assert has_element?(view, @toast, "Item deleted.")
+
+    hold(view, "gervaz_toast_drawn", id)
+    send(view.pid, {:gervaz_toast_expire, id, 1})
+    handled(view)
+    refute has_element?(view, @toast)
+  end
+
   test "a hold or a release of a toast already gone changes nothing" do
     view = open()
     press(view, "deleted")
