@@ -89,6 +89,7 @@ defmodule MishkaGervaz.Form.Entities.Field do
           include_nil: boolean() | String.t() | (-> String.t()),
           min: bound() | nil,
           max: bound() | nil,
+          today: Date.t() | (-> Date.t()) | (map() -> Date.t()) | nil,
           min_chars: integer() | nil,
           max_length: pos_integer() | nil,
           empty: term(),
@@ -136,6 +137,7 @@ defmodule MishkaGervaz.Form.Entities.Field do
     include_nil: false,
     min: nil,
     max: nil,
+    today: nil,
     min_chars: nil,
     max_length: nil,
     empty: nil,
@@ -368,6 +370,11 @@ defmodule MishkaGervaz.Form.Entities.Field do
                      ]},
                   doc:
                     "Maximum value for number/range fields. For `:date` and `:datetime` fields, the latest day or time the picker offers and the save takes. Given as `min` is; a `Date` takes in the whole day. Left out on a number or range field, it is the `max` constraint of the field's attribute, when it has one."
+                ],
+                today: [
+                  type: {:or, [{:struct, Date}, {:fun, 0}, {:fun, 1}]},
+                  doc:
+                    "The day the calendar of a `:date` or `:datetime` field marks as today, and opens on while it is empty. A `Date`, `fn -> day end`, or `fn state -> day end` given the form state as `min` is, for a form about a place whose day is not UTC's. The day in UTC when not set."
                 ],
                 max_length: [
                   type: :pos_integer,

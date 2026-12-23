@@ -309,6 +309,7 @@ spark_locals_without_parens = [
   text_truncate: 1,
   textarea_threshold: 1,
   title: 1,
+  today: 1,
   type: 1,
   ui: 0,
   ui: 1,

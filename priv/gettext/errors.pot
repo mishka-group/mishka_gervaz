@@ -34,7 +34,7 @@ msgstr ""
 msgid "must be a number"
 msgstr ""
 
-#: lib/mishka_gervaz/form/types/field/date.ex:33
+#: lib/mishka_gervaz/form/types/field/date.ex:37
 #, elixir-autogen, elixir-format
 msgid "must be a valid date"
 msgstr ""
@@ -55,17 +55,17 @@ msgstr ""
 msgid "must be valid JSON"
 msgstr ""
 
-#: lib/mishka_gervaz/form/templates/standard.ex:3063
+#: lib/mishka_gervaz/form/templates/standard.ex:3112
 #, elixir-autogen, elixir-format
 msgid "is required"
 msgstr ""
 
-#: lib/mishka_gervaz/form/types/field/datetime.ex:125
+#: lib/mishka_gervaz/form/types/field/datetime.ex:138
 #, elixir-autogen, elixir-format
 msgid "is too early"
 msgstr ""
 
-#: lib/mishka_gervaz/form/types/field/datetime.ex:126
+#: lib/mishka_gervaz/form/types/field/datetime.ex:139
 #, elixir-autogen, elixir-format
 msgid "is too late"
 msgstr ""

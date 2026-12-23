@@ -906,7 +906,7 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
         socket
         |> Phoenix.Component.assign(:refresh_total_running, true)
         |> Phoenix.Component.assign(:refresh_total_again, false)
-        |> MishkaGervaz.Messages.start_async(:refresh_total, fn -> {marker, load_total(state)} end)
+        |> MishkaGervaz.Messages.start_read(:refresh_total, fn -> {marker, load_total(state)} end)
       end
 
       @spec refresh_total_done(Phoenix.LiveView.Socket.t(), tuple() | nil, term()) ::
@@ -1149,8 +1149,13 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
 
       @doc """
       Load next page (for pagination).
+
+      It does nothing while a load runs: it would replace the load of a filter, a sort or a URL just
+      asked for, and add a later page of the new list to the rows of the old one.
       """
       @spec load_more(Phoenix.LiveView.Socket.t(), State.t()) :: Phoenix.LiveView.Socket.t()
+      def load_more(socket, %State{loading: :loading}), do: socket
+
       def load_more(socket, %State{page: current_page, has_more?: true} = state) do
         load_async(socket, state, page: current_page + 1, reset: false)
       end
@@ -1163,9 +1168,11 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
 
       A `:load_more` or `:infinite` table opened at page N shows page N alone; each call reads one
       page more before it, until the first page. It does nothing on a table that shows its first
-      page. The URL keeps the last page shown.
+      page, or while a load runs, as `load_more/2`. The URL keeps the last page shown.
       """
       @spec load_earlier(Phoenix.LiveView.Socket.t(), State.t()) :: Phoenix.LiveView.Socket.t()
+      def load_earlier(socket, %State{loading: :loading}), do: socket
+
       def load_earlier(socket, %State{first_page: first_page} = state) when first_page > 1,
         do: load_async(socket, state, page: first_page - 1, earlier: true, sync_url: false)
 
@@ -1209,7 +1216,7 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
 
         socket
         |> Phoenix.Component.assign(:table_state, reading)
-        |> MishkaGervaz.Messages.start_async({:load_group, group, token}, fn ->
+        |> MishkaGervaz.Messages.start_read({:load_group, group, token}, fn ->
           {read_group(state, query, size), size}
         end)
       end

@@ -103,6 +103,29 @@ defmodule MishkaGervaz.ToastLiveTest do
     assert has_element?(view, "#undone", "item-42")
   end
 
+  test "a toast with an Undo stays longer than one with a link, and a plain one the shortest" do
+    times =
+      for opts <- [[], [href: "/exports/1.csv"], [undo: :it], [undo: :it, ms: 50]] do
+        %{assigns: %{gervaz_toasts: [%{ms: ms}]}} =
+          MishkaGervaz.Toast.push(%Phoenix.LiveView.Socket{}, :info, "Item deleted.", opts)
+
+        ms
+      end
+
+    assert times == [5_000, 8_000, 20_000, 50]
+  end
+
+  test "F8 brings the keyboard to the toasts, and the region says so" do
+    view = open()
+
+    assert has_element?(
+             view,
+             ~s|#gervaz-toasts[role=region][aria-label="Notifications"][aria-keyshortcuts="F8"]|
+           )
+
+    assert view |> element(~s|#gervaz-toasts[phx-key="F8"]|) |> render() =~ "focus_first"
+  end
+
   test "carries a link" do
     view = open()
 
@@ -285,6 +308,22 @@ defmodule MishkaGervaz.ToastHoldTest do
     send(view.pid, {:gervaz_toast_expire, id, 0})
     handled(view)
 
+    refute has_element?(view, @toast)
+  end
+
+  test "its time starts as the browser has drawn it, once" do
+    view = open()
+    press(view, "deleted")
+    id = toast_id(view)
+
+    hold(view, "gervaz_toast_drawn", id)
+    send(view.pid, {:gervaz_toast_expire, id, 0})
+    handled(view)
+    assert has_element?(view, @toast, "Item deleted.")
+
+    hold(view, "gervaz_toast_drawn", id)
+    send(view.pid, {:gervaz_toast_expire, id, 1})
+    handled(view)
     refute has_element?(view, @toast)
   end
 

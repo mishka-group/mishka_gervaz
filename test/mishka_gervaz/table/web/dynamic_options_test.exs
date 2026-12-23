@@ -6,12 +6,16 @@ defmodule MishkaGervaz.Table.Web.DynamicOptionsTest do
   - DSL accepts zero-arity functions for filter options
   - FilterBuilder resolves function options at build time
   - Static list options continue to work unchanged
+  - A `:static` relation filter over its own resource is filled when the table's state is built
   """
   use ExUnit.Case, async: true
 
   alias MishkaGervaz.ResourceInfo
   alias MishkaGervaz.Table.Web.State.FilterBuilder.Default, as: FilterBuilder
+  alias MishkaGervaz.Table.Templates.Shared
+  alias MishkaGervaz.Table.Web.State
   alias MishkaGervaz.Test.Resources.DynamicOptionsResource
+  alias MishkaGervaz.Test.Web.{GatedItem, LineItem}
 
   describe "DSL acceptance of function options" do
     test "filter with function options stores a function in DSL config" do
@@ -250,6 +254,35 @@ defmodule MishkaGervaz.Table.Web.DynamicOptionsTest do
 
       assert html =~ "Site site-a"
       refute html =~ "Every site"
+    end
+  end
+
+  describe "a :static relation filter over its own resource" do
+    setup do
+      item = Ash.create!(GatedItem, %{title: "Static pick"}, authorize?: false)
+      on_exit(fn -> Ash.destroy!(item, authorize?: false) end)
+      %{item: item}
+    end
+
+    defp filter(state, name), do: Enum.find(state.static.filters, &(&1.name == name))
+
+    test "has every option of the resource once the table's state is built", %{item: item} do
+      state = State.init("lines", LineItem, nil)
+      assert {"Static pick", item.id} in filter(state, :owner).options
+      refute filter(state, :item).options
+    end
+
+    test "keeps its list when the URL sets it", %{item: item} do
+      state =
+        "lines"
+        |> State.init(LineItem, nil)
+        |> State.update(filter_values: %{owner: item.id})
+        |> State.hydrate_relation_filter_labels()
+
+      drawn =
+        Shared.merge_relation_filter_state(state.static.filters, state.relation_filter_state)
+
+      assert {"Static pick", item.id} in Enum.find(drawn, &(&1.name == :owner)).options
     end
   end
 end

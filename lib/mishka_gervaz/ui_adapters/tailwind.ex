@@ -168,6 +168,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:icon, fn -> nil end)
       |> assign_new(:search, fn -> false end)
       |> assign_new(:disabled, fn -> false end)
+      |> assign_new(:aria_invalid, fn -> nil end)
       |> assign_new(:readonly, fn -> false end)
       |> assign_new(:autocomplete, fn -> nil end)
       |> assign_new(:maxlength, fn -> nil end)
@@ -205,6 +206,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           maxlength={@maxlength}
           required={@required}
           aria-label={@aria_label}
+          aria-invalid={@aria_invalid && "true"}
           aria-describedby={units_ids(@id, @prefix, @suffix)}
           dir={icon_dir(@search, @dir)}
           class={[
@@ -233,6 +235,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         end
       end)
       |> assign_new(:disabled, fn -> false end)
+      |> assign_new(:aria_invalid, fn -> nil end)
       |> assign_new(:readonly, fn -> false end)
       |> assign_new(:placeholder, fn -> nil end)
       |> assign_new(:autocomplete, fn -> "new-password" end)
@@ -256,6 +259,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         autocomplete={@autocomplete}
         maxlength={@maxlength}
         required={@required}
+        aria-invalid={@aria_invalid && "true"}
         aria-describedby={units_ids(@id, @prefix, @suffix)}
         dir={@dir}
         class={[
@@ -409,6 +413,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:prompt, fn -> select_prompt(assigns[:variant]) end)
       |> assign_new(:icon, fn -> nil end)
       |> assign_new(:disabled, fn -> false end)
+      |> assign_new(:aria_invalid, fn -> nil end)
       |> assign_new(:required, fn -> false end)
       |> assign_new(:id, fn -> nil end)
 
@@ -423,6 +428,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         id={@id}
         name={@name}
         disabled={@disabled}
+        aria-invalid={@aria_invalid && "true"}
         required={@required}
         class={[
           @class,
@@ -872,16 +878,21 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
           const inPanel = (el) => !!el && !!el.closest("[data-role=gervaz-panel-body]");
           const picks = () => this.el.querySelector("[data-role=gervaz-multi-selected]");
+          const height = (list) => (open() && list ? list.offsetHeight : 0);
           this.shown = open();
+          this.height = height(this.el.querySelector("[data-role=gervaz-relation-list]"));
           this.picked = picks()?.childElementCount || 0;
 
           this.inView = () => {
             const list = this.el.querySelector("[data-role=gervaz-relation-list]");
             const chips = picks();
             const count = chips?.childElementCount || 0;
-            if (open() && !this.shown && inPanel(list)) list.scrollIntoView({ block: "nearest" });
+            // Again when an open one grows, as a calendar does on a month of six weeks.
+            const grew = !this.shown || height(list) > this.height;
+            if (open() && grew && inPanel(list)) list.scrollIntoView({ block: "nearest" });
             else if (!open() && count > this.picked && inPanel(chips)) chips.scrollIntoView({ block: "nearest" });
             this.shown = open();
+            this.height = height(list);
             if (!open()) this.picked = count;
           };
 
@@ -1402,6 +1413,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     * `:icon` - an icon before the box
     * `:hidden_input` - send `false` for an unticked box, through a hidden input before it
     * `:class` - replaces the box's classes
+
+  The whole label is the target of a click. On a touch screen it is at least 44 px tall with words,
+  and 44 px square around a box alone, which takes no more room on the page for it.
   """
   @impl true
   def checkbox(assigns) do
@@ -1422,7 +1436,14 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:disabled, fn -> false end)
 
     ~H"""
-    <label class={["flex gap-[9px]", if(@description, do: "items-start", else: "items-center")]}>
+    <label class={[
+      "flex gap-[9px]",
+      if(@description, do: "items-start", else: "items-center"),
+      if(@label || @description,
+        do: "pointer-coarse:min-h-11",
+        else: "min-h-6 min-w-6 pointer-coarse:-m-3.5 pointer-coarse:p-3.5"
+      )
+    ]}>
       <.render_icon :if={@icon} name={@icon} class="w-4 h-4 text-[#a8a5a0]" />
       <input :if={@hidden_input} type="hidden" name={@name} value="false" />
       <input
@@ -1486,6 +1507,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:icon, fn -> nil end)
       |> assign_new(:aria_label, fn -> nil end)
       |> assign_new(:disabled, fn -> false end)
+      |> assign_new(:aria_invalid, fn -> nil end)
       |> assign_new(:readonly, fn -> false end)
 
     ~H"""
@@ -1504,6 +1526,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         max={@max}
         disabled={@disabled}
         readonly={@readonly}
+        aria-invalid={@aria_invalid && "true"}
         aria-label={@aria_label}
         class={[
           @class,
@@ -1644,6 +1667,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:required, fn -> false end)
       |> assign_new(:icon, fn -> nil end)
       |> assign_new(:disabled, fn -> false end)
+      |> assign_new(:aria_invalid, fn -> nil end)
       |> assign_new(:readonly, fn -> false end)
       |> assign_new(:id, fn -> nil end)
       |> assign_new(:prefix, fn -> nil end)
@@ -1671,6 +1695,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           required={@required}
           disabled={@disabled}
           readonly={@readonly}
+          aria-invalid={@aria_invalid && "true"}
           aria-describedby={units_ids(@id, @prefix, @suffix)}
           dir={@dir}
           class={[
@@ -2115,6 +2140,11 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   popover does itself, and so does a click on one of its items, through the trigger's
   `phx-click-away`.
 
+  The keys of a menu work in it (the colocated `.MenuKeys` hook): it opens with the focus on its first
+  item, Down and Up move through its items and round its ends, Home and End go to the first and the
+  last, and Down on the trigger opens it. An adapter that draws a popover menu of its own, with its
+  trigger's id the menu's and `-trigger`, gets them with `phx-hook={Tailwind.menu_hook()}` on the menu.
+
   A custom adapter's menu that stays inside the page sets `aria-expanded` on its trigger, `"true"`
   while the menu is shown: a table's sticky Actions cell is then drawn above the rows after it.
 
@@ -2148,6 +2178,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       </button>
       <div
         id={@menu_id}
+        phx-hook=".MenuKeys"
         popover="auto"
         style={"position-anchor: --#{@menu_id}; position-area: block-end span-inline-start; position-try-fallbacks: flip-block"}
         class="w-[210px] overflow-hidden rounded-[14px] border border-[#ecebe6] bg-white p-1.5 text-inherit shadow-[0_18px_44px_rgba(30,28,24,0.16)] supports-[position-area:block-end]:m-0 supports-[position-area:block-end]:mt-2"
@@ -2156,9 +2187,54 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           {render_slot(@inner_block)}
         </div>
       </div>
+      <script :type={Phoenix.LiveView.ColocatedHook} name=".MenuKeys">
+        export default {
+          mounted() {
+            const items = () => [...this.el.querySelectorAll("a[href], button:not([disabled])")]
+              .filter((item) => item.getClientRects().length > 0);
+            const focus = (item) => item?.focus({ preventScroll: true });
+
+            this.trigger = document.getElementById(`${this.el.id}-trigger`);
+            this.down = (e) => {
+              if (e.key !== "ArrowDown" || this.el.matches(":popover-open")) return;
+              e.preventDefault();
+              this.trigger.click();
+            };
+            this.trigger?.addEventListener("keydown", this.down);
+
+            this.el.addEventListener("toggle", (e) => {
+              if (e.target === this.el && e.newState === "open") focus(items()[0]);
+            });
+
+            this.el.addEventListener("keydown", (e) => {
+              const list = items();
+              const at = list.indexOf(document.activeElement);
+              const to = {
+                ArrowDown: (at + 1) % list.length,
+                ArrowUp: (Math.max(at, 0) - 1 + list.length) % list.length,
+                Home: 0,
+                End: list.length - 1
+              }[e.key];
+              if (to === undefined || list.length === 0) return;
+              e.preventDefault();
+              focus(list[to]);
+            });
+          },
+          destroyed() {
+            this.trigger?.removeEventListener("keydown", this.down);
+          }
+        };
+      </script>
     </div>
     """
   end
+
+  @doc """
+  The name of the hook that gives a popover menu its keys, for the menu an adapter of your own draws:
+  `phx-hook={MishkaGervaz.UIAdapters.Tailwind.menu_hook()}`. See `dropdown/1` for what they are.
+  """
+  @spec menu_hook() :: String.t()
+  def menu_hook, do: inspect(__MODULE__) <> ".MenuKeys"
 
   @doc """
   Render empty cell value (nil/missing data).
@@ -3912,6 +3988,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         end
       end)
       |> assign_new(:disabled, fn -> false end)
+      |> assign_new(:aria_invalid, fn -> nil end)
       |> assign_new(:readonly, fn -> false end)
       |> assign_new(:id, fn -> nil end)
       |> assign_new(:maxlength, fn -> nil end)
@@ -3925,6 +4002,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       placeholder={@placeholder}
       maxlength={@maxlength}
       required={@required}
+      aria-invalid={@aria_invalid && "true"}
       rows={@rows}
       disabled={@disabled}
       readonly={@readonly}
@@ -4463,7 +4541,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         hour: hour,
         minute: minute,
         month: month,
-        today: Date.utc_today(),
+        today: assigns[:today] || Date.utc_today(),
         stored: if(day, do: DateTimeField.value(day, {hour, minute}, assigns.kind), else: ""),
         days: month && calendar_days(month, week_start),
         weekdays: weekday_names(week_start),
@@ -5240,11 +5318,22 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     )
     |> JS.add_class("overflow-hidden", to: "body")
     |> JS.set_attribute({"data-gervaz-panel", Atom.to_string(kind)}, to: "body")
+    |> JS.set_attribute({"data-open", "true"}, to: "#" <> id)
     |> JS.focus_first(to: panel_focus(id))
   end
 
-  defp push_focus(js, nil), do: JS.push_focus(js)
-  defp push_focus(js, return_focus), do: JS.push_focus(js, to: return_focus)
+  # Two elements are kept, for `focus_back/0` to give the focus to the last that takes it: the one
+  # that runs the JS, which is the button pressed (Safari does not focus it), and the one that has
+  # the focus, which is the button when the server opens the panel and the panel itself runs the JS.
+  defp push_focus(js, nil),
+    do: js |> JS.push_focus(to: "body:not(:has(:focus)), :focus") |> JS.push_focus()
+
+  defp push_focus(js, return_focus),
+    do: js |> JS.push_focus(to: return_focus) |> JS.push_focus(to: return_focus)
+
+  # Kept on the panel and run by a close only while it is open. Every panel of a page hears an
+  # Escape, and a closed one would take the focus that the open one is to give back.
+  defp focus_back, do: JS.pop_focus() |> JS.pop_focus()
 
   defp panel_layers(id), do: "#" <> id <> ", #" <> id <> "-backdrop, #" <> id <> "-panel"
 
@@ -5270,7 +5359,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     |> JS.hide(to: "#" <> id, time: 200, transition: {"block", "block", "block"})
     |> JS.remove_class("overflow-hidden", to: "body")
     |> JS.remove_attribute("data-gervaz-panel", to: "body")
-    |> JS.pop_focus()
+    |> JS.exec("data-focus-back", to: "#" <> id <> "[data-open]")
+    |> JS.remove_attribute("data-open", to: "#" <> id)
   end
 
   defp side_panel(assigns) do
@@ -5331,6 +5421,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       data-role={"gervaz-#{@kind}"}
       phx-mounted={@show && @open_js}
       phx-remove={@hide_js}
+      data-focus-back={focus_back()}
       class="relative z-50 hidden"
     >
       <div
@@ -5538,7 +5629,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   A question window, the confirm dialog a row action, a bulk action or a form's submit button asks
   before it acts (see `MishkaGervaz.Question`): an alert dialog in the middle of the screen, a
   bottom sheet below 640px, over a backdrop. It is drawn while the server holds the question and
-  taken away when it does not; nothing in it is JavaScript.
+  taken away when it does not. A click or tap on its confirm button counts from half a second after
+  it opened, so the second tap of a double tap on the button that asked never answers it.
 
   The window is a form: its button submits it with `on_confirm`, so Enter answers too. With an
   `answer`, a field named `answer` asks the reader to type it, each change is sent with
@@ -5632,6 +5724,22 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
                 ? target
                 : target?.querySelector("button:not([disabled])");
               first?.focus();
+
+              // On a phone the question is a sheet, and its confirm can open right under the finger
+              // that asked for it: a press by a pointer counts only once the reader had time to see
+              // it. Enter, whose click has no `detail`, is let through.
+              const opened = Date.now();
+              this.el.addEventListener(
+                "click",
+                (e) => {
+                  const confirm = e.target.closest("[data-role=gervaz-question-confirm]");
+                  if (confirm && e.detail > 0 && Date.now() - opened < 500) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }
+                },
+                true
+              );
             },
             destroyed() {
               const back = this.back;

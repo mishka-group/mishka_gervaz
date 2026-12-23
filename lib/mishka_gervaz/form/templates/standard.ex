@@ -194,6 +194,27 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       phx-mounted={@init_js}
       hidden={@state.loading == :denied and not @placed?}
     >
+      <script :type={Phoenix.LiveView.ColocatedHook} name=".DrawnAnew">
+        export default {
+          // LiveView leaves the value of the input that has the focus alone, so typing is not
+          // lost to a redraw. A form that is drawn anew (a record read again, a Discard) is not
+          // such a redraw: the value kept there would be posted as a change nobody made.
+          beforeUpdate(next) {
+            const box = document.activeElement;
+            this.box = null;
+            if (next.dataset.drawn === this.el.dataset.drawn || !this.el.contains(box)) return;
+            this.box = box;
+            const drawn = box.id && next.querySelector("#" + CSS.escape(box.id));
+            if (drawn) drawn.setAttribute("phx-patch-focused", "");
+          },
+          updated() {
+            const box = this.box;
+            this.box = null;
+            if (box && box.isConnected && box.matches("input:not([type=checkbox]):not([type=radio]), textarea"))
+              if (box.value !== box.defaultValue) box.value = box.defaultValue;
+          }
+        }
+      </script>
       <%= cond do %>
         <% @state.loading == :denied -> %>
           <%= if @placed? do %>
@@ -208,6 +229,8 @@ defmodule MishkaGervaz.Form.Templates.Standard do
             for={@state.form}
             id={@static.id <> "-form"}
             class={get_in_map(@static, [:theme, :form_class])}
+            data-drawn={"#{@state.opened || 0}-#{@state.loading}"}
+            phx-hook=".DrawnAnew"
             phx-mounted={panel_focus_js(@static.id <> "-form")}
             phx-change="validate"
             phx-submit="save"
@@ -404,9 +427,13 @@ defmodule MishkaGervaz.Form.Templates.Standard do
 
   defp named_key_errors(key_errors) do
     Enum.map(key_errors, fn {key, message} ->
-      MishkaGervaz.Errors.label_message(message, humanize_key(key))
+      MishkaGervaz.Errors.label_message(message, key_name(to_string(key)))
     end)
   end
+
+  # Only a key that reads as a word names its message. One made of an id or a path, such as
+  # `"0193…-….sku"`, is for the field type to find its box by and says nothing to a reader.
+  defp key_name(key), do: if(key =~ ~r/\A\p{L}[\p{L}\d]*(_[\p{L}\d]+)*\z/u, do: humanize_key(key))
 
   defp humanize_key(key),
     do: key |> to_string() |> String.replace("_", " ") |> String.capitalize()
@@ -2082,6 +2109,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       |> assign(:module, ui)
       |> assign(:phx_debounce, debounce)
       |> assign(:extra, extra)
+      |> assign(:aria_invalid, assigns.errors != [])
       |> put_present(:rows, get_in_map(field, [:ui, :rows]))
       |> put_present(:dir, Map.get(extra, :dir))
       |> put_present(:maxlength, Map.get(field, :max_length))
@@ -2192,6 +2220,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         |> assign(:min, DateTimeField.bound(field, :min, kind))
         |> assign(:max, DateTimeField.bound(field, :max, kind))
         |> put_present(:step, get_in_map(field, [:ui, :step]))
+        |> put_present(:today, DateTimeField.today(field))
         |> put_present(:first_day_of_week, get_in_map(field, [:ui, :first_day_of_week]))
         |> dynamic_component()
 

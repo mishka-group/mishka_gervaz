@@ -333,16 +333,20 @@ defmodule MishkaGervaz.Messages do
   end
 
   @doc """
-  `start_async/4` for a read that may be asked for again while it runs (a search typed letter by
-  letter, a filter changed twice, a table refreshed by two changes), without cutting the running one.
+  `start_async/4` for a read of the database: it is never cut off, neither by a newer ask of the same
+  read (a search typed letter by letter, a filter changed twice, a table refreshed by two changes)
+  nor by the end of what asked for it.
 
-  `Phoenix.LiveView.start_async/4` under a name that runs cancels that task, and a task killed in
-  the middle of a query takes its database connection down with it: the pool opens a new one, and a
-  test's shared Ecto sandbox ends for the rest of the test (`DBConnection.OwnershipError`). Here a
-  second ask while `name` runs is kept (the newest one only) and started when the running read
-  answers; that answer is stale and `read_answered/2` says so, so only the newest read is drawn, as
-  when the old one was cancelled. The LiveView or component's `handle_async/3` calls
-  `read_answered/2` first.
+  A second ask while `name` runs is kept (the newest one only) and started when the running read
+  answers; that answer is stale and `read_answered/2` says so, so only the newest read is drawn. The
+  LiveView or component's `handle_async/3` calls `read_answered/2` first.
+
+  LiveView stops the tasks of a component that leaves the page, and those of a page that closes. A
+  task stopped in the middle of a query takes its database connection down with it: the pool opens a
+  new one, and a test's shared Ecto sandbox ends for the rest of the test
+  (`DBConnection.OwnershipError`). The task of a read therefore traps exits: it ends its queries, gives
+  the connection back, and its answer goes nowhere. A query nobody
+  waits for is so run and not cancelled; the repo's `:timeout` still bounds it.
   """
   @spec start_read(Phoenix.LiveView.Socket.t(), term(), (-> term())) ::
           Phoenix.LiveView.Socket.t()
@@ -356,7 +360,7 @@ defmodule MishkaGervaz.Messages do
       _idle ->
         socket
         |> Phoenix.LiveView.put_private(@reads, Map.put(reads, name, nil))
-        |> start_async(name, fun)
+        |> start_async(name, whole(fun))
     end
   end
 
@@ -379,10 +383,18 @@ defmodule MishkaGervaz.Messages do
         {:stale,
          socket
          |> Phoenix.LiveView.put_private(@reads, Map.put(reads, name, nil))
-         |> start_async(name, newer)}
+         |> start_async(name, whole(newer))}
 
       :error ->
         {:fresh, socket}
+    end
+  end
+
+  @spec whole((-> result)) :: (-> result) when result: term()
+  defp whole(read) do
+    fn ->
+      Process.flag(:trap_exit, true)
+      read.()
     end
   end
 

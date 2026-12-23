@@ -44,12 +44,38 @@ defmodule MishkaGervaz.Table.Web.State.Helpers do
       Enum.reduce(state.static.filters, %{}, &StateHelpers.hydrate_filter(&1, &2, state))
   """
   @spec hydrate_filter(map(), map(), State.t()) :: map()
+  def hydrate_filter(%{mode: :static, options: [_option | _more]}, acc, _state), do: acc
+
   def hydrate_filter(filter, acc, state) do
     case extract_selected_ids(state.filter_values, filter.name) do
       [] -> acc
       ids -> resolve_and_store_labels(acc, filter, ids, state)
     end
   end
+
+  @doc """
+  A `:relation` filter in `:static` mode over its own `resource`, with every option of that resource,
+  read once by the table's relation loader as `state.current_user`: its `load_action`, `load` and
+  `display_field` count. Any other filter as it is, one that has options or depends on another
+  filter (`depends_on`) included. A read that fails leaves the filter without options.
+  """
+  @spec load_static_options(map(), State.t()) :: map()
+  def load_static_options(
+        %{type: :relation, mode: :static, options: options, resource: resource} = filter,
+        state
+      )
+      when options in [nil, []] and is_atom(resource) and not is_nil(resource) and
+             :erlang.map_get(:depends_on, filter) in [nil, []] do
+    # The filter's own `include_nil` choice is put first where the select is drawn.
+    asked = Map.put(filter, :include_nil, nil)
+
+    case resolve_relation_loader(state.static.resource).load_options(asked, state, []) do
+      {:ok, %{options: loaded}} -> Map.put(filter, :options, loaded)
+      {:error, _reason} -> filter
+    end
+  end
+
+  def load_static_options(filter, _state), do: filter
 
   @doc """
   The selected ids for one filter, as strings, with blanks removed.

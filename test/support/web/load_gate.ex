@@ -13,6 +13,16 @@ defmodule MishkaGervaz.Test.Web.LoadGate do
       # the reader picks a filter: its load waits here
       LoadGate.open()
       render_async(view)
+
+  A load asked for while another runs starts once that one has answered. `await_held/0` returns when
+  a load waits at the gate and `let_held/0` lets that one alone through, so a test puts the two
+  answers in order:
+
+      LoadGate.await_held()
+      # the reader asks again while the first load waits
+      LoadGate.let_held()
+      LoadGate.await_held()
+      # the first load has answered, and the second waits
   """
 
   use GenServer
@@ -30,6 +40,14 @@ defmodule MishkaGervaz.Test.Web.LoadGate do
   @doc "Lets the held loads and every later one through."
   @spec open() :: :ok
   def open, do: GenServer.call(__MODULE__, :open)
+
+  @doc "Returns once a load waits at the closed gate, at once when one does."
+  @spec await_held() :: :ok
+  def await_held, do: GenServer.call(__MODULE__, :await_held)
+
+  @doc "Lets the held loads through, and holds every later one."
+  @spec let_held() :: :ok
+  def let_held, do: GenServer.call(__MODULE__, :let_held)
 
   @doc "Makes the read of every load that starts from now on answer with an error, until `open/0`."
   @spec refuse() :: :ok
@@ -66,32 +84,36 @@ defmodule MishkaGervaz.Test.Web.LoadGate do
   defp through(:broken, _query), do: raise(@refused)
 
   @impl GenServer
-  def init(position), do: {:ok, {position, [], []}}
+  def init(position), do: {:ok, %{position: position, held: [], waiting: [], failed: []}}
 
   @impl GenServer
-  def handle_call(:pass, _from, {:open, _held, _failed} = gate), do: {:reply, :ok, gate}
+  def handle_call(:pass, from, %{position: :closed} = gate) do
+    Enum.each(gate.waiting, &GenServer.reply(&1, :ok))
+    {:noreply, %{gate | held: [from | gate.held], waiting: []}}
+  end
 
-  def handle_call(:pass, from, {:closed, held, failed}),
-    do: {:noreply, {:closed, [from | held], failed}}
+  def handle_call(:pass, {pid, _tag}, %{position: :broken} = gate),
+    do: {:reply, :broken, %{gate | failed: [pid | gate.failed]}}
 
-  def handle_call(:pass, {pid, _tag}, {:broken, held, failed}),
-    do: {:reply, :broken, {:broken, held, [pid | failed]}}
+  def handle_call(:pass, _from, %{position: :refused} = gate), do: {:reply, :refused, gate}
+  def handle_call(:pass, _from, %{position: :open} = gate), do: {:reply, :ok, gate}
 
-  def handle_call(:pass, _from, {:refused, _held, _failed} = gate), do: {:reply, :refused, gate}
+  def handle_call(:await_held, from, %{held: []} = gate),
+    do: {:noreply, %{gate | waiting: [from | gate.waiting]}}
 
-  def handle_call(:close, _from, {_position, held, failed}),
-    do: {:reply, :ok, {:closed, held, failed}}
+  def handle_call(:await_held, _from, gate), do: {:reply, :ok, gate}
 
-  def handle_call(:break, _from, {_position, held, failed}),
-    do: {:reply, :ok, {:broken, held, failed}}
+  def handle_call(:close, _from, gate), do: {:reply, :ok, %{gate | position: :closed}}
+  def handle_call(:break, _from, gate), do: {:reply, :ok, %{gate | position: :broken}}
+  def handle_call(:refuse, _from, gate), do: {:reply, :ok, %{gate | position: :refused}}
+  def handle_call(:failed, _from, gate), do: {:reply, gate.failed, gate}
+  def handle_call(:let_held, _from, gate), do: {:reply, :ok, let_through(gate)}
 
-  def handle_call(:refuse, _from, {_position, held, failed}),
-    do: {:reply, :ok, {:refused, held, failed}}
+  def handle_call(:open, _from, gate),
+    do: {:reply, :ok, let_through(%{gate | position: :open})}
 
-  def handle_call(:failed, _from, {_position, _held, failed} = gate), do: {:reply, failed, gate}
-
-  def handle_call(:open, _from, {_position, held, failed}) do
-    Enum.each(held, &GenServer.reply(&1, :ok))
-    {:reply, :ok, {:open, [], failed}}
+  defp let_through(gate) do
+    Enum.each(gate.held, &GenServer.reply(&1, :ok))
+    %{gate | held: []}
   end
 end

@@ -2454,6 +2454,66 @@ defmodule MishkaGervaz.Test.Resources.DescriptorEntry do
   end
 end
 
+defmodule MishkaGervaz.Test.Resources.CountedEntry do
+  @moduledoc """
+  A form whose update asks for `:units`, an argument it needs and a record does not hold, so the field is
+  empty when the form opens.
+  """
+  use Ash.Resource,
+    domain: MishkaGervaz.Test.Domain,
+    extensions: [MishkaGervaz.Resource],
+    data_layer: Ash.DataLayer.Ets
+
+  ets do
+    private? false
+  end
+
+  mishka_gervaz do
+    form do
+      identity do
+        name :counted_entry
+        route "/admin/counted-entries"
+      end
+
+      source do
+        actions do
+          create :create
+          update :update
+          read :read
+        end
+      end
+
+      fields do
+        field :name, :text
+
+        field :units, :number do
+          virtual true
+        end
+      end
+    end
+  end
+
+  attributes do
+    uuid_primary_key :id
+    attribute :name, :string, allow_nil?: false, public?: true
+  end
+
+  actions do
+    defaults [:read, :destroy]
+
+    create :create do
+      primary? true
+      accept [:name]
+    end
+
+    update :update do
+      primary? true
+      accept [:name]
+      argument :units, :integer, allow_nil?: false, constraints: [min: 0]
+    end
+  end
+end
+
 defmodule MishkaGervaz.Test.Resources.DefaultedEntry do
   @moduledoc """
   A form whose `:title` and `:status` fields declare the value a create form starts with.

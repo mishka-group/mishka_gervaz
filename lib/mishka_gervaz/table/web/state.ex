@@ -553,10 +553,11 @@ defmodule MishkaGervaz.Table.Web.State do
       @spec with_state_options(State.t()) :: State.t()
       defp with_state_options(%State{static: static} = state) do
         filters =
-          Enum.map(
-            static.filters,
+          static.filters
+          |> Enum.map(
             &MishkaGervaz.Table.Web.State.FilterBuilder.resolve_state_options(&1, state)
           )
+          |> Enum.map(&StateHelpers.load_static_options(&1, state))
 
         %{state | static: %{static | filters: filters}}
       end
