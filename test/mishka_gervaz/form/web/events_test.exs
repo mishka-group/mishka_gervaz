@@ -422,6 +422,16 @@ defmodule MishkaGervaz.Form.Web.EventsTest do
       assert opened.pickers == %{due_on: Date.beginning_of_month(Date.utc_today())}
     end
 
+    test "with no value, opens on the month of the day the field says it is" do
+      state = picker_state(%{})
+      today = fn %{mode: _mode} -> ~D[2031-05-17] end
+      fields = Enum.map(state.static.fields, &Map.put(&1, :today, today))
+      state = %{state | static: %{state.static | fields: fields}}
+
+      assert picker("picker_open", %{"field" => "due_on"}, state).pickers ==
+               %{due_on: ~D[2031-05-01]}
+    end
+
     test "steps a month or a year either way, and nothing else" do
       state = picker_state(%{}, %{published_at: ~D[2024-01-01]})
 

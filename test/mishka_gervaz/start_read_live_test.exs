@@ -3,7 +3,8 @@ defmodule MishkaGervaz.StartReadLiveTest do
   `MishkaGervaz.Messages.start_read/3` and `read_answered/2`, driven by a page that asks for the
   same read while it runs: the running read is never cancelled (a task killed in the middle of a
   query drops its database connection), the newest ask runs once it has answered, the asks in
-  between are dropped, and only the newest answer is drawn.
+  between are dropped, and only the newest answer is drawn. A read whose component left the page, or
+  whose page closed, runs to its end too.
   """
   use ExUnit.Case, async: true
 
@@ -50,9 +51,48 @@ defmodule MishkaGervaz.StartReadLiveTest do
     defp draw(socket, {:ok, n}), do: assign(socket, :drawn, n)
   end
 
-  defp open do
+  defmodule ReadPart do
+    use Phoenix.LiveComponent
+
+    alias MishkaGervaz.Messages
+
+    def update(%{test: test}, socket) do
+      read = fn ->
+        send(test, {:started, "part", self()})
+
+        receive do
+          :answer -> send(test, :read_whole)
+        end
+      end
+
+      {:ok, Messages.start_read(socket, :read, read)}
+    end
+
+    def render(assigns) do
+      ~H"""
+      <p id="part"></p>
+      """
+    end
+  end
+
+  defmodule PartPage do
+    use Phoenix.LiveView
+
+    def mount(_params, %{"test" => test}, socket),
+      do: {:ok, assign(socket, test: :erlang.binary_to_term(test), part?: true)}
+
+    def render(assigns) do
+      ~H"""
+      <.live_component :if={@part?} module={ReadPart} id="part" test={@test} />
+      """
+    end
+
+    def handle_event("drop", _params, socket), do: {:noreply, assign(socket, :part?, false)}
+  end
+
+  defp open(page \\ ReadPage) do
     session = %{"test" => :erlang.term_to_binary(self())}
-    {:ok, view, _html} = live_isolated(build_conn(), ReadPage, session: session)
+    {:ok, view, _html} = live_isolated(build_conn(), page, session: session)
     view
   end
 
@@ -87,5 +127,36 @@ defmodule MishkaGervaz.StartReadLiveTest do
     send(only, :answer)
 
     assert render_async(view) =~ ~r{<p id="drawn"[^>]*>1</p>}
+  end
+
+  test "a read whose component leaves the page is not cut, and its answer goes nowhere" do
+    view = open(PartPage)
+    assert_receive {:started, "part", reading}
+    watch = Process.monitor(reading)
+
+    render_hook(view, "drop", %{})
+    refute has_element?(view, "#part")
+    %{components: {components, _ids, _uuids}} = :sys.get_state(view.pid)
+    assert components == %{}
+
+    send(reading, :answer)
+    assert_receive :read_whole
+    assert_receive {:DOWN, ^watch, :process, ^reading, :normal}
+    refute has_element?(view, "#part")
+  end
+
+  test "a read whose page closes is not cut" do
+    Process.flag(:trap_exit, true)
+    view = open(PartPage)
+    assert_receive {:started, "part", reading}
+    watch = Process.monitor(reading)
+    page = Process.monitor(view.pid)
+
+    Process.exit(view.pid, :kill)
+    assert_receive {:DOWN, ^page, :process, _pid, :killed}
+
+    send(reading, :answer)
+    assert_receive :read_whole
+    assert_receive {:DOWN, ^watch, :process, ^reading, :normal}
   end
 end

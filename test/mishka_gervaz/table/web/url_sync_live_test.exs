@@ -5,7 +5,8 @@ defmodule MishkaGervaz.Table.Web.UrlSyncLiveTest do
   The page renders the table again whenever something of its own changes, handing it the same
   `url_state` each time. A URL the table has already taken changes nothing, so a filter the reader
   picked stays, whether its load is still running or the table never writes the URL. A URL the
-  reader goes to — a patch, the Back button — is followed, its load replacing the running one.
+  reader goes to — a patch, the Back button — is followed: its load starts once the running one has
+  answered, that answer is not drawn, and neither is a Load more pressed meanwhile.
   """
   use ExUnit.Case, async: false
 
@@ -47,9 +48,12 @@ defmodule MishkaGervaz.Table.Web.UrlSyncLiveTest do
 
   defp shown(view) do
     render_async(view, @await)
+    rows(view)
+  end
 
-    shown = for item <- Ash.read!(GatedItem), row?(view, item), do: item.status
-    Enum.sort(shown)
+  defp rows(view) do
+    rows = for item <- Ash.read!(GatedItem), row?(view, item), do: item.status
+    Enum.sort(rows)
   end
 
   defp row?(view, item), do: has_element?(view, "#items_gated_items-#{item.id}")
@@ -125,17 +129,57 @@ defmodule MishkaGervaz.Table.Web.UrlSyncLiveTest do
     end
   end
 
-  describe "a URL the reader goes to" do
-    test "is followed while a pick loads" do
-      view = open("/items?filter_status=published")
-      assert shown(view) == ["published"]
+  describe "a Load more asked for while a pick loads" do
+    test "is dropped, and the pick's own rows are drawn" do
+      for n <- 1..19, do: Ash.create!(GatedItem, %{title: "More #{n}", status: "published"})
+      view = open("/items")
+      assert length(shown(view)) == 20
 
       LoadGate.close()
       pick(view, "draft")
-      render_patch(view, "/items")
+      view |> with_target("#items") |> render_click("load_more", %{})
       LoadGate.open()
 
+      assert shown(view) == ["draft"]
+      assert_patch(view, "/items?filter_status=draft")
+    end
+  end
+
+  describe "a URL the reader goes to" do
+    # `pick`'s load answers while the load `ask` started after it still waits, then that one does.
+    defp ask_while_loading(view, status, ask) do
+      LoadGate.close()
+      pick(view, status)
+      LoadGate.await_held()
+      ask.(view)
+      LoadGate.let_held()
+      LoadGate.await_held()
+    end
+
+    test "is followed while a pick loads, and the pick's rows are not drawn" do
+      view = open("/items?filter_status=published")
+
+      ask_while_loading(view, "draft", &render_patch(&1, "/items"))
+      assert rows(view) == ["published"]
+
+      LoadGate.open()
       assert shown(view) == ["draft", "published"]
+    end
+
+    test "is followed while a pick loads, whatever it filters, searches, sorts or pages" do
+      for {url, statuses} <- [
+            {"/items?filter_status=published", ["published"]},
+            {"/items?search=published", ["published"]},
+            {"/items?sort=title:desc", ["published", "draft"]},
+            {"/items?page=2", []}
+          ] do
+        view = open("/items")
+
+        ask_while_loading(view, "draft", &render_patch(&1, url))
+        LoadGate.open()
+
+        assert in_order(view) == statuses
+      end
     end
 
     test "with a page past what the database can read opens the first page" do

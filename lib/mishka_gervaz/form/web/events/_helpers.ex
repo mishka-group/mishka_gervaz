@@ -114,14 +114,14 @@ defmodule MishkaGervaz.Form.Web.Events.Helpers do
   defp own_sentence?(_message), do: false
 
   @doc """
-  `field` with its `min` and `max` read for the form `state` when they are `fn state -> value end`,
+  `field` with its `min`, `max` and `today` read for the form `state` when they are `fn state -> value end`,
   as a field's `visible`, `readonly` and `options` are, so a bound can hold on create and not on
   edit (`fn %{mode: :create} -> DateTime.utc_now(); _state -> nil end`). A value, `nil` (no bound)
   or a function of no arguments is left as it is, for the field type to read.
   """
   @spec read_bounds(map(), map()) :: map()
   def read_bounds(field, state) do
-    Enum.reduce([:min, :max], field, fn key, acc ->
+    Enum.reduce([:min, :max, :today], field, fn key, acc ->
       case Map.get(acc, key) do
         bound when is_function(bound, 1) -> Map.put(acc, key, bound.(state))
         _value -> acc

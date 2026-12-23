@@ -165,7 +165,10 @@ itself styles the trigger.
 The Tailwind adapter draws the menu as a native popover (`popover`, opened by the trigger's
 `popovertarget`), in the browser's top layer, so the table's scrolling frame or a card never clips
 it. CSS anchor positioning puts it under its trigger, or above it near the bottom of the screen.
-Tab moves from the trigger into its items; a click on an item, a click elsewhere or Escape closes
+It opens with the focus on its first item; Down and Up move through the items and round the ends,
+Home and End go to the first and the last, and Down on the trigger opens it. An adapter's own
+popover menu has the same keys with `phx-hook={MishkaGervaz.UIAdapters.Tailwind.menu_hook()}`, its
+trigger's id being the menu's and `-trigger`. A click on an item, a click elsewhere or Escape closes
 it. A template that puts the menu inside its own markup inherits none of that markup's clipping,
 but CSS it aims at the menu's descendants (such as `[&_button]:…` on a wrapper) still reaches the
 menu's items.

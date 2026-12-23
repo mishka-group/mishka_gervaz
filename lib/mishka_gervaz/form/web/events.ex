@@ -341,7 +341,7 @@ defmodule MishkaGervaz.Form.Web.Events do
       {day, {hour, minute}} = DateTimeField.parts(current_value(state, field))
       hour = clock(parts["hour"], 23, hour)
       minute = clock(parts["minute"], 59, minute)
-      day = day || Map.get(state.pickers || %{}, field) || Date.utc_today()
+      day = day || Map.get(state.pickers || %{}, field) || today(config)
 
       {:noreply,
        put_value(state, socket, field, DateTimeField.clamp(config, day, {hour, minute}))}
@@ -816,10 +816,12 @@ defmodule MishkaGervaz.Form.Web.Events do
         day
 
       {nil, _time} ->
-        {day, _time} = DateTimeField.parts(DateTimeField.clamp(config, Date.utc_today(), {0, 0}))
+        {day, _time} = DateTimeField.parts(DateTimeField.clamp(config, today(config), {0, 0}))
         day
     end
   end
+
+  defp today(config), do: DateTimeField.today(config) || Date.utc_today()
 
   defp first_of_month(%Date{} = day), do: Date.beginning_of_month(day)
 

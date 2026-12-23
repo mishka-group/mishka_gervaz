@@ -85,6 +85,21 @@ defmodule MishkaGervaz.Form.Web.FieldRulesLiveTest do
       assert Ash.read!(RuleItem) == []
     end
 
+    test "a fraction in a field of whole numbers is told that a whole number is wanted" do
+      for typed <- ["1.5", "2.0"] do
+        errors = open() |> save(%{"name" => "Ann", "seats" => typed}) |> field_errors()
+        assert errors == ["Seats must be a whole number"], typed
+      end
+
+      assert Ash.read!(RuleItem) == []
+    end
+
+    test "a fraction in a field of decimals is saved" do
+      open() |> save(%{"name" => "Ann", "seats" => "2", "budget" => "1.5"})
+      assert [%{budget: budget}] = Ash.read!(RuleItem)
+      assert Decimal.equal?(budget, Decimal.new("1.5"))
+    end
+
     test "the action's own sentence is the one message under the field" do
       errors =
         open() |> save(%{"name" => "Ann", "seats" => "2", "budget" => "150"}) |> field_errors()

@@ -33,7 +33,12 @@ defmodule MishkaGervaz.Toast do
   toast with the same words as one already shown takes its place, so a button pressed twice shows
   its sentence once, with its time starting again. A toast with an Undo takes the place of an
   earlier one with an Undo: only the newest change is offered back, so Undo toasts never stack. A
-  toast stays 5 seconds, 8 with an Undo or a link; `ms:` sets its own time.
+  toast stays 5 seconds, 8 with a link and 20 with an Undo, so there is time to read it and to
+  reach the button; `ms:` sets its own time.
+
+  F8 moves the focus to the first button of the toasts from anywhere on the page, so a keyboard
+  reaches an Undo without passing every control before it. When the toast that has the focus leaves,
+  the focus goes back to where it was before.
 
   A toast with an action, an Undo or a link, is never taken away under the person's hand: while
   the pointer is on it or focus is in one of its buttons its time does not run out, and when they
@@ -52,8 +57,11 @@ defmodule MishkaGervaz.Toast do
 
   import MishkaGervaz.Helpers, only: [dynamic_component: 1]
 
+  alias Phoenix.LiveView.JS
+
   @max 4
   @hold_ms 30_000
+  @key "F8"
 
   # The `.Hold` hook below by its full name: a colocated hook is named after its module, and only a
   # literal `phx-hook=".Hold"` is spelled out by the compiler, not one chosen per toast.
@@ -100,7 +108,8 @@ defmodule MishkaGervaz.Toast do
     * `:navigate` - a path inside the app the toast links to
     * `:href` - a plain address it links to instead, such as a file to download
     * `:link_label` - the link's words (default "Open")
-    * `:ms` - how long it stays, in milliseconds (default 5000, 8000 with an Undo or a link)
+    * `:ms` - how long it stays, in milliseconds (default 5000, 8000 with a link, 20000 with an
+      Undo)
   """
   @spec push(Phoenix.LiveView.Socket.t(), atom(), String.t(), keyword()) ::
           Phoenix.LiveView.Socket.t()
@@ -155,9 +164,16 @@ defmodule MishkaGervaz.Toast do
 
   @spec toasts(map()) :: Phoenix.LiveView.Rendered.t()
   def toasts(assigns) do
+    assigns = assign(assigns, :key, @key)
+
     ~H"""
     <div
       id={@id}
+      role="region"
+      aria-label={dgettext("mishka_gervaz", "Notifications")}
+      aria-keyshortcuts={@key}
+      phx-window-keydown={JS.focus_first(to: "#" <> @id)}
+      phx-key={@key}
       aria-live="polite"
       class={[
         "pointer-events-none fixed bottom-6 end-6 z-[70] flex flex-col items-end gap-2 max-[640px]:bottom-4 max-[640px]:start-3 max-[640px]:end-3",
@@ -190,6 +206,7 @@ defmodule MishkaGervaz.Toast do
         mounted() {
           this.inside = new Set();
           const id = () => this.el.dataset.toastId;
+          this.pushEvent("gervaz_toast_drawn", { id: id() });
           const hold = (why) => {
             if (document.hidden) return;
             if (this.inside.size === 0) this.pushEvent("gervaz_toast_hold", { id: id() });
@@ -209,14 +226,20 @@ defmodule MishkaGervaz.Toast do
           window.addEventListener("blur", this.letGo);
           this.el.addEventListener("mouseenter", () => hold("pointer"));
           this.el.addEventListener("mouseleave", () => release("pointer"));
-          this.el.addEventListener("focusin", () => hold("focus"));
+          this.el.addEventListener("focusin", (e) => {
+            if (e.relatedTarget && !this.el.contains(e.relatedTarget)) this.from = e.relatedTarget;
+            hold("focus");
+          });
           this.el.addEventListener("focusout", (e) => {
-            if (!this.el.contains(e.relatedTarget)) release("focus");
+            if (this.el.contains(e.relatedTarget)) return;
+            if (e.relatedTarget) this.from = null;
+            release("focus");
           });
         },
         destroyed() {
           document.removeEventListener("visibilitychange", this.onVisibility);
           window.removeEventListener("blur", this.letGo);
+          if (this.from?.isConnected && document.activeElement === document.body) this.from.focus();
         }
       };
     </script>
@@ -254,7 +277,7 @@ defmodule MishkaGervaz.Toast do
   defp tone(:danger), do: :error
   defp tone(_tone), do: :info
 
-  defp ms(%{undo_label: label}) when is_binary(label), do: 8_000
+  defp ms(%{undo_label: label}) when is_binary(label), do: 20_000
   defp ms(%{link_label: label}) when is_binary(label), do: 8_000
   defp ms(_plain), do: 5_000
 
@@ -286,6 +309,16 @@ defmodule MishkaGervaz.Toast do
       {_gone, socket} ->
         {:halt, socket}
     end
+  end
+
+  defp pressed("gervaz_toast_drawn", %{"id" => id}, socket) do
+    new_socket =
+      change(socket, id, fn
+        %{round: 0} = toast -> next_round(socket, toast, false, toast.ms)
+        held_or_drawn -> held_or_drawn
+      end)
+
+    {:halt, new_socket}
   end
 
   defp pressed("gervaz_toast_hold", %{"id" => id}, socket),
