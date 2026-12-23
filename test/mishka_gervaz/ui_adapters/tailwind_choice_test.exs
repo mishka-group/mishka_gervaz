@@ -99,6 +99,30 @@ defmodule MishkaGervaz.UIAdapters.TailwindChoiceTest do
     end
   end
 
+  describe "checkbox" do
+    defp label(assigns) do
+      [class] =
+        %{__changed__: nil, name: "pick", value: "1"}
+        |> Map.merge(assigns)
+        |> Tailwind.checkbox()
+        |> rendered_to_string()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("label")
+        |> LazyHTML.attribute("class")
+
+      class
+    end
+
+    test "is large enough to touch, 44 px tall with words and as wide around a box alone" do
+      assert label(%{label: "Listed"}) =~ "pointer-coarse:min-h-11"
+
+      alone = label(%{})
+      assert alone =~ "min-h-6 min-w-6"
+      assert alone =~ "pointer-coarse:-m-3.5 pointer-coarse:p-3.5"
+      refute alone =~ "min-h-11"
+    end
+  end
+
   describe "toggle_input" do
     test "lays the switch's checkbox over its whole label, 44 px tall on a touch screen" do
       doc =

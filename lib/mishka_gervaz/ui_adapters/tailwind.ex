@@ -1409,6 +1409,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     * `:icon` - an icon before the box
     * `:hidden_input` - send `false` for an unticked box, through a hidden input before it
     * `:class` - replaces the box's classes
+
+  The whole label is the target of a click. On a touch screen it is at least 44 px tall with words,
+  and 44 px square around a box alone, which takes no more room on the page for it.
   """
   @impl true
   def checkbox(assigns) do
@@ -1429,7 +1432,14 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:disabled, fn -> false end)
 
     ~H"""
-    <label class={["flex gap-[9px]", if(@description, do: "items-start", else: "items-center")]}>
+    <label class={[
+      "flex gap-[9px]",
+      if(@description, do: "items-start", else: "items-center"),
+      if(@label || @description,
+        do: "pointer-coarse:min-h-11",
+        else: "min-h-6 min-w-6 pointer-coarse:-m-3.5 pointer-coarse:p-3.5"
+      )
+    ]}>
       <.render_icon :if={@icon} name={@icon} class="w-4 h-4 text-[#a8a5a0]" />
       <input :if={@hidden_input} type="hidden" name={@name} value="false" />
       <input
