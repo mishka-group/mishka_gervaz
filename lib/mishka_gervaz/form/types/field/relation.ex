@@ -120,7 +120,9 @@ defmodule MishkaGervaz.Form.Types.Field.Relation do
       loading?: Map.get(rel_data, :loading?, false),
       dropdown_open?: if(readonly, do: false, else: Map.get(rel_data, :dropdown_open?, false)),
       disabled: disabled,
-      myself: state_assigns[:myself]
+      myself: state_assigns[:myself],
+      aria_invalid: state_assigns[:aria_invalid],
+      aria_describedby: state_assigns[:aria_describedby]
     }
 
     merged =

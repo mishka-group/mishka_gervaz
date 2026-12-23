@@ -223,33 +223,77 @@ defmodule MishkaGervaz.UIAdapters.TailwindTest do
     end
   end
 
-  describe "aria_invalid" do
-    test "marks the control of a field in error, and no other" do
-      for control <- [
-            :text_input,
-            :password_input,
-            :number_input,
-            :textarea,
-            :date_input,
-            :select
-          ] do
-        draw = fn assigns ->
-          html =
-            render_component(
-              &apply(Tailwind, control, [&1]),
-              Map.merge(%{name: "x", value: ""}, assigns)
-            )
+  describe "a control in error" do
+    @controls %{
+      text_input: %{},
+      password_input: %{},
+      number_input: %{},
+      textarea: %{},
+      json_editor: %{},
+      select: %{},
+      search_select: %{},
+      load_more_select: %{},
+      multi_select: %{},
+      combobox: %{placeholder: nil},
+      checkbox: %{},
+      toggle_input: %{},
+      range_input: %{},
+      date_input: %{},
+      datetime_input: %{},
+      time_input: %{},
+      choice_cards: %{},
+      segmented_control: %{},
+      string_list_input: %{}
+    }
 
-          html
-          |> LazyHTML.from_fragment()
-          |> LazyHTML.query("[aria-invalid=true]")
-          |> Enum.count()
-        end
+    defp in_error(control, assigns) do
+      (&apply(Tailwind, control, [&1]))
+      |> render_component(Map.merge(%{id: "x", name: "x", value: ""}, assigns))
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("[aria-invalid=true]")
+      |> LazyHTML.attribute("aria-describedby")
+    end
 
-        assert {control, draw.(%{aria_invalid: true})} == {control, 1}
-        assert {control, draw.(%{aria_invalid: false})} == {control, 0}
-        assert {control, draw.(%{})} == {control, 0}
+    test "says it is wrong and names its error's sentence, whatever draws it" do
+      for {control, own} <- @controls do
+        error = Map.merge(own, %{aria_invalid: true, aria_describedby: "x-error"})
+
+        assert {control, in_error(control, error)} == {control, ["x-error"]}
+        assert {control, in_error(control, own)} == {control, []}
+        assert {control, in_error(control, Map.put(own, :aria_invalid, false))} == {control, []}
       end
+    end
+
+    test "is so as a calendar too, on the button that opens it" do
+      picker = %{picker: %{month: nil}, field_name: :x, target: nil}
+      error = Map.merge(picker, %{aria_invalid: true, aria_describedby: "x-error"})
+
+      for control <- [:date_input, :datetime_input] do
+        assert {control, in_error(control, error)} == {control, ["x-error"]}
+        assert {control, in_error(control, picker)} == {control, []}
+      end
+    end
+
+    test "names its units before its error" do
+      units = %{prefix: "USD", suffix: "%", aria_invalid: true, aria_describedby: "x-error"}
+
+      assert in_error(:number_input, units) == ["x-prefix x-suffix x-error"]
+    end
+
+    test "field_wrapper/1 gives its error's box the id the control names" do
+      draw = fn assigns ->
+        (&Tailwind.field_wrapper/1)
+        |> render_component(Map.merge(%{label: "Title", inner_block: []}, assigns))
+        |> LazyHTML.from_fragment()
+      end
+
+      box = LazyHTML.query(draw.(%{errors: ["is required"], error_id: "x-error"}), "#x-error")
+      assert LazyHTML.text(box) =~ "is required"
+
+      assert %{errors: [], error_id: "x-error"}
+             |> draw.()
+             |> LazyHTML.query("#x-error")
+             |> Enum.empty?()
     end
   end
 
