@@ -122,6 +122,21 @@ defmodule MishkaGervaz.Form.Web.SearchMultiSelectedLiveTest do
       assert view |> opened() |> names() |> hd() == Enum.at(order, 1)
     end
 
+    test "goes back to every option at a pick in a search, as the browser empties the box" do
+      for name <- ~w(Alpha Beta Gamma), do: Ash.create!(CrateTag, %{name: name})
+      view = edit(Ash.create!(CrateItem, %{title: "Glass"})) |> opened()
+
+      view
+      |> element("#crate-form")
+      |> render_change(%{"_search_tag_ids" => "Bet", "_target" => ["_search_tag_ids"]})
+
+      assert names(view) == ["Beta"]
+
+      view |> element("#{@list} [role=option]", "Beta") |> render_click()
+      assert chips(view) == ["Beta"]
+      assert view |> names() |> Enum.sort() == ~w(Alpha Beta Gamma)
+    end
+
     defp names(view) do
       view
       |> element(@list)

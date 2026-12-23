@@ -190,8 +190,12 @@ defmodule MishkaGervaz.Table.Web.FilterBar do
     state = socket.assigns.table_state
 
     case RelationFilterHandler.picked(action, params, state) do
-      {:ok, new_state} -> told(new_state, socket)
-      :error -> {:noreply, socket}
+      {:ok, new_state} ->
+        {:noreply, new_socket} = told(new_state, socket)
+        {:noreply, RelationFilterHandler.every_option(new_socket, params, state)}
+
+      :error ->
+        {:noreply, socket}
     end
   end
 

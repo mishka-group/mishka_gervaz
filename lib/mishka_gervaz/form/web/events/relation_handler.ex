@@ -252,7 +252,16 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandler do
       state = revalidate_form(state, field_atom, new_list)
       socket = Phoenix.Component.assign(socket, :form_state, state)
       socket = reload_dependent_fields(socket, state, field_atom)
-      {:noreply, socket}
+
+      # The browser empties the search box at a pick, so the list goes back to every option too.
+      case current_opts do
+        %{dropdown_open?: true, search_term: term} when term not in [nil, ""] ->
+          every_option = %{"filter" => params["filter"], "value" => ""}
+          do_handle("search", every_option, socket.assigns.form_state, socket)
+
+        _not_searched ->
+          {:noreply, socket}
+      end
     else
       _ -> {:noreply, socket}
     end
