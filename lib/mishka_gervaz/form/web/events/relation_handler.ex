@@ -46,6 +46,7 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandler do
 
   alias MishkaGervaz.Form.Types.Field.Select
   alias MishkaGervaz.Form.Web.{State, DataLoader}
+  alias MishkaGervaz.Form.Web.Events.ValidationHandler
 
   @type state :: State.t()
   @type socket :: Phoenix.LiveView.Socket.t()
@@ -233,7 +234,7 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandler do
           has_more?: Map.get(current_opts, :has_more?, false),
           page: Map.get(current_opts, :page, 1),
           selected_options: new_selected_options,
-          dropdown_open?: true
+          dropdown_open?: Map.get(current_opts, :dropdown_open?, false)
         })
 
       new_field_values =
@@ -251,7 +252,16 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandler do
       state = revalidate_form(state, field_atom, new_list)
       socket = Phoenix.Component.assign(socket, :form_state, state)
       socket = reload_dependent_fields(socket, state, field_atom)
-      {:noreply, socket}
+
+      # The browser empties the search box at a pick, so the list goes back to every option too.
+      case current_opts do
+        %{dropdown_open?: true, search_term: term} when term not in [nil, ""] ->
+          every_option = %{"filter" => params["filter"], "value" => ""}
+          do_handle("search", every_option, socket.assigns.form_state, socket)
+
+        _not_searched ->
+          {:noreply, socket}
+      end
     else
       _ -> {:noreply, socket}
     end
@@ -478,7 +488,8 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandler do
   typed change is: the hook gets the form's params with the picks in them, and `_target` naming the
   first one, so a value made from a picked relation (a slug made with the picked site's languages)
   follows the pick. Errors the hook returns are the ones shown; otherwise the form's validation
-  handler builds them, as it does for a typed change.
+  handler builds them, as it does for a typed change: before a new record's first save, those of
+  the fields that declare `live_errors`.
   """
   @spec revalidate_form(MishkaGervaz.Form.Web.State.t(), map()) ::
           MishkaGervaz.Form.Web.State.t()
@@ -500,18 +511,18 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandler do
           |> AshPhoenix.Form.validate(form_params)
           |> Phoenix.Component.to_form()
 
-        show_errors? = form.source.submitted_once? or form.source.type != :create
+        handler = MishkaGervaz.Form.Web.Events.validation_handler(state)
 
         errors =
           cond do
             is_map(hook_errors) ->
               hook_errors
 
-            show_errors? ->
-              MishkaGervaz.Form.Web.Events.validation_handler(state).build_errors(validated)
+            form.source.submitted_once? or form.source.type != :create ->
+              handler.build_errors(validated)
 
             true ->
-              %{}
+              ValidationHandler.unsaved_errors(handler, state, validated, form_params)
           end
 
         State.update(state, form: validated, errors: errors)

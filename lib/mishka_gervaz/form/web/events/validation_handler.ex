@@ -111,12 +111,23 @@ defmodule MishkaGervaz.Form.Web.Events.ValidationHandler do
                   build_errors(validated)
 
                 form.source.type != :create ->
-                  validated |> build_errors() |> Map.reject(&untouched?(&1, state, incoming))
+                  validated
+                  |> build_errors()
+                  |> Map.reject(
+                    &MishkaGervaz.Form.Web.Events.ValidationHandler.untouched?(
+                      &1,
+                      state,
+                      incoming
+                    )
+                  )
 
                 true ->
-                  state
-                  |> refused_step_errors(validated)
-                  |> Map.merge(live_errors(state, validated, form_params))
+                  MishkaGervaz.Form.Web.Events.ValidationHandler.unsaved_errors(
+                    __MODULE__,
+                    state,
+                    validated,
+                    form_params
+                  )
               end
 
             start = state.start_values || State.Helpers.held_values(state)
@@ -143,46 +154,6 @@ defmodule MishkaGervaz.Form.Web.Events.ValidationHandler do
         MishkaGervaz.Form.Web.Events.SubmitHandler.format_form_errors(form)
       end
 
-      # A create form shows no error before its first save, but a wizard step Next refused keeps
-      # showing its own fields' errors, as they are now, until it moves on.
-      defp refused_step_errors(%{current_step: step, step_states: %{} = states} = state, form) do
-        case states do
-          %{^step => :error} ->
-            MishkaGervaz.Form.Web.Events.StepHandler.step_errors(%{state | form: form}, step)
-
-          _not_refused ->
-            %{}
-        end
-      end
-
-      defp refused_step_errors(_state, _form), do: %{}
-
-      # The browser sends `_unused_<name>` with a field nobody was in yet.
-      defp untouched?({name, _messages}, %{errors: shown}, %{} = incoming) do
-        key = to_string(name)
-
-        not is_map_key(shown || %{}, name) and not filled?(incoming, name) and
-          (is_map_key(incoming, "_unused_" <> key) or not is_map_key(incoming, key))
-      end
-
-      defp untouched?(_error, _state, _incoming), do: false
-
-      # The errors of the fields that declare `live_errors` and hold a value, shown before the
-      # first save while the rest of the form waits for it.
-      defp live_errors(%{static: %{fields: fields}}, form, params) when is_list(fields) do
-        case for(%{live_errors: true, name: name} <- fields, filled?(params, name), do: name) do
-          [] -> %{}
-          names -> form |> build_errors() |> Map.take(names)
-        end
-      end
-
-      defp live_errors(_state, _form, _params), do: %{}
-
-      defp filled?(params, name) when is_map(params),
-        do: Map.get(params, to_string(name)) not in [nil, "", []]
-
-      defp filled?(_params, _name), do: false
-
       defp merge_field_type_errors(form, []), do: form
 
       defp merge_field_type_errors(form, errors) when is_list(errors) do
@@ -193,6 +164,61 @@ defmodule MishkaGervaz.Form.Web.Events.ValidationHandler do
       defoverridable validate: 3, validate: 4, validate: 5, build_errors: 1
     end
   end
+
+  @doc """
+  The errors a new record's form shows before its first save, by field name, after a typed change
+  or a pick: those of the fields that declare `live_errors` and hold a value in `params`, and those
+  of the wizard step Next refused, as they are now, until it moves on. Every other field waits for
+  the save. `handler` is the form's validation handler, whose `build_errors/1` reads them.
+  """
+  @spec unsaved_errors(module(), State.t(), Phoenix.HTML.Form.t(), map()) :: map()
+  def unsaved_errors(handler, state, form, params) do
+    state
+    |> refused_step_errors(form)
+    |> Map.merge(live_errors(handler, state, form, params))
+  end
+
+  @doc """
+  Whether `error`, a `{field name, messages}` pair, is of an empty field the person was not in yet
+  and that shows no error so far, so the form of a record that is there already says nothing of it
+  before the first save. `incoming` is what the browser sent: it names such a field with
+  `_unused_<name>`, or leaves it out.
+  """
+  @spec untouched?({atom(), list()}, State.t(), map()) :: boolean()
+  def untouched?({name, _messages}, %{errors: shown}, %{} = incoming) do
+    key = to_string(name)
+
+    not is_map_key(shown || %{}, name) and not filled?(incoming, name) and
+      (is_map_key(incoming, "_unused_" <> key) or not is_map_key(incoming, key))
+  end
+
+  def untouched?(_error, _state, _incoming), do: false
+
+  defp refused_step_errors(%{current_step: step, step_states: %{} = states} = state, form) do
+    case states do
+      %{^step => :error} ->
+        MishkaGervaz.Form.Web.Events.StepHandler.step_errors(%{state | form: form}, step)
+
+      _not_refused ->
+        %{}
+    end
+  end
+
+  defp refused_step_errors(_state, _form), do: %{}
+
+  defp live_errors(handler, %{static: %{fields: fields}}, form, params) when is_list(fields) do
+    case for(%{live_errors: true, name: name} <- fields, filled?(params, name), do: name) do
+      [] -> %{}
+      names -> form |> handler.build_errors() |> Map.take(names)
+    end
+  end
+
+  defp live_errors(_handler, _state, _form, _params), do: %{}
+
+  defp filled?(params, name) when is_map(params),
+    do: Map.get(params, to_string(name)) not in [nil, "", []]
+
+  defp filled?(_params, _name), do: false
 end
 
 defmodule MishkaGervaz.Form.Web.Events.ValidationHandler.Default do

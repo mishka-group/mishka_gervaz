@@ -1440,6 +1440,7 @@ defmodule MishkaGervaz.Table.Web.Events do
     socket
     |> Phoenix.Component.assign(:table_state, state)
     |> MishkaGervaz.Table.Web.AutoState.after_row_action(state, action_name)
+    |> DataLoader.fill_page()
   end
 
   @doc """
@@ -1451,7 +1452,8 @@ defmodule MishkaGervaz.Table.Web.Events do
   pagination; a Load more by keyset reads after the last row's keyset and does not use it. A row
   the view removes itself (`:self`) is held by its id in `removed_ids` until its own realtime
   removal (`:realtime`) arrives, which then moves nothing, so the row is counted once whether
-  realtime is on or off. Every table takes it out of `shown_ids`, the rows its footer counts.
+  realtime is on or off. Every table takes it out of `shown_ids`, the rows its footer counts, and
+  counts its place in `freed`.
   """
   @spec drop_shown_row(State.t(), term(), :self | :realtime) :: State.t()
   def drop_shown_row(state, id, by), do: state |> unshow(id) |> drop_row(id, by)
@@ -1475,8 +1477,12 @@ defmodule MishkaGervaz.Table.Web.Events do
 
   @doc false
   @spec unshow(State.t(), term()) :: State.t()
-  def unshow(%State{shown_ids: %MapSet{} = shown} = state, id),
-    do: %{state | shown_ids: MapSet.delete(shown, id)}
+  def unshow(%State{shown_ids: %MapSet{} = shown} = state, id) do
+    case MapSet.member?(shown, id) do
+      true -> %{state | shown_ids: MapSet.delete(shown, id), freed: state.freed + 1}
+      false -> state
+    end
+  end
 
   def unshow(state, _id), do: state
 

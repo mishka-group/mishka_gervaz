@@ -41,7 +41,7 @@ defmodule MishkaGervaz.Table.Web.TableFooterLiveTest do
     assert has_element?(view, "#activity", "1")
   end
 
-  test "follows the page shown and a row deleted" do
+  test "follows the page shown and a row deleted, whose place the next row takes" do
     [first | _] = seed(5)
     view = open()
 
@@ -53,7 +53,7 @@ defmodule MishkaGervaz.Table.Web.TableFooterLiveTest do
     view |> element(~s|#items [phx-click="delete"][phx-value-id="#{first.id}"]|) |> render_click()
     render_async(view)
 
-    assert has_element?(view, "#counts", "2 of 4")
+    assert has_element?(view, "#counts", "3 of 4")
   end
 
   test "a table with nothing to show draws no footer" do

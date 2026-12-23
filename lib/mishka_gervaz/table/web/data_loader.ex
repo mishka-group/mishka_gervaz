@@ -9,7 +9,8 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
   - Filtering and sorting
   - Stream management
   - Async result handling
-  - The total after realtime changes (`refresh_total/1`)
+  - The total after realtime changes (`refresh_total/1`), and the rows that move up into a numbered
+    page as others leave it (`fill_page/1`)
   - The count of rows behind each option of a `:tabs` filter, read in a task of its own after the
     rows (`count_filters/1`, `load_filter_counts/1`)
   - The realtime rows that belong in the view, read as the table reads (`rows_in_view/2`), and
@@ -102,6 +103,9 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
 
   @spec refresh_total(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   defdelegate refresh_total(socket), to: __MODULE__.Default
+
+  @spec fill_page(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+  defdelegate fill_page(socket), to: __MODULE__.Default
 
   @spec count_filters(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   defdelegate count_filters(socket), to: __MODULE__.Default
@@ -507,17 +511,27 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
       @spec rows_in_window(State.t(), non_neg_integer()) ::
               {:ok, [Ash.Resource.Record.t()], [Ash.Resource.Record.t()]} | :error
       def rows_in_window(state, more) do
-        tenant_mod = resolve_tenant_resolver(state.static.resource)
-        action_name = tenant_mod.get_read_action(state)
         {offset, count} = window(state)
 
-        with %{manual: nil} = action <-
-               Ash.Resource.Info.action(state.static.resource, action_name),
-             opts = [actor: state.current_user, tenant: tenant_mod.get_tenant(state)],
-             {:ok, rows} <- read_from(read_query(state), action, opts, offset, count + more) do
-          {:ok, Enum.take(rows, count), Enum.drop(rows, count)}
-        else
-          _cannot_answer -> :error
+        case state |> read_query() |> rows_from(state, offset, count + more) do
+          {:ok, rows} -> {:ok, Enum.take(rows, count), Enum.drop(rows, count)}
+          :error -> :error
+        end
+      end
+
+      @spec rows_from(Ash.Query.t(), State.t(), non_neg_integer(), non_neg_integer()) ::
+              {:ok, list()} | :error
+      defp rows_from(query, state, offset, limit) do
+        tenant_mod = resolve_tenant_resolver(state.static.resource)
+        action_name = tenant_mod.get_read_action(state)
+
+        case Ash.Resource.Info.action(state.static.resource, action_name) do
+          %{manual: nil} = action ->
+            opts = [actor: state.current_user, tenant: tenant_mod.get_tenant(state)]
+            read_from(query, action, opts, offset, limit)
+
+          _cannot_answer ->
+            :error
         end
       end
 
@@ -606,8 +620,9 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
       it. A call while a load is in flight is counted once the load lands. A row going into an empty
       table is counted at once, so it arrives with its total; a table that keeps no count takes the
       rows going in as its total instead, so they still take the place of its empty state. So is
-      every call on a socket that is not connected. A numbered table left past its last page loads
-      the last page. A table with no total yet, or one that keeps no count and holds rows, is left
+      every call on a socket that is not connected. A numbered table whose page has room for rows that
+      come after it takes them in, and one left past its last page loads the last page
+      (`fill_page/1`). A table with no total yet, or one that keeps no count and holds rows, is left
       as it is.
       """
       @spec refresh_total(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
@@ -635,6 +650,78 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
       end
 
       def refresh_total(socket), do: count_filters(socket)
+
+      @doc """
+      Fills a numbered page that rows left with the rows that come after them, as its total says
+      they are there: after a bulk action takes all 50 rows of a page of 54, the other four are
+      drawn, not an empty page that says "4". A page past the last one loads the last page.
+
+      Only as many rows are read as the view took out since its last load and the total says are
+      there: the first ones of the page it does not show. They are added under the rows it shows, so
+      those keep their place, their picks and what is open in them. A page no row left, a full one, a
+      table of another pagination, one with no total and one that loads read nothing.
+      A read that cannot answer (`rows_in_window/2`) leaves the page as it is.
+      """
+      @spec fill_page(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+      def fill_page(%{assigns: %{table_state: %State{loading: :loading}}} = socket), do: socket
+
+      def fill_page(%{assigns: %{table_state: %State{} = state}} = socket) do
+        case past_last_page?(state) do
+          true -> load_async(socket, state, page: state.total_pages, reset: true)
+          false -> fill_page(socket, state, free_places(state))
+        end
+      end
+
+      def fill_page(socket), do: socket
+
+      defp fill_page(socket, _state, :none), do: socket
+
+      defp fill_page(socket, state, {offset, missing}) do
+        case state |> read_query() |> not_shown(state) |> rows_from(state, offset, missing) do
+          {:ok, rows} ->
+            rows
+            |> MishkaGervaz.Helpers.inject_preload_aliases(state.preload_aliases)
+            |> then(&add_rows(socket, state, &1))
+
+          :error ->
+            socket
+        end
+      end
+
+      @spec free_places(State.t()) :: {non_neg_integer(), pos_integer()} | :none
+      defp free_places(
+             %State{page: page, total_count: total, shown_ids: shown, freed: freed} = state
+           )
+           when is_integer(page) and is_integer(total) and freed > 0 do
+        size = state.current_page_size || state.static.page_size || 0
+        before = (page - 1) * size
+        missing = min(freed, min(size, total - before) - MapSet.size(shown))
+
+        case missing > 0 and numbered?(state) do
+          true -> {before, missing}
+          false -> :none
+        end
+      end
+
+      defp free_places(_state), do: :none
+
+      @spec add_rows(Phoenix.LiveView.Socket.t(), State.t(), [Ash.Resource.Record.t()]) ::
+              Phoenix.LiveView.Socket.t()
+      defp add_rows(socket, state, rows) do
+        ids = MapSet.new(rows, & &1.id)
+
+        filled =
+          State.update(state,
+            shown_ids: MapSet.union(state.shown_ids, ids),
+            freed: 0,
+            hidden_ids: MapSet.difference(state.hidden_ids, ids),
+            loaded_records: accumulate_records(state, rows, false)
+          )
+
+        socket
+        |> Phoenix.Component.assign(:table_state, filled)
+        |> Phoenix.LiveView.stream(state.static.stream_name, rows)
+      end
 
       @doc """
       Counts the rows behind each option of the table's counted filters again (`:tabs` filters,
@@ -863,23 +950,23 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
       defp apply_total(socket, state, {:ok, totals}) do
         state = State.update(state, totals)
 
-        socket =
-          socket
-          |> Phoenix.Component.assign(:table_state, state)
-          |> bump_total_seq()
-
-        if past_last_page?(state),
-          do: load_async(socket, state, page: state.total_pages, reset: true),
-          else: socket
+        socket
+        |> Phoenix.Component.assign(:table_state, state)
+        |> bump_total_seq()
+        |> fill_page()
       end
 
       @spec past_last_page?(State.t()) :: boolean()
       defp past_last_page?(%State{page: page, total_pages: pages} = state)
-           when is_integer(page) and is_integer(pages) and page > pages do
-        resolve_pagination_handler(state.static.resource).get_pagination_type(state) == :numbered
-      end
+           when is_integer(page) and is_integer(pages) and page > pages,
+           do: numbered?(state)
 
       defp past_last_page?(_state), do: false
+
+      @spec numbered?(State.t()) :: boolean()
+      defp numbered?(state) do
+        resolve_pagination_handler(state.static.resource).get_pagination_type(state) == :numbered
+      end
 
       @spec refresh_total_after_load(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
       defp refresh_total_after_load(%{assigns: %{refresh_total_after_load: true}} = socket) do
@@ -925,6 +1012,7 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
               next_offset: next_offset(state, page_result, records),
               removed_ids: removed_ids(state),
               shown_ids: shown_ids(state, records, reset),
+              freed: 0,
               hidden_ids: pagination_info[:hidden_ids] || state.hidden_ids
             ] ++ page_state(state, page, page_result)
           )
@@ -1143,9 +1231,14 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
           |> hook_mod.run_hook(:on_load_group, [query, group, state])
           |> hook_mod.apply_hook_result(query)
 
+        not_shown(narrowed, state)
+      end
+
+      @spec not_shown(Ash.Query.t(), State.t()) :: Ash.Query.t()
+      defp not_shown(query, state) do
         case MapSet.to_list(state.shown_ids || MapSet.new()) do
-          [] -> narrowed
-          shown -> Ash.Query.do_filter(narrowed, %{not: %{id: %{in: shown}}})
+          [] -> query
+          shown -> Ash.Query.do_filter(query, %{not: %{id: %{in: shown}}})
         end
       end
 
@@ -1453,6 +1546,7 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
                      rows_in_window: 2,
                      read_query: 1,
                      refresh_total: 1,
+                     fill_page: 1,
                      count_filters: 1,
                      load_filter_counts: 1,
                      handle_async: 3,

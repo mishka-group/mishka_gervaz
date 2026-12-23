@@ -220,8 +220,9 @@ defmodule MishkaGervaz.Form.Web.UploadHelpers do
   @doc """
   Convert an upload error atom to a human-readable string that names the upload's own limit.
 
-  `:too_many_files` says how many files the upload takes, from its `max_entries`; every other
-  error reads as `upload_error_to_string/1` puts it.
+  `:too_many_files` says how many files the upload takes, from its `max_entries`, and
+  `:not_accepted` which types, from its `accept`; every other error reads as
+  `upload_error_to_string/1` puts it.
   """
   @spec upload_error_to_string(atom(), map()) :: String.t()
   def upload_error_to_string(:too_many_files, upload_config) when is_map(upload_config) do
@@ -231,6 +232,17 @@ defmodule MishkaGervaz.Form.Web.UploadHelpers do
       "You can add up to %{count} files",
       upload_config[:max_entries] || 1
     )
+  end
+
+  def upload_error_to_string(:not_accepted, %{accept: accept})
+      when (is_binary(accept) and accept != "") or (is_list(accept) and accept != []) do
+    types =
+      accept
+      |> List.wrap()
+      |> Enum.flat_map(&String.split(&1, ",", trim: true))
+      |> Enum.map_join(", ", &(&1 |> String.trim() |> String.trim_trailing("/*")))
+
+    dgettext("mishka_gervaz", "File type not accepted. It takes: %{types}", types: types)
   end
 
   def upload_error_to_string(error, _upload_config), do: upload_error_to_string(error)

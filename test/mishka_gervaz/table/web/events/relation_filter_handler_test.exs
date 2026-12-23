@@ -23,6 +23,42 @@ defmodule MishkaGervaz.Table.Web.Events.RelationFilterHandlerTest do
     end
   end
 
+  describe "the open list of a :search_multi filter" do
+    # The options of a list of `mode` as it opens, with Omega and Beta picked.
+    defp opened(mode) do
+      filter = %{
+        name: :owners,
+        type: :relation,
+        mode: mode,
+        source: nil,
+        options: fn -> [{"Alpha", "a"}, {"Beta", "b"}, {"Gamma", "c"}] end
+      }
+
+      state = %{
+        static: %{resource: MishkaGervaz.Test.Web.MixedItem, filters: [filter]},
+        current_user: nil,
+        filter_values: %{owners: ["z", "b"]},
+        relation_filter_state: %{owners: %{selected_options: [{"Omega", "z"}, {"Beta", "b"}]}}
+      }
+
+      socket = %Phoenix.LiveView.Socket{assigns: %{__changed__: %{}, table_state: state}}
+
+      {:noreply, %{assigns: %{table_state: opened}}} =
+        RelationFilterHandler.do_handle("focus", %{"filter" => "owners"}, state, socket)
+
+      opened.relation_filter_state.owners.options
+    end
+
+    test "opens with its picks first, each once" do
+      assert opened(:search_multi) ==
+               [{"Omega", "z"}, {"Beta", "b"}, {"Alpha", "a"}, {"Gamma", "c"}]
+    end
+
+    test "a list that takes one opens in the order it was read" do
+      assert opened(:search) == [{"Alpha", "a"}, {"Beta", "b"}, {"Gamma", "c"}]
+    end
+  end
+
   describe "validate_min_chars/2" do
     test "reads an emptied box, so the whole list comes back with its empty choice" do
       assert RelationFilterHandler.validate_min_chars("", %{"min-chars" => "3"}) == :ok

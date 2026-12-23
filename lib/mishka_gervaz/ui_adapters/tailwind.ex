@@ -890,10 +890,10 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
             // Again when an open one grows, as a calendar does on a month of six weeks.
             const grew = !this.shown || height(list) > this.height;
             if (open() && grew && inPanel(list)) list.scrollIntoView({ block: "nearest" });
-            else if (count > this.picked && inPanel(chips)) chips.scrollIntoView({ block: "nearest" });
+            else if (!open() && count > this.picked && inPanel(chips)) chips.scrollIntoView({ block: "nearest" });
             this.shown = open();
             this.height = height(list);
-            this.picked = count;
+            if (!open()) this.picked = count;
           };
 
           // A list closed without a pick puts back the picked label (`data-label`, empty when
@@ -1197,7 +1197,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   Shows a searchable dropdown where users can select multiple items.
   Selected items appear with checkmarks in the dropdown. With `:show_selected`, they also appear as
   chips under the input while it is closed, each with a button that removes it; a chip reads its
-  label from `:selected_options`, or the value when its label is not known.
+  label from `:selected_options`, or the value when its label is not known. The options stand in the
+  order of `:options`, whatever is picked, so a press on one moves none of them while the list is
+  open; the picks lead it when it opens again.
 
   The input is a combobox over a listbox, as `search_select/1`'s is: it carries `role="combobox"`,
   `aria-autocomplete="list"`, `aria-haspopup="listbox"`, `aria-controls` naming the list and
@@ -1226,7 +1228,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     selected_options = normalize_options(assigns[:selected_options] || [])
     selected_set = MapSet.new(selected, &to_string/1)
     listed_picks = searched_picks(selected_options, assigns[:search_term])
-    display_options = build_display_options(options, listed_picks, selected_set)
+    display_options = build_display_options(options, listed_picks)
 
     assigns =
       assigns
@@ -1301,35 +1303,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
       <input :for={val <- @selected} type="hidden" name={"#{@name}[]"} value={val} />
 
-      <div
-        :if={@show_selected and @selected != []}
-        data-role="gervaz-multi-selected"
-        class="mt-2 flex flex-wrap gap-[6px]"
-      >
-        <span
-          :for={val <- @selected}
-          class="inline-flex items-center gap-1 rounded-[7px] border border-[#e4e2f7] bg-[#f2f1fc] py-[3px] ps-[9px] pe-[4px] text-[11px] font-semibold text-[#4f4bcc]"
-        >
-          {Map.get(@selected_labels, to_string(val), val)}
-          <button
-            type="button"
-            aria-label={
-              dgettext("mishka_gervaz", "Remove %{label}",
-                label: Map.get(@selected_labels, to_string(val), val)
-              )
-            }
-            class="grid size-4 place-items-center rounded-[5px] text-[#8a87d8] hover:bg-[#e4e2f7] hover:text-[#4f4bcc]"
-            phx-click="relation_toggle"
-            phx-target={@myself}
-            phx-value-filter={@filter_name}
-            phx-value-id={val}
-            phx-value-label={Map.get(@selected_labels, to_string(val), val)}
-          >
-            <.render_icon name="hero-x-mark" class="w-3 h-3" />
-          </button>
-        </span>
-      </div>
-
+      <%!-- The list comes before the picks, so it opens right under the input and lies over them: a new
+            chip does not move the row under the pointer. --%>
       <div
         :if={@dropdown_open?}
         data-role="gervaz-relation-list"
@@ -1384,6 +1359,35 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
             {dgettext("mishka_gervaz", "Load more...")}
           </.working>
         </button>
+      </div>
+
+      <div
+        :if={@show_selected and @selected != []}
+        data-role="gervaz-multi-selected"
+        class="mt-2 flex flex-wrap gap-[6px]"
+      >
+        <span
+          :for={val <- @selected}
+          class="inline-flex items-center gap-1 rounded-[7px] border border-[#e4e2f7] bg-[#f2f1fc] py-[3px] ps-[9px] pe-[4px] text-[11px] font-semibold text-[#4f4bcc]"
+        >
+          {Map.get(@selected_labels, to_string(val), val)}
+          <button
+            type="button"
+            aria-label={
+              dgettext("mishka_gervaz", "Remove %{label}",
+                label: Map.get(@selected_labels, to_string(val), val)
+              )
+            }
+            class="grid size-4 place-items-center rounded-[5px] text-[#8a87d8] hover:bg-[#e4e2f7] hover:text-[#4f4bcc]"
+            phx-click="relation_toggle"
+            phx-target={@myself}
+            phx-value-filter={@filter_name}
+            phx-value-id={val}
+            phx-value-label={Map.get(@selected_labels, to_string(val), val)}
+          >
+            <.render_icon name="hero-x-mark" class="w-3 h-3" />
+          </button>
+        </span>
       </div>
     </div>
     """
@@ -4942,8 +4946,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     end
   end
 
-  # The picks lead the list while nothing is searched; during a search a pick joins it only when its
-  # label holds the text, as the search's own answer holds the picks it found.
+  # Every pick is in the list while nothing is searched; during a search a pick joins it only when
+  # its label holds the text, as the search's own answer holds the picks it found.
   defp searched_picks(selected_options, term) when term in [nil, ""], do: selected_options
 
   defp searched_picks(selected_options, term) do
@@ -4953,24 +4957,11 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
   defp label_holds?(label, term), do: String.contains?(String.downcase(to_string(label)), term)
 
-  defp build_display_options(options, selected_options, selected_set) do
-    all_options = options ++ selected_options
-
-    {_, deduped} =
-      Enum.reduce(all_options, {MapSet.new(), []}, fn {label, value}, {seen, acc} ->
-        str_value = to_string(value)
-
-        if str_value in seen do
-          {seen, acc}
-        else
-          {MapSet.put(seen, str_value), [{label, value} | acc]}
-        end
-      end)
-
-    deduped = Enum.reverse(deduped)
-    {selected, unselected} = Enum.split_with(deduped, fn {_, v} -> selected?(v, selected_set) end)
-    selected ++ unselected
-  end
+  # The options in the order they were loaded, and after them the picks they do not hold: a press
+  # moves no row, so a second quick press lands on the row it aims at. The picks lead the list as it
+  # opens, because the handler of `"focus"` puts them first.
+  defp build_display_options(options, selected_options),
+    do: Enum.uniq_by(options ++ selected_options, fn {_label, value} -> to_string(value) end)
 
   @row_action_btn "grid size-[30px] place-items-center rounded-[8px] border border-[#ecebe6] bg-[#faf9f6] text-[#5c5a54] transition-colors hover:bg-[#f2f1fc] hover:text-[#4f4bcc] [&_[data-role=gervaz-working-idle]>span:not(.lbl)]:size-[15px]! [&_.lbl]:hidden phx-click-loading:pointer-events-none phx-click-loading:opacity-70"
 

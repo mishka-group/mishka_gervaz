@@ -7,7 +7,9 @@ defmodule MishkaGervaz.Test.Web.CratePageLive do
   page opens. The drawer's close, Escape included, sends the page `ask_close` (its
   `request_close`), as a page that asks "Discard your changes?" before it closes; the page counts
   the closes it was asked for in `#asked`. A new crate there offers one other way to create it, so
-  the Save button has its caret menu of alternatives.
+  the Save button has its caret menu of alternatives. Opened with `?list=1`, a list the drawer's
+  focus goes to, `#crate-list` (`data-panel-focus`), stands above the form, and with `?focus=<field>`
+  the form opens on that field.
   """
 
   use Phoenix.LiveView
@@ -20,7 +22,14 @@ defmodule MishkaGervaz.Test.Web.CratePageLive do
 
   @impl true
   def mount(params, _session, socket) do
-    new_socket = assign(socket, record_id: params["id"], asked: 0)
+    new_socket =
+      assign(socket,
+        record_id: params["id"],
+        list?: params["list"] == "1",
+        focus: params["focus"],
+        asked: 0
+      )
+
     {:ok, new_socket}
   end
 
@@ -45,12 +54,14 @@ defmodule MishkaGervaz.Test.Web.CratePageLive do
       title="Edit crate"
       request_close={JS.push("ask_close")}
     >
+      <div :if={@list?} id="crate-list" data-panel-focus><button type="button">Pick</button></div>
       <.live_component
         module={MishkaGervaz.Form.Web.Live}
         id="crate"
         resource={MishkaGervaz.Test.Web.CrateItem}
         current_user={@master}
         record_id={@record_id}
+        focus_field={@focus}
         submit_alternatives={[%{id: "draft", label: "Create and open", navigate: "/crates"}]}
       />
     </Helpers.dynamic_component>

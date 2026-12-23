@@ -293,12 +293,12 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
                "Starter kit"
     end
 
-    test "with no search the pick leads the list" do
+    test "with no search a pick the loaded options do not hold is listed after them" do
       {html, doc} = searched_multi(nil, [{"Pro kit", "p2"}])
 
       assert listed_ids(doc) == [
-               "multi-select-coupon-products-list-p1",
-               "multi-select-coupon-products-list-p2"
+               "multi-select-coupon-products-list-p2",
+               "multi-select-coupon-products-list-p1"
              ]
 
       refute html =~ "Nothing matches"
@@ -660,6 +660,19 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
       assert html =~ ~s(phx-value-id="1")
     end
 
+    test "its open list lies right under the input, over the picks, so a new pick does not move it" do
+      doc =
+        %{show_selected: true, dropdown_open?: true, options: [{"North", "1"}]}
+        |> multi()
+        |> LazyHTML.from_fragment()
+
+      list = "[data-role=gervaz-relation-list]"
+      picks = "[data-role=gervaz-multi-selected]"
+
+      assert doc |> LazyHTML.query("#{list} ~ #{picks}") |> Enum.count() == 1
+      assert doc |> LazyHTML.query("#{picks} ~ #{list}") |> Enum.count() == 0
+    end
+
     test "and a table filter, which does not ask, shows none" do
       refute multi(%{}) =~ "gervaz-multi-selected"
     end
@@ -951,8 +964,9 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
       end
     end
 
-    # The body scrolls the list into view as it opens and a new chip as it is added, above the
-    # panel's sticky buttons, so neither sits under them until the body is scrolled by hand.
+    # The body scrolls the list into view as it opens and the new chips once it is closed, above the
+    # panel's sticky buttons, so neither sits under them until the body is scrolled by hand. While
+    # the list is open a pick scrolls nothing, so the next press lands on the row it aims at.
     test "the hook scrolls an opened list and a new chip into view inside a panel's body" do
       [js] =
         [
@@ -968,6 +982,8 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
       assert js =~ ~s|querySelector("[data-role=gervaz-multi-selected]")|
       assert js =~ ~s|list.scrollIntoView({ block: "nearest" })|
       assert js =~ ~s|chips.scrollIntoView({ block: "nearest" })|
+      assert js =~ "if (!open()) this.picked = count"
+      assert js =~ "!open() && count > this.picked"
     end
 
     test "wraps a long name in its open list instead of scrolling it sideways" do

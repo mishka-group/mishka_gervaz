@@ -8,6 +8,7 @@ defmodule MishkaGervaz.Form.Web.LiveErrorsTest do
   @moduletag :capture_log
 
   alias MishkaGervaz.Form.Web.{Events, Live}
+  alias MishkaGervaz.Form.Web.Events.RelationHandler
   alias MishkaGervaz.Test.Resources.LiveCheckEntry
 
   @user %{id: "user-1", site_id: nil}
@@ -46,6 +47,15 @@ defmodule MishkaGervaz.Form.Web.LiveErrorsTest do
 
     assert typed(socket, %{"title" => "", "code" => ""}) == %{}
     assert typed(socket, %{"title" => "", "code" => "ABC"}) == %{}
+  end
+
+  test "a pick shows a live field's error as typing does, and the required title waits" do
+    state = mount().assigns.form_state
+    picked = &RelationHandler.revalidate_form(state, &1).errors
+
+    assert %{code: [_message]} = errors = picked.(%{code: "abc", title: ""})
+    refute Map.has_key?(errors, :title)
+    assert picked.(%{code: "ABC", title: ""}) == %{}
   end
 
   test "after a refused save every field shows its errors" do

@@ -152,6 +152,10 @@ A row the view deletes, destroys, restores or destroys for good itself, or one a
 `state.loaded_records` at once, with realtime on or off. `state.removed_ids` holds its id until its
 own realtime removal arrives, which then counts it no second time.
 
+A `:numbered` page that rows leave takes in the rows that come after it, as its new total says they
+are there: only the missing ones are read, once after a burst, and drawn under the rows it shows
+(`MishkaGervaz.Table.Web.DataLoader.fill_page/1`). `state.freed` counts the places.
+
 Only a table that keeps a count follows: `:numbered`, or any type with `show_total true` (the
 default). A `:load_more` / `:infinite` table with `show_total false` changes neither its total nor
 its empty state over realtime — use `show_total true` where rows arrive live.

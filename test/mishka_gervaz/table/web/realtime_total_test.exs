@@ -18,7 +18,7 @@ defmodule MishkaGervaz.Table.Web.RealtimeTotalTest do
 
   @moduletag :capture_log
 
-  alias MishkaGervaz.Table.Web.{DataLoader, Live, State}
+  alias MishkaGervaz.Table.Web.{DataLoader, Events, Live, State}
   alias MishkaGervaz.Table.Web.DataLoader.PaginationHandler
   alias MishkaGervaz.Test.Queries
   alias MishkaGervaz.Test.Resources.PaginationScenarios.Scenario7Resource
@@ -612,6 +612,120 @@ defmodule MishkaGervaz.Table.Web.RealtimeTotalTest do
 
       assert total(socket) == 10
       assert socket.assigns.table_state.loading == :loaded
+    end
+  end
+
+  describe "a numbered page that rows leave" do
+    setup do
+      items =
+        create!(BasicResource, 9)
+
+      state =
+        BasicResource
+        |> loaded(master_user(), nil, sort_fields: [{:name, :asc}])
+
+      %{items: items, state: state}
+    end
+
+    # The table as its page `page` of five rows shows it.
+    defp on_page(ctx, page, updates \\ []) do
+      shown = ctx.items |> Enum.chunk_every(5) |> Enum.at(page - 1) |> MapSet.new(& &1.id)
+
+      ctx.state
+      |> State.update(
+        Keyword.merge([page: page, total_count: 9, total_pages: 2, shown_ids: shown], updates)
+      )
+      |> socket()
+    end
+
+    defp leave(socket, items) do
+      Enum.reduce(items, socket, fn item, socket ->
+        Ash.destroy!(item)
+        notify(socket, notification(BasicResource, :destroy, item))
+      end)
+    end
+
+    defp names(socket, state), do: socket |> inserted(state) |> Enum.map(& &1.name)
+
+    test "takes in the rows that come after it, so it is never empty while the list is not",
+         ctx do
+      socket = ctx |> on_page(1) |> leave(Enum.take(ctx.items, 5))
+
+      assert total(socket) == 4
+      assert socket.assigns.table_state.loading == :loaded
+      assert socket |> names(ctx.state) |> Enum.sort() == for(n <- 6..9, do: "Item #{n}")
+
+      assert socket.assigns.table_state.shown_ids ==
+               ctx.items |> Enum.drop(5) |> MapSet.new(& &1.id)
+    end
+
+    test "adds them under the rows it shows, and touches none of those", ctx do
+      [_first, second | _rest] = ctx.items
+      picked = MapSet.new([second.id])
+
+      socket = ctx |> on_page(1, selected_ids: picked) |> leave(Enum.take(ctx.items, 1))
+
+      assert [{_dom_id, -1, %{name: "Item 6"}, _limit, _update_only}] =
+               stream(socket, ctx.state).inserts
+
+      assert socket.assigns.table_state.selected_ids == picked
+    end
+
+    test "a last page that keeps rows, and a full one, read no row", ctx do
+      [_, _, _, _, _, sixth | _rest] = ctx.items
+      socket = ctx |> on_page(2) |> leave([sixth])
+      assert total(socket) == 8
+      assert names(socket, ctx.state) == []
+
+      assert {_same, 0} = Queries.count(fn -> DataLoader.fill_page(on_page(ctx, 1)) end)
+    end
+
+    test "a burst on a connected socket is one count, and one read of the rows that are missing",
+         ctx do
+      socket = ctx |> on_page(1) |> connected() |> leave(Enum.take(ctx.items, 5))
+      assert names(socket, ctx.state) == []
+      assert is_tuple(count_task(socket))
+
+      {filled, statements} =
+        Queries.count(fn ->
+          DataLoader.handle_async(
+            :refresh_total,
+            {:ok, {marker(socket), {:ok, %{total_count: 4, total_pages: 1}}}},
+            Phoenix.Component.assign(socket, :refresh_total_again, false)
+          )
+        end)
+
+      assert statements == 1
+      assert filled |> names(ctx.state) |> Enum.sort() == for(n <- 6..9, do: "Item #{n}")
+    end
+
+    test "the table's own delete takes the next row in too, with no realtime", ctx do
+      [first | _rest] = ctx.items
+
+      {:noreply, socket} =
+        Events.handle("delete", %{"id" => first.id}, on_page(ctx, 1))
+
+      assert total(socket) == 8
+      assert names(socket, ctx.state) == ["Item 6"]
+    end
+
+    test "a Load more table keeps what it shows: its button reads the rest", _ctx do
+      items = create!(InfinitePaginationResource, 9)
+      [first | rest] = items
+
+      state =
+        InfinitePaginationResource
+        |> loaded(master_user(), 9, shown_ids: items |> Enum.take(5) |> MapSet.new(& &1.id))
+
+      Ash.destroy!(first)
+
+      socket =
+        state
+        |> socket()
+        |> notify(notification(InfinitePaginationResource, :destroy, first))
+
+      assert total(socket) == length(rest)
+      assert names(socket, state) == []
     end
   end
 

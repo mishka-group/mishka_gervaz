@@ -56,6 +56,7 @@ defmodule MishkaGervaz.Table.Web.Events.RelationFilterHandler do
   `SelectionHandler`, `BulkActionHandler`, `HookRunner`.
   """
 
+  alias MishkaGervaz.Form.Web.Events.RelationHandler
   alias MishkaGervaz.Table.Web.{State, DataLoader}
   alias MishkaGervaz.Table.Web.DataLoader.RelationLoader
   alias MishkaGervaz.Resource.Info.Table, as: Info
@@ -173,7 +174,10 @@ defmodule MishkaGervaz.Table.Web.Events.RelationFilterHandler do
       case relation_loader(state).search_options(filter_map, state, search_term) do
         {:ok, result} ->
           socket =
-            update_relation_state(socket, state, filter_atom, result, keep_selected: true)
+            update_relation_state(socket, state, filter_atom, result,
+              keep_selected: true,
+              searched?: search_term != ""
+            )
 
           {:noreply, socket}
 
@@ -202,7 +206,8 @@ defmodule MishkaGervaz.Table.Web.Events.RelationFilterHandler do
               state,
               filter_atom,
               %{result | options: merged_options},
-              keep_selected: true
+              keep_selected: true,
+              searched?: Map.get(current_opts, :searched?, false)
             )
 
           {:noreply, socket}
@@ -223,7 +228,11 @@ defmodule MishkaGervaz.Table.Web.Events.RelationFilterHandler do
       case relation_loader(state).load_options(filter_map, state, page: 1) do
         {:ok, result} ->
           socket =
-            update_relation_state(socket, state, filter_atom, result,
+            update_relation_state(
+              socket,
+              state,
+              filter_atom,
+              picks_first(result, filter, selected_options),
               selected_options: selected_options,
               dropdown_open?: true
             )
@@ -267,9 +276,10 @@ defmodule MishkaGervaz.Table.Web.Events.RelationFilterHandler do
         new_socket =
           socket
           |> Phoenix.Component.assign(:table_state, new_state)
-          |> DataLoader.load_async(new_state, page: 1, reset: true)
+          |> every_option(params, state)
 
-        {:noreply, new_socket}
+        {:noreply,
+         DataLoader.load_async(new_socket, new_socket.assigns.table_state, page: 1, reset: true)}
 
       :error ->
         {:noreply, socket}
@@ -343,6 +353,24 @@ defmodule MishkaGervaz.Table.Web.Events.RelationFilterHandler do
   end
 
   def picked(_action, _params, _state), do: :error
+
+  @doc """
+  The socket with the open list of a `:search_multi` filter back to every option, after a pick in
+  a list that a search had narrowed: the browser empties the search box at a pick. `before` is the
+  table state the pick was made in; any other pick changes nothing and reads nothing.
+  """
+  @spec every_option(socket(), params(), state()) :: socket()
+  def every_option(%{assigns: %{table_state: state}} = socket, params, before) do
+    with {:ok, filter_atom, _filter} <- get_filter(params, state),
+         %{searched?: true} <- get_current_filter_opts(before, filter_atom),
+         %{dropdown_open?: true} <- get_current_filter_opts(state, filter_atom) do
+      every = %{"filter" => params["filter"], "value" => ""}
+      {:noreply, new_socket} = do_handle("search", every, state, socket)
+      new_socket
+    else
+      _not_searched -> socket
+    end
+  end
 
   defp closed(state, filter_atom, new_filter_values, selected_options) do
     new_relation_filter_state =
@@ -436,6 +464,12 @@ defmodule MishkaGervaz.Table.Web.Events.RelationFilterHandler do
   def to_filter_map(filter) when is_struct(filter), do: Map.from_struct(filter)
   def to_filter_map(filter) when is_map(filter), do: filter
 
+  # A list that takes many opens with its picks first. A press then moves no row of it.
+  defp picks_first(result, %{mode: :search_multi}, picks),
+    do: %{result | options: RelationHandler.prepend_selected(picks, result.options)}
+
+  defp picks_first(result, _filter, _picks), do: result
+
   @doc false
   def resolve_selected_options(filter_map, state, filter_atom) do
     current_opts = get_current_filter_opts(state, filter_atom)
@@ -524,7 +558,8 @@ defmodule MishkaGervaz.Table.Web.Events.RelationFilterHandler do
         has_more?: result.has_more?,
         page: result.page,
         selected_options: selected_options,
-        dropdown_open?: dropdown_open?
+        dropdown_open?: dropdown_open?,
+        searched?: Keyword.get(opts, :searched?, false)
       })
 
     new_state = %{state | relation_filter_state: new_relation_filter_state}

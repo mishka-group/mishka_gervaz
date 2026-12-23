@@ -105,6 +105,18 @@ defmodule MishkaGervaz.Form.Web.UploadHelpersTest do
                "You can add one file"
     end
 
+    test "says which types the upload takes" do
+      for accept <- [~w(.pdf .md audio/*), ".pdf, .md,audio/*"] do
+        assert UploadHelpers.upload_error_to_string(:not_accepted, %{accept: accept}) ==
+                 "File type not accepted. It takes: .pdf, .md, audio"
+      end
+
+      for config <- [%{}, %{accept: nil}, %{accept: []}] do
+        assert UploadHelpers.upload_error_to_string(:not_accepted, config) ==
+                 "File type not accepted"
+      end
+    end
+
     test "reads every other error as upload_error_to_string/1 does" do
       assert UploadHelpers.upload_error_to_string(:too_large, %{max_entries: 5}) ==
                "File is too large"
