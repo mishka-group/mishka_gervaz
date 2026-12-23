@@ -1135,6 +1135,8 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       |> assign_new(:drawn, fn -> opened(assigns) end)
       |> assign_new(:key_errors, fn -> %{} end)
       |> assign_new(:error_class, fn -> nil end)
+      |> assign_new(:aria_invalid, fn -> false end)
+      |> assign_new(:aria_describedby, fn -> nil end)
       |> assign_new(:picker, fn -> nil end)
 
     ~H"""
@@ -1142,6 +1144,8 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       class="grid grid-cols-1 gap-2.5 sm:grid-cols-2"
       role={@label_id && "group"}
       aria-labelledby={@label_id}
+      aria-invalid={@aria_invalid && "true"}
+      aria-describedby={@aria_describedby}
     >
       <div :for={key <- @keys} class={key_span_class(key)}>
         <label
@@ -1167,13 +1171,18 @@ defmodule MishkaGervaz.Form.Templates.Standard do
             "#{@input_id}_#{key.name}",
             Map.get(@held, to_string(key.name), Map.get(@held, key.name)),
             @drawn,
-            @picker
+            @picker,
+            error_state(
+              "#{@input_id}_#{key.name}",
+              Map.get(@key_errors, to_string(key.name), [])
+            )
           )}
         </div>
         <.dynamic_component
           :if={Map.get(@key_errors, to_string(key.name), []) != []}
           module={@ui}
           function={:field_error}
+          id={"#{@input_id}_#{key.name}-error"}
           errors={Map.get(@key_errors, to_string(key.name))}
           {(@error_class && %{class: @error_class}) || %{}}
         />
@@ -1196,7 +1205,13 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       |> assign_new(:picker, fn -> nil end)
 
     ~H"""
-    <div class="space-y-[9px]" role={@label_id && "group"} aria-labelledby={@label_id}>
+    <div
+      class="space-y-[9px]"
+      role={@label_id && "group"}
+      aria-labelledby={@label_id}
+      aria-invalid={@aria_invalid && "true"}
+      aria-describedby={@aria_describedby}
+    >
       <div
         :for={{row, index} <- Enum.with_index(@rows)}
         class="rounded-[11px] border border-[#ecebe6] bg-[#fbfbf9] p-3"
@@ -1288,7 +1303,8 @@ defmodule MishkaGervaz.Form.Templates.Standard do
          id,
          value,
          _drawn,
-         %{} = picker
+         %{} = picker,
+         error_state
        ) do
     path = "#{picker.path}.#{key.name}"
     data = Map.get(picker.lists, path, %{})
@@ -1323,17 +1339,16 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       clearable: not key.required and not picker.readonly?,
       myself: picker.target
     }
+    |> Map.merge(Map.new(error_state))
     |> dynamic_component()
   end
 
-  defp key_map_input(ui, key, name, id, value, drawn, _picker),
-    do: key_map_input(ui, key, name, id, value, drawn)
-
-  # Renders one key's control through the adapter, from an assigns map built here.
-  defp key_map_input(ui, key, name, id, value, drawn) do
+  # Renders any other key's control through the adapter, from an assigns map built here.
+  defp key_map_input(ui, key, name, id, value, drawn, _picker, error_state) do
     control =
       %{__changed__: nil, module: ui, name: name, id: id, value: value}
       |> Map.merge(key_map_control(key, value))
+      |> Map.merge(Map.new(error_state))
       |> dynamic_component()
 
     case Map.get(key, :type) do
@@ -1904,6 +1919,8 @@ defmodule MishkaGervaz.Form.Templates.Standard do
     assigns =
       assigns
       |> assign(:label_id, form_field.id <> "-label")
+      |> assign(:error_id, form_field.id <> "-error")
+      |> assign_error_state(form_field.id, errors)
       |> assign(:wrapper_classes, wrapper_classes(field, assigns.static))
 
     if field_disabled?(field, assigns.state) do
@@ -1930,6 +1947,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         label_id={@label_id}
         description={@wrapper_description}
         errors={@wrapper_errors}
+        error_id={@error_id}
         required={@wrapper_required}
         {@wrapper_classes}
       >
@@ -1974,6 +1992,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         label_id={@label_id}
         description={@wrapper_description}
         errors={@wrapper_errors}
+        error_id={@error_id}
         group={@wrapper_group}
         required={@wrapper_required}
         {@wrapper_classes}
@@ -1983,6 +2002,13 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       """
     end
   end
+
+  # What ties a control to its error: `aria_invalid`, and `aria_describedby`, the id of the box its
+  # messages stand in, `<control's id>-error`, while it has any.
+  defp assign_error_state(assigns, id, errors), do: assign(assigns, error_state(id, errors))
+
+  defp error_state(_id, []), do: [aria_invalid: false, aria_describedby: nil]
+  defp error_state(id, _errors), do: [aria_invalid: true, aria_describedby: id <> "-error"]
 
   # The classes a field's wrapper is given: its `ui` `wrapper_class` as the wrapper's, its `ui`
   # `label_class`, else the form's `theme` `label_class`, as its label's, and the `theme`
@@ -2109,7 +2135,6 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       |> assign(:module, ui)
       |> assign(:phx_debounce, debounce)
       |> assign(:extra, extra)
-      |> assign(:aria_invalid, assigns.errors != [])
       |> put_present(:rows, get_in_map(field, [:ui, :rows]))
       |> put_present(:dir, Map.get(extra, :dir))
       |> put_present(:maxlength, Map.get(field, :max_length))
@@ -2315,7 +2340,9 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       myself: assigns[:myself],
       field_values: assigns.state.field_values,
       current_value: Phoenix.HTML.Form.input_value(assigns.state.form, field.name),
-      readonly: evaluate_readonly(field, assigns.state)
+      readonly: evaluate_readonly(field, assigns.state),
+      aria_invalid: assigns.aria_invalid,
+      aria_describedby: assigns.aria_describedby
     }
 
     rel_data = Map.get(assigns.state.relation_options, field.name, %{})
@@ -2341,7 +2368,15 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       |> assign(:more, Enum.count(options, &elem(&1, 2)))
 
     ~H"""
-    <div id={@id} data-role="gervaz-multi-select" class="flex flex-col gap-2 py-1">
+    <div
+      id={@id}
+      role="group"
+      aria-labelledby={@label_id}
+      aria-invalid={@aria_invalid && "true"}
+      aria-describedby={@aria_describedby}
+      data-role="gervaz-multi-select"
+      class="flex flex-col gap-2 py-1"
+    >
       <input :if={!@disabled} type="hidden" name={@name <> "[]"} value="" />
       <div
         :for={{option, index, more?} <- @indexed}
@@ -2536,7 +2571,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
     |> key_map_inputs()
   end
 
-  # What a top-level key map or key list hands its `:search` keys (`key_map_input/7`).
+  # What a top-level key map or key list hands its `:search` keys (`key_map_input/8`).
   defp key_picker(field, assigns) do
     %{
       path: to_string(field.name),
@@ -2760,7 +2795,13 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       |> assign_new(:label_id, fn -> nil end)
 
     ~H"""
-    <div class="space-y-[10px]" role={@label_id && "group"} aria-labelledby={@label_id}>
+    <div
+      class="space-y-[10px]"
+      role={@label_id && "group"}
+      aria-labelledby={@label_id}
+      aria-invalid={@aria_invalid && "true"}
+      aria-describedby={@aria_describedby}
+    >
       <.inputs_for :let={nested_form} field={@state.form[@nested_field.name]}>
         <.nested_card
           title={entry_title(@nested_field, @nested_mode, nested_form.index, nested_form)}
@@ -2812,7 +2853,13 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       |> assign_new(:label_id, fn -> nil end)
 
     ~H"""
-    <div class="space-y-[10px]" role={@label_id && "group"} aria-labelledby={@label_id}>
+    <div
+      class="space-y-[10px]"
+      role={@label_id && "group"}
+      aria-labelledby={@label_id}
+      aria-invalid={@aria_invalid && "true"}
+      aria-describedby={@aria_describedby}
+    >
       <.nested_card
         :for={{idx, entry, errors} <- @entries}
         title={entry_title(@nested_field, :array, idx, entry)}
@@ -2885,6 +2932,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
     |> assign(:input_id, opts[:id])
     |> assign(:input_value, opts[:value])
     |> assign(:sub_errors, opts[:errors] || [])
+    |> assign_error_state(opts[:id], opts[:errors] || [])
     |> assign(:owner_field, opts[:field])
     |> assign(:owner_index, opts[:index])
     |> assign(:target, assigns[:myself])
@@ -2912,9 +2960,11 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       <div class={@sub_errors != [] && "rounded-[11px] ring-1 ring-[#f0dcd8]"}>
         {sub_field_input(assigns)}
       </div>
-      <p :for={err <- @sub_errors} class="mt-[6px] text-[11.5px] font-medium text-[#c0392b]">
-        {MishkaGervaz.Errors.label_message(sub_error_text(err), @sf.label)}
-      </p>
+      <div :if={@sub_errors != []} id={@aria_describedby}>
+        <p :for={err <- @sub_errors} class="mt-[6px] text-[11.5px] font-medium text-[#c0392b]">
+          {MishkaGervaz.Errors.label_message(sub_error_text(err), @sf.label)}
+        </p>
+      </div>
     </div>
     """
   end
@@ -3066,7 +3116,9 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       id: assigns.input_id,
       value: assigns.input_value,
       disabled: assigns.sf.readonly,
-      readonly: assigns.sf.readonly
+      readonly: assigns.sf.readonly,
+      aria_invalid: assigns.aria_invalid,
+      aria_describedby: assigns.aria_describedby
     }
 
     case sub_field_class(assigns.ui, assigns.sf.type, assigns.sf.class) do
@@ -3409,10 +3461,19 @@ defmodule MishkaGervaz.Form.Templates.Standard do
     do: Enum.any?(entries, &(&1.progress > 0 and not &1.done?))
 
   defp render_live_file_input(assigns, class) do
-    assigns = assign(assigns, :input_class, class)
+    assigns =
+      assigns
+      |> assign(:input_class, class)
+      |> assign_new(:aria_invalid, fn -> false end)
+      |> assign_new(:aria_describedby, fn -> nil end)
 
     ~H"""
-    <.live_file_input upload={@upload} class={@input_class} />
+    <.live_file_input
+      upload={@upload}
+      class={@input_class}
+      aria-invalid={@aria_invalid && "true"}
+      aria-describedby={@aria_describedby}
+    />
     """
   end
 

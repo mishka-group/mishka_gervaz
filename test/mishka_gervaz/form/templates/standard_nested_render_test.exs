@@ -32,12 +32,13 @@ defmodule MishkaGervaz.Form.Templates.StandardNestedRenderTest do
 
   # `render_component/2` wants a function component; the template is one, and rendering it is the
   # whole point — the crash lives between the field's shape and the HTML.
-  defp render_form(field, form \\ nil) do
+  defp render_form(field, form \\ nil, errors \\ %{}) do
     state =
       build_state(
         static_opts: [fields: [field], groups: []],
         mode: :create,
-        form: form || to_form(%{}, as: :form)
+        form: form || to_form(%{}, as: :form),
+        errors: errors
       )
 
     static = %{state.static | notices: []}
@@ -65,6 +66,26 @@ defmodule MishkaGervaz.Form.Templates.StandardNestedRenderTest do
 
       assert is_binary(html)
       assert html != ""
+    end
+  end
+
+  describe "a nested field in error" do
+    test "names its own error on its group, and a sub-field's on that sub-field's input" do
+      form = rules_form(%{"0" => %{"op" => "eq", "value" => ""}})
+      submitted = put_in(form.source.submitted_once?, true)
+
+      doc =
+        FormInfo.field(RuleRowsEntry, :rules)
+        |> render_form(submitted, %{rules: ["must have two rows"]})
+        |> LazyHTML.from_fragment()
+
+      for {control, message} <- [
+            {~s|[role="group"][aria-invalid="true"]|, "must have two rows"},
+            {~s|[name="form[rules][0][value]"][aria-invalid="true"]|, "is required"}
+          ] do
+        assert [id] = doc |> LazyHTML.query(control) |> LazyHTML.attribute("aria-describedby")
+        assert doc |> LazyHTML.query("##{id}") |> LazyHTML.text() =~ message
+      end
     end
   end
 

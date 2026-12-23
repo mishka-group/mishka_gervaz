@@ -71,6 +71,24 @@ defmodule MishkaGervaz.Form.Web.KeyMapErrorsLiveTest do
     assert doc |> LazyHTML.query(~s|[data-invalid="true"]:has([role="group"])|) |> Enum.empty?()
   end
 
+  test "the refused key's input says it is wrong and names its message" do
+    view = open()
+
+    view
+    |> form(@form, %{"form" => %{"title" => "Ping", "settings" => %{"url" => "ftp://x"}}})
+    |> render_change()
+
+    assert [error] =
+             view
+             |> render()
+             |> LazyHTML.from_fragment()
+             |> LazyHTML.query(~s|#{@form} [aria-invalid="true"]|)
+             |> LazyHTML.attribute("aria-describedby")
+
+    assert has_element?(view, ~s|##{error}|, "Address must start with http")
+    assert has_element?(view, ~s|#hook-form_settings_url[aria-describedby="#{error}"]|)
+  end
+
   test "a refused save shows it under the key, saves nothing, and a fixed key clears it" do
     view = open()
 

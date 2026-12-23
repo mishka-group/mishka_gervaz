@@ -168,7 +168,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:icon, fn -> nil end)
       |> assign_new(:search, fn -> false end)
       |> assign_new(:disabled, fn -> false end)
-      |> assign_new(:aria_invalid, fn -> nil end)
+      |> with_error_state()
       |> assign_new(:readonly, fn -> false end)
       |> assign_new(:autocomplete, fn -> nil end)
       |> assign_new(:maxlength, fn -> nil end)
@@ -207,7 +207,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           required={@required}
           aria-label={@aria_label}
           aria-invalid={@aria_invalid && "true"}
-          aria-describedby={units_ids(@id, @prefix, @suffix)}
+          aria-describedby={described_by(@id, @prefix, @suffix, @aria_describedby)}
           dir={icon_dir(@search, @dir)}
           class={[
             @class,
@@ -235,7 +235,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         end
       end)
       |> assign_new(:disabled, fn -> false end)
-      |> assign_new(:aria_invalid, fn -> nil end)
+      |> with_error_state()
       |> assign_new(:readonly, fn -> false end)
       |> assign_new(:placeholder, fn -> nil end)
       |> assign_new(:autocomplete, fn -> "new-password" end)
@@ -260,7 +260,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         maxlength={@maxlength}
         required={@required}
         aria-invalid={@aria_invalid && "true"}
-        aria-describedby={units_ids(@id, @prefix, @suffix)}
+        aria-describedby={described_by(@id, @prefix, @suffix, @aria_describedby)}
         dir={@dir}
         class={[
           @class,
@@ -331,13 +331,22 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       suffix && "rounded-e-none"
     ]
 
-  defp units_ids(nil, _prefix, _suffix), do: nil
+  # What `aria-describedby` of an input with units reads: its units, then its error.
+  defp described_by(id, prefix, suffix, error_id) do
+    units = if id, do: [prefix && id <> "-prefix", suffix && id <> "-suffix"], else: []
 
-  defp units_ids(id, prefix, suffix) do
-    case Enum.reject([prefix && id <> "-prefix", suffix && id <> "-suffix"], &is_nil/1) do
+    case Enum.filter(units ++ [error_id], & &1) do
       [] -> nil
       ids -> Enum.join(ids, " ")
     end
+  end
+
+  # What says to a screen reader that a control is in error: `:aria_invalid`, and
+  # `:aria_describedby`, the id of the error's box (`field_wrapper/1`'s `:error_id`).
+  defp with_error_state(assigns) do
+    assigns
+    |> assign_new(:aria_invalid, fn -> nil end)
+    |> assign_new(:aria_describedby, fn -> nil end)
   end
 
   @doc false
@@ -413,7 +422,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:prompt, fn -> select_prompt(assigns[:variant]) end)
       |> assign_new(:icon, fn -> nil end)
       |> assign_new(:disabled, fn -> false end)
-      |> assign_new(:aria_invalid, fn -> nil end)
+      |> with_error_state()
       |> assign_new(:required, fn -> false end)
       |> assign_new(:id, fn -> nil end)
 
@@ -429,6 +438,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         name={@name}
         disabled={@disabled}
         aria-invalid={@aria_invalid && "true"}
+        aria-describedby={@aria_describedby}
         required={@required}
         class={[
           @class,
@@ -713,6 +723,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:myself, fn -> nil end)
       |> assign_new(:search_term, fn -> nil end)
       |> assign_new(:id, fn -> nil end)
+      |> with_error_state()
       |> assign_new(:drawn, fn -> nil end)
       |> assign_new(:search_event, fn -> "relation_search" end)
       |> assign_new(:clearable, fn -> false end)
@@ -764,6 +775,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           aria-haspopup="listbox"
           aria-controls={@listbox}
           aria-expanded={to_string(@dropdown_open? && !@disabled)}
+          aria-invalid={@aria_invalid && "true"}
+          aria-describedby={@aria_describedby}
           phx-debounce={if !@disabled and !@dropdown_open?, do: @debounce}
           phx-keyup={if !@disabled, do: @search_event}
           phx-target={@myself}
@@ -1108,6 +1121,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:myself, fn -> nil end)
       |> assign(:empty_text, empty_text(assigns))
       |> assign_new(:id, fn -> nil end)
+      |> with_error_state()
 
     ~H"""
     <div
@@ -1125,6 +1139,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         id={@id}
         class={[@class, "w-full text-start flex items-center justify-between cursor-pointer bg-white"]}
         aria-expanded={to_string(@dropdown_open?)}
+        aria-invalid={@aria_invalid && "true"}
+        aria-describedby={@aria_describedby}
         phx-click="relation_focus"
         phx-target={@myself}
         phx-value-filter={@filter_name}
@@ -1252,6 +1268,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:show_selected, fn -> false end)
       |> assign(:empty_text, empty_text(assigns))
       |> assign_new(:id, fn -> nil end)
+      |> with_error_state()
       |> assign(:selected_labels, Map.new(selected_options, fn {l, v} -> {to_string(v), l} end))
 
     assigns =
@@ -1288,6 +1305,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           aria-haspopup="listbox"
           aria-controls={@listbox}
           aria-expanded={to_string(@dropdown_open?)}
+          aria-invalid={@aria_invalid && "true"}
+          aria-describedby={@aria_describedby}
           phx-debounce={if !@dropdown_open?, do: @debounce}
           phx-keyup={@search_event}
           phx-target={@myself}
@@ -1424,6 +1443,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     assigns =
       assigns
       |> assign_new(:id, fn -> nil end)
+      |> with_error_state()
       |> assign_new(:class, fn -> "size-4 cursor-pointer accent-[#5b57d6]" end)
       |> assign(:label, label)
       |> assign_new(:description, fn -> nil end)
@@ -1453,6 +1473,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         value={@value}
         checked={@checked}
         disabled={@disabled}
+        aria-invalid={@aria_invalid && "true"}
+        aria-describedby={@aria_describedby}
         class={[@class, @description && "mt-0.5 flex-none", @disabled && "cursor-not-allowed"]}
         phx-click={@phx_click}
         phx-target={@phx_target}
@@ -1507,7 +1529,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:icon, fn -> nil end)
       |> assign_new(:aria_label, fn -> nil end)
       |> assign_new(:disabled, fn -> false end)
-      |> assign_new(:aria_invalid, fn -> nil end)
+      |> with_error_state()
       |> assign_new(:readonly, fn -> false end)
 
     ~H"""
@@ -1527,6 +1549,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         disabled={@disabled}
         readonly={@readonly}
         aria-invalid={@aria_invalid && "true"}
+        aria-describedby={@aria_describedby}
         aria-label={@aria_label}
         class={[
           @class,
@@ -1559,6 +1582,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:disabled, fn -> false end)
       |> assign_new(:readonly, fn -> false end)
       |> assign_new(:id, fn -> nil end)
+      |> with_error_state()
       |> assign_new(:min, fn -> nil end)
       |> assign_new(:max, fn -> nil end)
       |> assign(:step, assigns[:step] && assigns[:step] * 60)
@@ -1580,6 +1604,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         step={@step}
         disabled={@disabled}
         readonly={@readonly}
+        aria-invalid={@aria_invalid && "true"}
+        aria-describedby={@aria_describedby}
         class={[
           @class,
           @icon && "ps-9",
@@ -1611,6 +1637,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:disabled, fn -> false end)
       |> assign_new(:readonly, fn -> false end)
       |> assign_new(:id, fn -> nil end)
+      |> with_error_state()
       |> assign_new(:value, fn -> nil end)
       |> assign(:step, assigns[:step] && assigns[:step] * 60)
 
@@ -1629,6 +1656,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         step={@step}
         disabled={@disabled}
         readonly={@readonly}
+        aria-invalid={@aria_invalid && "true"}
+        aria-describedby={@aria_describedby}
         class={[
           @class,
           @icon && "ps-9",
@@ -1667,7 +1696,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:required, fn -> false end)
       |> assign_new(:icon, fn -> nil end)
       |> assign_new(:disabled, fn -> false end)
-      |> assign_new(:aria_invalid, fn -> nil end)
+      |> with_error_state()
       |> assign_new(:readonly, fn -> false end)
       |> assign_new(:id, fn -> nil end)
       |> assign_new(:prefix, fn -> nil end)
@@ -1696,7 +1725,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           disabled={@disabled}
           readonly={@readonly}
           aria-invalid={@aria_invalid && "true"}
-          aria-describedby={units_ids(@id, @prefix, @suffix)}
+          aria-describedby={described_by(@id, @prefix, @suffix, @aria_describedby)}
           dir={@dir}
           class={[
             @class,
@@ -3338,6 +3367,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       not one labelable element, and name the control with `:label_id` instead
     * `:label_id` - the label's own id, for a control that names itself with `aria-labelledby`
     * `:errors` - error messages, rendered below the input; a field in error rings its input red
+    * `:error_id` - the id of the error messages' box, which the control names in its
+      `aria-describedby`
     * `:group` - true when the control is a group of inputs (a key map, a key list, nested rows,
       cards); its error is said below it and no ring is drawn round the whole group, since each
       input of the group with an error of its own is ringed by itself
@@ -3361,6 +3392,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:label_id, fn -> nil end)
       |> assign_new(:required, fn -> false end)
       |> assign_new(:errors, fn -> [] end)
+      |> assign_new(:error_id, fn -> nil end)
       |> assign_new(:group, fn -> false end)
       |> assign_new(:description, fn -> nil end)
       |> assign_new(:class, fn -> "flex flex-col gap-[7px]" end)
@@ -3397,7 +3429,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       >
         {render_slot(@inner_block)}
       </div>
-      <.field_error :if={@has_errors} errors={@errors} {error_class(@error_class)} />
+      <.field_error :if={@has_errors} id={@error_id} errors={@errors} {error_class(@error_class)} />
       <p
         :if={@description}
         data-role="gervaz-field-description"
@@ -3897,6 +3929,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:checked, fn -> false end)
       |> assign_new(:disabled, fn -> false end)
       |> assign_new(:id, fn -> nil end)
+      |> with_error_state()
       |> assign_new(:note, fn -> nil end)
 
     ~H"""
@@ -3915,6 +3948,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         class="absolute inset-0 z-[1] m-0 size-full cursor-pointer appearance-none opacity-0 disabled:cursor-not-allowed"
         role="switch"
         aria-checked={to_string(@checked)}
+        aria-invalid={@aria_invalid && "true"}
+        aria-describedby={@aria_describedby}
       />
       <div class="relative h-6 w-11 flex-none">
         <div class={[
@@ -3950,6 +3985,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:show_value, fn -> false end)
       |> assign_new(:disabled, fn -> false end)
       |> assign_new(:id, fn -> nil end)
+      |> with_error_state()
 
     ~H"""
     <div class="flex items-center gap-3">
@@ -3962,6 +3998,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         max={@max}
         step={@step}
         disabled={@disabled}
+        aria-invalid={@aria_invalid && "true"}
+        aria-describedby={@aria_describedby}
         class={[@class, @disabled && "cursor-not-allowed"]}
       />
       <span
@@ -3988,7 +4026,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         end
       end)
       |> assign_new(:disabled, fn -> false end)
-      |> assign_new(:aria_invalid, fn -> nil end)
+      |> with_error_state()
       |> assign_new(:readonly, fn -> false end)
       |> assign_new(:id, fn -> nil end)
       |> assign_new(:maxlength, fn -> nil end)
@@ -4003,6 +4041,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       maxlength={@maxlength}
       required={@required}
       aria-invalid={@aria_invalid && "true"}
+      aria-describedby={@aria_describedby}
       rows={@rows}
       disabled={@disabled}
       readonly={@readonly}
@@ -4021,6 +4060,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:rows, fn -> 8 end)
       |> assign_new(:disabled, fn -> false end)
       |> assign_new(:id, fn -> nil end)
+      |> with_error_state()
       |> assign(:dir, input_dir(assigns, "ltr"))
 
     ~H"""
@@ -4029,6 +4069,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       name={@name}
       rows={@rows}
       disabled={@disabled}
+      aria-invalid={@aria_invalid && "true"}
+      aria-describedby={@aria_describedby}
       dir={@dir}
       class={[@class, @disabled && disabled_class()]}
       spellcheck="false"
@@ -4126,6 +4168,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:disabled, fn -> false end)
       |> assign_new(:input_class, fn -> "flex-1 " <> input_class(false) end)
       |> assign_new(:label_id, fn -> nil end)
+      |> with_error_state()
       |> assign_new(:max_items, fn -> nil end)
       |> assign_new(:focus_mark, fn -> nil end)
       |> assign(:items_with_index, Enum.with_index(assigns[:items] || []))
@@ -4142,6 +4185,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       class={@class}
       role={@label_id && "group"}
       aria-labelledby={@label_id}
+      aria-invalid={@aria_invalid && "true"}
+      aria-describedby={@aria_describedby}
     >
       <input type="hidden" name={"form[#{@field_name}][]"} value="" />
 
@@ -4236,6 +4281,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:value, fn -> nil end)
       |> assign_new(:options, fn -> [] end)
       |> assign_new(:id, fn -> nil end)
+      |> with_error_state()
       |> assign_new(:label_id, fn -> nil end)
       |> assign_new(:disabled, fn -> false end)
       |> assign_new(:class, fn -> "grid grid-cols-1 gap-2.5 sm:grid-cols-2" end)
@@ -4245,6 +4291,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       id={@id}
       role="radiogroup"
       aria-labelledby={@label_id}
+      aria-invalid={@aria_invalid && "true"}
+      aria-describedby={@aria_describedby}
       data-role="gervaz-choice-cards"
       class={@class}
     >
@@ -4313,6 +4361,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:value, fn -> nil end)
       |> assign_new(:options, fn -> [] end)
       |> assign_new(:id, fn -> nil end)
+      |> with_error_state()
       |> assign_new(:label_id, fn -> nil end)
       |> assign_new(:disabled, fn -> false end)
       |> assign_new(:class, fn ->
@@ -4324,6 +4373,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       id={@id}
       role="radiogroup"
       aria-labelledby={@label_id}
+      aria-invalid={@aria_invalid && "true"}
+      aria-describedby={@aria_describedby}
       data-role="gervaz-segmented-control"
       class={@class}
     >
@@ -4408,6 +4459,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:target, fn -> nil end)
       |> assign_new(:table_id, fn -> nil end)
       |> assign_new(:id, fn -> nil end)
+      |> with_error_state()
       |> assign(
         :dropdown_id,
         "combobox-dropdown-#{assigns[:table_id]}-#{assigns[:field_name] || assigns[:name]}"
@@ -4446,6 +4498,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         aria-haspopup="listbox"
         aria-controls={@dropdown_id}
         aria-expanded="false"
+        aria-invalid={@aria_invalid && "true"}
+        aria-describedby={@aria_describedby}
         data-free-text
         phx-click={combobox_open(@dropdown_id)}
         phx-focus={combobox_open(@dropdown_id)}
@@ -4535,6 +4589,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign_new(:disabled, fn -> false end)
       |> assign_new(:readonly, fn -> false end)
       |> assign_new(:id, fn -> nil end)
+      |> with_error_state()
       |> assign_new(:placeholder, fn -> nil end)
       |> assign(
         day: day,
@@ -4567,6 +4622,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         id={@id}
         aria-haspopup="dialog"
         aria-expanded={to_string(!is_nil(@month))}
+        aria-invalid={@aria_invalid && "true"}
+        aria-describedby={@aria_describedby}
         disabled={@off?}
         phx-click={JS.push("picker_open", value: %{field: @field_name}, target: @target)}
         class={[
@@ -4803,9 +4860,10 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       assigns
       |> assign_new(:errors, fn -> [] end)
       |> assign_new(:class, fn -> "mt-1" end)
+      |> assign_new(:id, fn -> nil end)
 
     ~H"""
-    <div :if={@errors != []} class={@class}>
+    <div :if={@errors != []} id={@id} class={@class}>
       <p
         :for={error <- @errors}
         class="flex items-center gap-1 text-[11.5px] font-medium text-[#c0392b]"

@@ -104,6 +104,31 @@ defmodule MishkaGervaz.Form.Web.FieldUnitsLiveTest do
     assert box |> LazyHTML.query(~s|[data-role="gervaz-input-units"]|) |> Enum.count() == 1
   end
 
+  test "a field in error names its units and its error, and its units alone once it is right" do
+    view = open()
+
+    view
+    |> form(@form, %{"form" => %{"title" => "", "price" => "0.10"}})
+    |> render_submit()
+
+    assert [ids] = described_by(view, "price")
+    assert [prefix, error] = String.split(ids)
+    assert has_element?(view, ~s|##{prefix}|, "USD")
+    assert has_element?(view, ~s|##{error}|, "must be 0.50 or more")
+
+    assert [error] = described_by(view, "title")
+    assert has_element?(view, ~s|##{error}|, "is required")
+    assert has_element?(view, ~s|input[name="form[title]"][aria-invalid="true"]|)
+
+    view
+    |> form(@form, %{"form" => %{"title" => "Kit", "price" => "0.60"}})
+    |> render_change()
+
+    assert described_by(view, "title") == []
+    assert described_by(view, "price") == [prefix]
+    refute has_element?(view, ~s|#{@form} [aria-invalid]|)
+  end
+
   test "a field without units draws its input alone" do
     view = open()
 
