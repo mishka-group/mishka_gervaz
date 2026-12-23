@@ -206,6 +206,7 @@ defmodule MishkaGervaz.Toast do
         mounted() {
           this.inside = new Set();
           const id = () => this.el.dataset.toastId;
+          this.pushEvent("gervaz_toast_drawn", { id: id() });
           const hold = (why) => {
             if (document.hidden) return;
             if (this.inside.size === 0) this.pushEvent("gervaz_toast_hold", { id: id() });
@@ -308,6 +309,16 @@ defmodule MishkaGervaz.Toast do
       {_gone, socket} ->
         {:halt, socket}
     end
+  end
+
+  defp pressed("gervaz_toast_drawn", %{"id" => id}, socket) do
+    new_socket =
+      change(socket, id, fn
+        %{round: 0} = toast -> next_round(socket, toast, false, toast.ms)
+        held_or_drawn -> held_or_drawn
+      end)
+
+    {:halt, new_socket}
   end
 
   defp pressed("gervaz_toast_hold", %{"id" => id}, socket),
