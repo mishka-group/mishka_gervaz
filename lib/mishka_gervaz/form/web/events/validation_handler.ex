@@ -45,6 +45,9 @@ defmodule MishkaGervaz.Form.Web.Events.ValidationHandler do
       field shows, so a refusal of a file or a value the person has since changed is not left on
       the form; a save refused again says it again.
 
+      A form of a record that is there already shows the errors of its fields from the first change on,
+      but an empty field the person was not in yet says nothing before the first save.
+
       The params are parsed with `keep_blank: true`, so a `:key_list` row Add just put in is still
       drawn while it is filled; a save drops it if it is still blank.
       """
@@ -104,8 +107,11 @@ defmodule MishkaGervaz.Form.Web.Events.ValidationHandler do
                 is_map(forced_errors) ->
                   forced_errors
 
-                form.source.submitted_once? or form.source.type != :create ->
+                form.source.submitted_once? ->
                   build_errors(validated)
+
+                form.source.type != :create ->
+                  validated |> build_errors() |> Map.reject(&untouched?(&1, state, incoming))
 
                 true ->
                   state
@@ -150,6 +156,16 @@ defmodule MishkaGervaz.Form.Web.Events.ValidationHandler do
       end
 
       defp refused_step_errors(_state, _form), do: %{}
+
+      # The browser sends `_unused_<name>` with a field nobody was in yet.
+      defp untouched?({name, _messages}, %{errors: shown}, %{} = incoming) do
+        key = to_string(name)
+
+        not is_map_key(shown || %{}, name) and not filled?(incoming, name) and
+          (is_map_key(incoming, "_unused_" <> key) or not is_map_key(incoming, key))
+      end
+
+      defp untouched?(_error, _state, _incoming), do: false
 
       # The errors of the fields that declare `live_errors` and hold a value, shown before the
       # first save while the rest of the form waits for it.
