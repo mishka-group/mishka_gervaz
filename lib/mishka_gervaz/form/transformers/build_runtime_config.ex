@@ -213,7 +213,7 @@ defmodule MishkaGervaz.Form.Transformers.BuildRuntimeConfig do
       position: field.position,
       include_nil: field.include_nil,
       min: field.min,
-      today: field.today,
+      today: Map.get(field, :today),
       max: field.max,
       min_chars: field.min_chars,
       max_length: field.max_length,
