@@ -13,6 +13,7 @@
 - The open list of a `:search_multi` relation lies right under its input, over the picks, and a pick scrolls nothing while the list is open: each new chip pushed the list down, so a quick second press landed on the row above. The closed look is the same (`MishkaGervaz.UIAdapters.Tailwind.multi_select/1`)
 - A file whose type an upload does not take is refused with the types it takes ("File type not accepted. It takes: .pdf, .md"), read from the upload's `accept`; the sentence named none (`MishkaGervaz.Form.Web.UploadHelpers.upload_error_to_string/2`)
 - A pick in the searched list of a `:search_multi` relation, on a form or in a table's filter, brings back every option: the browser empties the search box at a pick, pressed or with Enter, and the list stayed narrowed to words no longer there (`MishkaGervaz.Form.Web.Events.RelationHandler`, `"toggle"`, and `MishkaGervaz.Table.Web.Events.RelationFilterHandler.every_option/3`)
+- A numbered page that rows leave takes in the rows that come after it: a page of 50 whose rows a bulk action all archived showed nothing over "4" until a reload, and the rows that moved up could not be reached. Only the missing rows are read, once after a burst, and drawn under the rows the page shows (`MishkaGervaz.Table.Web.DataLoader.fill_page/1`)
 
 # Changelog for MishkaGervaz 0.0.16
 

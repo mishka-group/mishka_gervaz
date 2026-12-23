@@ -28,6 +28,8 @@ defmodule MishkaGervaz.Table.Web.State do
   shows: the rows the loads read, the rows that arrive or move into the list over realtime or from a
   row action, less the rows taken out. The footer counts them (`MishkaGervaz.Table.Templates.Shared.table_counts/1`),
   so a row that comes in is counted once, and a row read again by Load more is not counted twice.
+  `freed` counts the rows shown that were taken out since the last load: the places a numbered page
+  fills with the rows after it (`MishkaGervaz.Table.Web.DataLoader.fill_page/1`).
 
   `groups` holds what each group's Load more has read, by the group's name, for a template that
   draws its rows in groups, such as the columns of a board (`"load_more_group"`,
@@ -247,6 +249,7 @@ defmodule MishkaGervaz.Table.Web.State do
     :next_offset,
     :removed_ids,
     :shown_ids,
+    :freed,
     :after_keyset,
     :before_keyset,
     :first_page,
@@ -295,6 +298,7 @@ defmodule MishkaGervaz.Table.Web.State do
           next_offset: non_neg_integer(),
           removed_ids: MapSet.t(),
           shown_ids: MapSet.t(),
+          freed: non_neg_integer(),
           after_keyset: String.t() | nil,
           before_keyset: String.t() | nil,
           first_page: pos_integer(),
@@ -536,6 +540,7 @@ defmodule MishkaGervaz.Table.Web.State do
           next_offset: 0,
           removed_ids: MapSet.new(),
           shown_ids: MapSet.new(),
+          freed: 0,
           after_keyset: nil,
           before_keyset: nil,
           first_page: 1,
