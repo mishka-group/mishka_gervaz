@@ -410,8 +410,9 @@ defmodule MishkaGervaz.Table.Templates.Shared do
     bool_filters = Enum.filter(assigns.filters, &(&1.type == :boolean))
     total = assigns.state.total_count
 
+    # A `:load_more` table with `show_total false` still knows its count while one page holds it all.
     range_label =
-      if is_integer(total),
+      if is_integer(total) and assigns.static.pagination_ui.show_total != false,
         do: dgettext("mishka_gervaz", "Showing %{count}", count: total)
 
     assigns =

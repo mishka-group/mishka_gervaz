@@ -10,6 +10,7 @@
 
 ### Bug fixes:
 - The first ArrowDown in an open relation list goes to the option after the picked one: the picked option leads the list, so ArrowDown and Enter picked the same option again instead of another (`MishkaGervaz.UIAdapters.Tailwind.search_select/1`)
+- The filter bar of a table with `show_total false` shows no total: it said "Showing 4" as soon as one page held every row (`MishkaGervaz.Table.Templates.Shared.render_filters/1`)
 - A pick in a relation's list shows the errors of the fields that declare `live_errors` before a new record's first save, as typing does; a pick used to clear them (`MishkaGervaz.Form.Web.Events.ValidationHandler.unsaved_errors/4`)
 - The open list of a `:search_multi` relation, on a form or in a table's filter, keeps its order while records are picked in it, so a second quick press lands on the row it aims at; a picked row used to move to the top at once. The picks lead the list when it opens again (`multi_select/1` of `MishkaGervaz.UIAdapters.Tailwind`)
 - Taking a chip off a `:search_multi` relation leaves its list as it was, open or shut; it used to open the list (`MishkaGervaz.Form.Web.Events.RelationHandler`, `"toggle"`)
