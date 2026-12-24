@@ -14,6 +14,7 @@ defmodule MishkaGervaz.Table.Web.VirtualFilterTest do
 
   @moduletag :capture_log
 
+  alias MishkaGervaz.Table.Web.Events
   alias MishkaGervaz.Table.Web.State
   alias MishkaGervaz.Table.Web.DataLoader.QueryBuilder
   alias MishkaGervaz.Table.Web.DataLoader.RelationLoader
@@ -41,6 +42,17 @@ defmodule MishkaGervaz.Table.Web.VirtualFilterTest do
     end)
 
     :ok
+  end
+
+  describe "the values a page hands the table" do
+    test "false is a value, by the filter's name as an atom or a string" do
+      state = State.init("articles", ArticleResource, master_user())
+
+      assert Events.given_values(state, %{has_author: false}) == %{has_author: false}
+      assert Events.given_values(state, %{"has_author" => false}) == %{has_author: false}
+      assert Events.given_values(state, %{has_author: true}) == %{has_author: true}
+      assert Events.given_values(state, %{has_author: nil}) == %{}
+    end
   end
 
   describe "DSL compilation — virtual, load, apply stored correctly" do
