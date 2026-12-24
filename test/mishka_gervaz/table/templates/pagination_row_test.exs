@@ -121,6 +121,30 @@ defmodule MishkaGervaz.Table.Templates.PaginationRowTest do
     end
   end
 
+  describe "the filter bar's total" do
+    defp filter_total(state) do
+      state = %{state | static: %{state.static | filter_groups: []}}
+
+      (&Shared.render_filters/1)
+      |> render_component(%{static: state.static, state: state, myself: nil, __changed__: %{}})
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("[id='#{state.static.id}-total']")
+      |> LazyHTML.text()
+      |> String.trim()
+    end
+
+    test "says how many rows the filters find" do
+      assert filter_total(state(total_count: 48)) == "Showing 48"
+    end
+
+    test "says nothing when the table shows no total, though one page holds every row" do
+      state = state(total_count: 4)
+      ui = %{state.static.pagination_ui | show_total: false}
+
+      assert filter_total(%{state | static: %{state.static | pagination_ui: ui}}) == ""
+    end
+  end
+
   describe "range_label/1" do
     test "grows with each page Load more brings" do
       assert Shared.range_label(state(page: 1, total_count: 136, next_offset: 20)) ==

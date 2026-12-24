@@ -611,7 +611,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   one and Escape closes the open list.
 
   In the input, ArrowDown and ArrowUp move a highlight through the open list (and open a shut one),
-  the input naming the highlighted option in `aria-activedescendant`. Enter picks the highlighted
+  the input naming the highlighted option in `aria-activedescendant`. The first press goes on from
+  the picked option, which leads the list, to the next one. Enter picks the highlighted
   option, or with none the first one not already picked, and never submits the form the box sits
   in; with the list shut, gone or drawn hidden as `combobox/1`'s is, Enter submits as usual. An
   input marked `data-free-text` takes typed text as its value, so there Enter picks only a
@@ -1040,7 +1041,10 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
               e.preventDefault();
               if (options.length === 0) return;
               const step = e.key === "ArrowDown" ? 1 : -1;
-              const next = current === -1 && step === -1 ? options.length - 1 : (current + step + options.length) % options.length;
+              // The picked option leads the list: a first press goes on from it, so Enter picks another.
+              const one = list.getAttribute("aria-multiselectable") !== "true";
+              const from = current === -1 && one ? options.findIndex((o) => o.getAttribute("aria-selected") === "true") : current;
+              const next = from === -1 && step === -1 ? options.length - 1 : (from + step + options.length) % options.length;
               options.forEach((o) => o.removeAttribute("data-active"));
               options[next].setAttribute("data-active", "");
               options[next].scrollIntoView({ block: "nearest" });
