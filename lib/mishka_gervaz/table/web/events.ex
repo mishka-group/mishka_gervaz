@@ -918,7 +918,7 @@ defmodule MishkaGervaz.Table.Web.Events do
   def given_values(state, filters) when is_map(filters) do
     known =
       for filter <- state.static.filters,
-          value = Map.get(filters, filter.name, Map.get(filters, to_string(filter.name))),
+          value <- [Map.get(filters, filter.name, Map.get(filters, to_string(filter.name)))],
           not is_nil(value),
           into: %{},
           do: {filter.name, value}
