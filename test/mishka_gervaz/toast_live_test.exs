@@ -44,7 +44,7 @@ defmodule MishkaGervaz.ToastLiveTest do
     assert regions |> LazyHTML.attribute("id") == ["gervaz-toasts"]
   end
 
-  test "the toasts rise above an open drawer's or sheet's buttons, and a window's only on a phone" do
+  test "the toasts keep off an open panel's buttons: above a drawer's or a sheet's, beside a window's" do
     view = open()
 
     [class] =
@@ -60,6 +60,9 @@ defmodule MishkaGervaz.ToastLiveTest do
     assert "[body[data-gervaz-panel=sheet]_&]:bottom-[108px]" in lifts
     assert "max-[640px]:[body[data-gervaz-panel=window]_&]:bottom-[108px]" in lifts
     refute "[body[data-gervaz-panel=window]_&]:bottom-[108px]" in lifts
+
+    for word <- ~w(start-6 end-auto items-start),
+        do: assert("min-[641px]:[body[data-gervaz-panel=window]_&]:#{word}" in lifts)
   end
 
   test "leaves by itself when its time is up" do
