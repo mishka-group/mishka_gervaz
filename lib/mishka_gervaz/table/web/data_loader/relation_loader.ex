@@ -298,7 +298,8 @@ defmodule MishkaGervaz.Table.Web.DataLoader.RelationLoader do
 
   @doc """
   A page of a static option list: all of it, led by the filter's `include_nil` choice, or the
-  options whose label or value contains `term`, ignoring case, with no empty choice before them.
+  options whose label or value contains `term` as a person sees them
+  (`MishkaGervaz.Helpers.search_text/1`), with no empty choice before them.
   """
   @spec static_page(map(), list({String.t(), any()}), String.t() | nil) :: map()
   def static_page(filter, options, term) when term in [nil, ""] do
@@ -311,14 +312,15 @@ defmodule MishkaGervaz.Table.Web.DataLoader.RelationLoader do
   end
 
   def static_page(_filter, options, term) do
-    matching = Enum.filter(options, &static_match?(&1, String.downcase(term)))
+    term = MishkaGervaz.Helpers.search_text(term)
+    matching = Enum.filter(options, &static_match?(&1, term))
     %{options: matching, page: 1, has_more?: false, total_count: length(matching)}
   end
 
   defp static_match?({label, value}, term),
     do:
-      String.contains?(String.downcase(label), term) or
-        String.contains?(String.downcase(to_string(value)), term)
+      String.contains?(MishkaGervaz.Helpers.search_text(label), term) or
+        String.contains?(MishkaGervaz.Helpers.search_text(value), term)
 
   @doc false
   @spec resolve_resource(map(), map()) :: module()

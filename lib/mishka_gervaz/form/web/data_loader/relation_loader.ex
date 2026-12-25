@@ -217,13 +217,14 @@ defmodule MishkaGervaz.Form.Web.DataLoader.RelationLoader do
   def append_page(shown, more), do: shown ++ more
 
   @doc """
-  The options whose label holds `search_term`. A group `{group_label, [options]}` is kept whole when
+  The options whose label holds `search_term` as a person sees both
+  (`MishkaGervaz.Helpers.search_text/1`). A group `{group_label, [options]}` is kept whole when
   its own label holds it, else with the options that do, and left out when none does.
   """
   @spec matching_options(list(), String.t()) :: list()
   def matching_options(options, search_term) do
-    term = String.downcase(search_term)
-    holds? = &String.contains?(String.downcase(to_string(&1)), term)
+    term = MishkaGervaz.Helpers.search_text(search_term)
+    holds? = &String.contains?(MishkaGervaz.Helpers.search_text(&1), term)
 
     Enum.flat_map(options, fn
       {group_label, opts} when is_list(opts) ->
