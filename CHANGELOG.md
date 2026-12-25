@@ -9,6 +9,7 @@
 - A `:date` or `:datetime` field takes `today`, the day its calendar marks and opens on, as a `Date` or a function of the form state, for a form about a place whose day is not UTC's; left out, it is the day in UTC as before (`MishkaGervaz.Form.Types.Field.DateTime.today/1`)
 
 ### Bug fixes:
+- A toast no longer covers the button at the foot of an open window: while a window stands in the middle of the screen, the toasts stand in the other bottom corner, at the start side (`MishkaGervaz.Toast.toasts/1`)
 - An option is found by the name it shows: a translated label holds invisible direction marks around its values, so typing "before create" found nothing in a list that shows "Page: before create". Every search over a list in memory (a form's relation, `:select` and key picker, a combobox, a multi select, a table's filter) now leaves the marks out of the label and of what is typed or pasted (`MishkaGervaz.Helpers.search_text/1`); what is shown and saved stays as it was
 - A filter that a page fixes or opens at `false` (`fixed_filters`, `MishkaGervaz.Table.Web.Live`) keeps the table to it. It was left out, so the table showed every row (`MishkaGervaz.Table.Web.Events.given_values/2`)
 - The first ArrowDown in an open relation list goes to the option after the picked one: the picked option leads the list, so ArrowDown and Enter picked the same option again instead of another (`MishkaGervaz.UIAdapters.Tailwind.search_select/1`)

@@ -150,8 +150,9 @@ defmodule MishkaGervaz.Toast do
   While a drawer or a bottom sheet of `MishkaGervaz.UIAdapters.Tailwind` is open (its `<body>`
   carries `data-gervaz-panel`), the toasts rise to 108px from the bottom, above the panel's foot
   and the submit row of a gervaz form in it (71px and 95px tall from the bottom edge), so a toast
-  never covers the panel's buttons. A window in the middle of the screen lifts them only below
-  640px, where it is a bottom sheet.
+  never covers the panel's buttons. A window in the middle of the screen has its buttons at its end
+  side, as high or low as its content makes it, so while one is open the toasts stand in the other
+  corner, at the start side. Below 640px it is a bottom sheet, and lifts them as one.
 
   ## Attributes
     * `:toasts` - the toasts, the page's `@gervaz_toasts`
@@ -177,7 +178,8 @@ defmodule MishkaGervaz.Toast do
       aria-live="polite"
       class={[
         "pointer-events-none fixed bottom-6 end-6 z-[70] flex flex-col items-end gap-2 max-[640px]:bottom-4 max-[640px]:start-3 max-[640px]:end-3",
-        "[body[data-gervaz-panel=drawer]_&]:bottom-[108px] [body[data-gervaz-panel=sheet]_&]:bottom-[108px] max-[640px]:[body[data-gervaz-panel=window]_&]:bottom-[108px]"
+        "[body[data-gervaz-panel=drawer]_&]:bottom-[108px] [body[data-gervaz-panel=sheet]_&]:bottom-[108px] max-[640px]:[body[data-gervaz-panel=window]_&]:bottom-[108px]",
+        "min-[641px]:[body[data-gervaz-panel=window]_&]:start-6 min-[641px]:[body[data-gervaz-panel=window]_&]:end-auto min-[641px]:[body[data-gervaz-panel=window]_&]:items-start"
       ]}
     >
       <div
