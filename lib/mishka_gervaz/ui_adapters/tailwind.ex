@@ -50,6 +50,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       resolve_bulk_confirm: 2,
       resolve_label: 1,
       resolve_ui_label: 1,
+      search_text: 1,
       translate_text: 1,
       translate_text: 2
     ]
@@ -552,7 +553,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
   defp picked_shown?(label, value, options, term) do
     Enum.any?(option_choices(options), fn {_, v} -> v == value end) or
-      String.contains?(String.downcase(to_string(label)), String.downcase(term))
+      label_holds?(label, search_text(term))
   end
 
   defp picked_option(_choices, ""), do: nil
@@ -4564,7 +4565,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   # whose label or value holds it, case aside; at most `limit`, and how many more there are.
   defp narrowed(options, value, limit) do
     value = to_string(value)
-    typed = value |> String.trim() |> String.downcase()
+    typed = value |> search_text() |> String.trim()
 
     kept =
       case typed == "" or List.keymember?(options, value, 1) do
@@ -4576,9 +4577,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   end
 
   defp holds?({label, value}, typed),
-    do:
-      String.contains?(String.downcase(label), typed) or
-        String.contains?(String.downcase(value), typed)
+    do: label_holds?(label, typed) or label_holds?(value, typed)
 
   defp calendar(assigns) do
     {day, {hour, minute}} = DateTimeField.parts(assigns[:value])
@@ -5013,11 +5012,11 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   defp searched_picks(selected_options, term) when term in [nil, ""], do: selected_options
 
   defp searched_picks(selected_options, term) do
-    term = String.downcase(term)
+    term = search_text(term)
     Enum.filter(selected_options, fn {label, _} -> label_holds?(label, term) end)
   end
 
-  defp label_holds?(label, term), do: String.contains?(String.downcase(to_string(label)), term)
+  defp label_holds?(label, term), do: String.contains?(search_text(label), term)
 
   # The options in the order they were loaded, and after them the picks they do not hold: a press
   # moves no row, so a second quick press lands on the row it aims at. The picks lead the list as it

@@ -155,6 +155,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       resolve_ui_label: 1,
       resolve_dynamic: 2,
       resolve_translated_options: 1,
+      search_text: 1,
       translate_options: 1,
       translate_text: 1,
       accessible?: 2,
@@ -1448,8 +1449,8 @@ defmodule MishkaGervaz.Form.Templates.Standard do
   end
 
   defp option_text?(options, text) do
-    wanted = String.downcase(text)
-    options |> option_texts() |> Enum.any?(&(String.downcase(&1) == wanted))
+    wanted = search_text(text)
+    options |> option_texts() |> Enum.any?(&(search_text(&1) == wanted))
   end
 
   defp option_texts(options) when is_list(options), do: Enum.flat_map(options, &option_text/1)

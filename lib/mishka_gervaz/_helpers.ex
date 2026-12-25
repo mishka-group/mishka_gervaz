@@ -5,6 +5,21 @@ defmodule MishkaGervaz.Helpers do
 
   use Phoenix.Component
 
+  @direction_marks [
+    "\u061C",
+    "\u200E",
+    "\u200F",
+    "\u202A",
+    "\u202B",
+    "\u202C",
+    "\u202D",
+    "\u202E",
+    "\u2066",
+    "\u2067",
+    "\u2068",
+    "\u2069"
+  ]
+
   @doc """
   Dynamic component wrapper using apply/3 for proper Phoenix lifecycle.
   See: https://hexdocs.pm/phoenix_live_view/Phoenix.Component.html#module-dynamic-component-rendering
@@ -93,6 +108,25 @@ defmodule MishkaGervaz.Helpers do
   end
 
   def strip_tags(value), do: value
+
+  @doc """
+  A label, or what a person typed, as a search in memory compares it: in lower case and without the
+  invisible marks that set a text's direction (Unicode's `Bidi_Control`). A translation puts such
+  marks around the values of a sentence, so a label holds them where the person sees none, and a
+  shown name that is pasted into a search box may bring them. Both sides of a comparison go through
+  here; what is shown and what is saved keep theirs.
+
+  ## Examples
+
+      iex> MishkaGervaz.Helpers.search_text("\\u2068Page\\u2069: before \\u2068create\\u2069")
+      "page: before create"
+
+      iex> MishkaGervaz.Helpers.search_text(:blog_post)
+      "blog_post"
+  """
+  @spec search_text(String.Chars.t()) :: String.t()
+  def search_text(value),
+    do: value |> to_string() |> String.replace(@direction_marks, "") |> String.downcase()
 
   @doc """
   Translates a string a resource declared in its DSL, in the caller's locale.
