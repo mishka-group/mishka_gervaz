@@ -17,6 +17,37 @@ defmodule MishkaGervaz.UIAdapters.TailwindTest do
     render_component(&Tailwind.select/1, Map.merge(base, assigns))
   end
 
+  describe "checkbox/1" do
+    # The classes of the label and of its box.
+    defp box_classes(assigns) do
+      label =
+        (&Tailwind.checkbox/1)
+        |> render_component(Map.merge(%{name: "all", value: "all", label: "Select all"}, assigns))
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("label")
+
+      for part <- [label, LazyHTML.query(label, "input[type=checkbox]")],
+          [classes] = LazyHTML.attribute(part, "class"),
+          do: String.split(classes)
+    end
+
+    test "a shut one is dimmed with its words and has one cursor, whatever its class names" do
+      [label, box] = box_classes(%{disabled: true, class: "size-4 cursor-pointer"})
+
+      assert "opacity-60" in label
+      assert "cursor-not-allowed!" in label
+      assert "cursor-not-allowed!" in box
+    end
+
+    test "an open one keeps the look it is given" do
+      [label, box] = box_classes(%{class: "size-4 cursor-pointer"})
+
+      refute "opacity-60" in label
+      refute "cursor-not-allowed!" in label
+      assert box == ["size-4", "cursor-pointer"]
+    end
+  end
+
   describe "select/1 empty choice" do
     defp bare_select(assigns) do
       render_component(
