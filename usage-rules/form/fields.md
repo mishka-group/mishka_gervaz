@@ -95,7 +95,7 @@ second lines are translated. The UI adapter draws them with `choice_cards/1` and
 | `live_errors` | bool | `false` | a new record's form shows this field's own errors as it is typed, once it holds a value, instead of after the first save: a check that helps while typing, such as an IBAN's shape |
 | `show_on` | `:create` \| `:update` | — | show only in that mode |
 | `default` | any | — | the value a create form starts with; the mount's `defaults` win |
-| `depends_on` | atom | — | cascading select; must be a field in this form |
+| `depends_on` | atom | — | cascading select; must be a field in this form, of any type that holds one value or a list of choices |
 | `virtual` | bool | `false` | not a resource attribute |
 | `resource` | Ash resource | — | **required** for virtual `:relation` / `:select` |
 | `derive_value` | `fn record -> value` | — | how edit mode reads a virtual field off the record |
@@ -222,6 +222,8 @@ end
 ```
 
 A picked `include_nil` parent arrives as `"__nil__"`, not `nil`.
+The value of a parent that is no relation, such as cards or a select, arrives as the browser posts it, a text
+(`"yearly"`, a list of them from a `:multi_select`), or as the record or the `default` holds it (`:yearly`) until it is changed.
 
 When a parent changes — a new pick, a toggle in a multi-select, the same pick again to empty it, a
 clear, a combobox choice, or `field_change` — every field that depends on it, directly or down the

@@ -138,6 +138,7 @@ defmodule MishkaGervaz.Form.Web.DataLoader do
               state
               |> DataLoaderHelpers.extract_defaults_to_field_values()
               |> DataLoaderHelpers.put_search_values(state, form)
+              |> DataLoaderHelpers.put_parent_values(state, form)
 
             state =
               State.update(state,
@@ -254,6 +255,7 @@ defmodule MishkaGervaz.Form.Web.DataLoader do
           state
           |> DataLoaderHelpers.extract_dependency_values(form)
           |> DataLoaderHelpers.put_search_values(state, form)
+          |> DataLoaderHelpers.put_parent_values(state, form)
 
         state =
           State.update(state,
@@ -354,7 +356,9 @@ defmodule MishkaGervaz.Form.Web.DataLoader do
       def handle_async_result(_, _, socket), do: socket
 
       defp load_dependent_relations(socket, state) do
-        DataLoaderHelpers.load_dependent_relations(socket, state, &load_relation_options/3)
+        DataLoaderHelpers.load_dependent_relations(socket, state, fn socket, _state, name ->
+          load_relation_options(socket, socket.assigns.form_state, name)
+        end)
       end
 
       defp load_readonly_relation_options(socket, state) do
