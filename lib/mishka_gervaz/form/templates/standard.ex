@@ -170,6 +170,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
   alias MishkaGervaz.Form.Web.Events.StepHandler
   alias MishkaGervaz.Form.Web.State
   alias MishkaGervaz.Form.Web.UploadHelpers
+  alias MishkaGervaz.LatePicks
   alias MishkaGervaz.UIAdapters.Tailwind
 
   @impl true
@@ -239,6 +240,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
             multipart={has_uploads?(@static)}
             novalidate
           >
+            <LatePicks.mark picks={@state.picks} />
             {render_notices_at(assigns, :form_top)}
             {render_notices_at(assigns, :before_header)}
             {render_form_header(assigns)}

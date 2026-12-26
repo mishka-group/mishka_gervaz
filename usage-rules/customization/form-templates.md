@@ -104,6 +104,12 @@ Form `js` hooks are pushed to the browser as a `"gervaz:exec-js"` event targetin
 `<component-id>-form-wrapper`. Keep that id on your root element or the JS hooks silently do
 nothing.
 
+## The count of picks
+
+A template that draws its own `<.form phx-change="validate">` puts
+`<MishkaGervaz.LatePicks.mark picks={@state.picks} />` in it, as `Standard` does: a pick made just
+before another field changes is then kept, though the browser posted the form before it drew the pick.
+
 ## Template or adapter? — decide with this table
 
 | Symptom | Change |
@@ -119,6 +125,7 @@ nothing.
 - [ ] `use MishkaGervaz.Form.Behaviours.Template` rather than implementing all eight
 - [ ] `name/0`, `label/0`, `icon/0`, `render/1` implemented
 - [ ] Root element carries `id={"#{@static.id}-form-wrapper"}`
+- [ ] `<MishkaGervaz.LatePicks.mark picks={@state.picks} />` inside a form of its own
 - [ ] The eight render stages kept in order, so notice positions still mean something
 - [ ] `static.submit_visible?` and `static.submit_alternatives` honoured
 - [ ] `render_field/1` left delegating unless the wrapper genuinely differs

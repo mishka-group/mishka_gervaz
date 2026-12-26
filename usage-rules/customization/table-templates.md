@@ -120,6 +120,7 @@ most:
 | `has_user_visible_actions?/2` | whether to draw an action area at all |
 | `action_visible?/3` | the `:active` / `:archived` / `fn record, state` rule |
 | `render_filters/1`, `render_pagination/1`, `render_bulk_actions/1` | the standard bars |
+| `MishkaGervaz.LatePicks.mark/1` | the count of picks, which `render_filter/1` draws with a relation filter; a template that draws a relation filter without it puts this in the form, so a pick is kept when a word is typed right after it |
 | `render_load_earlier/1` | the Load earlier button above the rows, for a `:load_more` / `:infinite` table opened past its first page; a template that draws its own pager draws it, or a button sending `"load_earlier"` |
 | `table_counts/1` | the `%{shown:, total:, more?:, loading?:}` the `table_footer` slot receives |
 | `render_overlays/1` | the last thing in the root element: the row drawer and the question window, while one is open |

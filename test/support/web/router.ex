@@ -47,6 +47,8 @@ defmodule MishkaGervaz.Test.Web.Router do
     * `/crates/drawer` — the same page with the form in a drawer whose close the page decides.
     * `/pins` — `MishkaGervaz.Test.Web.PinPageLive`, a page with a table of
       `MishkaGervaz.Test.Web.PinItem`, which reads its rows in memory in the LiveView's own process.
+    * `/trips` — `MishkaGervaz.Test.Web.TripPageLive`, a page with the form of
+      `MishkaGervaz.Test.Web.TripItem`, a picker of every kind beside a typed field.
     * `/lines` — `MishkaGervaz.Test.Web.FilterPageLive`, a page that lists
       `MishkaGervaz.Test.Web.LineItem` itself and draws its table's filters with a filter bar.
     * `/lanes` — `MishkaGervaz.Test.Web.LanePageLive`, a page that owns its URL, with a table of
@@ -93,6 +95,7 @@ defmodule MishkaGervaz.Test.Web.Router do
     live "/crates", MishkaGervaz.Test.Web.CratePageLive, :page
     live "/crates/drawer", MishkaGervaz.Test.Web.CratePageLive, :drawer
     live "/pins", MishkaGervaz.Test.Web.PinPageLive
+    live "/trips", MishkaGervaz.Test.Web.TripPageLive
     live "/lines", MishkaGervaz.Test.Web.FilterPageLive
     live "/lanes", MishkaGervaz.Test.Web.LanePageLive
   end

@@ -116,6 +116,7 @@ defmodule MishkaGervaz.Table.Web.Events do
   alias MishkaGervaz.Resource.Info.Table, as: Info
   alias MishkaGervaz.Resource.Info.Form, as: FormInfo
   alias MishkaGervaz.Errors
+  alias MishkaGervaz.LatePicks
   alias MishkaGervaz.Question
   alias MishkaGervaz.Table.Templates.Shared
   alias MishkaGervaz.Table.Types.Filter.DateRange
@@ -867,15 +868,18 @@ defmodule MishkaGervaz.Table.Web.Events do
   @doc """
   The filter values the filter form `params` holds for `state`'s table, as `"filter"` reads them:
   each filter's value sanitized and parsed by its type, an empty one left out, and a `:relation`
-  filter or one with `visible false` that the form does not hold keeping the value it had. A page
+  filter or one with `visible false` that the form does not hold keeping the value it had. So does a
+  relation filter whose pick the page had not drawn yet (`MishkaGervaz.LatePicks`). A page
   that draws a table's filters without the table (`MishkaGervaz.Table.Web.FilterBar`) reads its form
   with it too.
   """
   @spec form_values(map(), State.t()) :: map()
   def form_values(params, state) do
+    {late, params} = LatePicks.posted(params, state.picks)
+
     state.static.filters
-    |> Enum.reduce(%{}, fn filter, acc ->
-      field_name = to_string(filter.name)
+    |> Enum.reduce(%{}, fn %{name: name} = filter, acc ->
+      field_name = to_string(name)
 
       value =
         case filter.type do
@@ -893,6 +897,9 @@ defmodule MishkaGervaz.Table.Web.Events do
         end
 
       cond do
+        is_map_key(late, name) ->
+          Map.merge(acc, Map.take(state.filter_values, [name]))
+
         is_nil(value) or value == "" ->
           existing = Map.get(state.filter_values, filter.name)
 
