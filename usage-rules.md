@@ -66,6 +66,19 @@ A table's or form's loads run in the Gettext locale of the page. For your own wo
 process whose result holds words, use `MishkaGervaz.Messages.start_async/4`,
 `MishkaGervaz.Messages.assign_async/4` or `MishkaGervaz.Messages.in_caller_locale/1`.
 
+A moment is shown, typed and filtered in UTC unless you name the time zone your people read:
+
+```elixir
+# config/config.exs — optional. A zone needs a time zone database, such as `tz`.
+config :elixir, :time_zone_database, Tz.TimeZoneDatabase
+config :mishka_gervaz, :time_zone, {MyApp.Clock, :zone}            # fn -> "Europe/Berlin"
+config :mishka_gervaz, :time_zone_name, {MyApp.Clock, :name}       # fn zone -> "Berlin"; the IANA name when left out
+config :mishka_gervaz, :date_formatter, {MyApp.Clock, :format}     # fn value, format -> text, for what a table writes
+```
+
+The function runs in the process of the page, so it may answer per person. Forms still hold and save UTC
+(`MishkaGervaz.Clock`).
+
 Then add the extension in two places:
 
 ```elixir

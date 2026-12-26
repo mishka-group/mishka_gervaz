@@ -1573,8 +1573,10 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   Given `:picker`, as a form's `:datetime` field is, it is the calendar `date_input/1` draws, with
   the hour and the minute under the days — sent as `picker_time` — and a Done that closes it.
   `:min` and `:max` (`"2024-09-09T22:45:00"`) bound it as they do the date's, and `:step` is the
-  minutes between the minutes offered. Without `:picker` it is the browser's `datetime-local`
-  input, with `min`, `max` and `step` set from them.
+  minutes between the minutes offered. Its `:value` is in UTC and drawn on the clock of the
+  application (`MishkaGervaz.Clock`), whose times `:min` and `:max` are. Without `:picker` it is the
+  browser's `datetime-local` input, which draws `:value` as it is, with `min`, `max` and `step`
+  set from them.
   """
   @impl true
   def datetime_input(%{picker: %{}} = assigns), do: calendar(assign(assigns, :kind, :datetime))
@@ -4580,7 +4582,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
     do: label_holds?(label, typed) or label_holds?(value, typed)
 
   defp calendar(assigns) do
-    {day, {hour, minute}} = DateTimeField.parts(assigns[:value])
+    {day, {hour, minute}} = DateTimeField.shown_parts(assigns[:value], assigns.kind)
+    {held_day, held_time} = DateTimeField.parts(assigns[:value])
     {first_day, _time} = DateTimeField.parts(assigns[:min])
     {last_day, _time} = DateTimeField.parts(assigns[:max])
     month = assigns.picker[:month]
@@ -4599,8 +4602,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         hour: hour,
         minute: minute,
         month: month,
-        today: assigns[:today] || Date.utc_today(),
-        stored: if(day, do: DateTimeField.value(day, {hour, minute}, assigns.kind), else: ""),
+        today: assigns[:today] || MishkaGervaz.Clock.today(),
+        stored:
+          if(held_day, do: DateTimeField.value(held_day, held_time, assigns.kind), else: ""),
         days: month && calendar_days(month, week_start),
         weekdays: weekday_names(week_start),
         minutes: minutes(assigns[:step], minute),

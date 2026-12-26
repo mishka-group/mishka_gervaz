@@ -110,13 +110,24 @@ second lines are translated. The UI adapter draws them with `choice_cards/1` and
 | `position` | int \| `:first` \| `:last` \| `{:before, f}` \| `{:after, f}` | — | |
 | `include_nil` | bool \| string \| `fn -> string` | `false` | adds a nil option; the string is its label |
 | `min` / `max` | int \| float \| `Decimal` \| `Date` \| `DateTime` \| `NaiveDateTime` \| `fn -> value` \| `fn state -> value` | — | `:number` / `:range`, compared as `Decimal`s, so `min Decimal.new("0.50")` bounds a price exactly and a save of `0.49` reads "Price must be 0.50 or more" (a `:number` input is a text input, so a typed `3-1` reaches the form and reads "must be a number", and an input whose value is refused keeps what was typed, "1e5" rather than "100000", while its error stands; a `:range` input carries `min`/`max`); on `:date` / `:datetime` the picker greys out days outside them and the save refuses them (`min fn -> DateTime.utc_now() end` is always now). `fn state ->` gets the form state as `visible` does, so `fn %{mode: :create} -> DateTime.utc_now(); _state -> nil end` bounds only a new record; `nil` is no bound |
-| `today` | `Date` \| `fn -> day` \| `fn state -> day` | the day in UTC | on `:date` / `:datetime`, the day the calendar marks as today and opens on while it is empty; give it when the form is about a place in another time zone. It bounds nothing: `min` does |
+| `today` | `Date` \| `fn -> day` \| `fn state -> day` | the day on the application's clock | on `:date` / `:datetime`, the day the calendar marks as today and opens on while it is empty; give it when the form is about a place in another time zone. It bounds nothing: `min` does |
 | `min_chars` | int | — | before search fires |
 | `auto_fields` | bool | `false` | on `:nested`, auto-detect the sub-fields you did not declare |
 | `nested_fields` | list | `[]` | filled by the `nested_field` entities |
 | `add_label` / `remove_label` | string \| `fn -> string` | — | repeater buttons |
 | `movable` | boolean | `false` | each row of a `:nested` list gets "Move up" and "Move down" buttons (mouse, touch and keyboard); the rows are saved in the order they stand |
 | `row_label` | atom \| `fn row ->` \| `fn row, index ->` | — | what each `:key_list` row's head reads in place of its number: a key whose value names the row, or a function of the row (string keys, index from 0); `nil` or blank reads "New" |
+
+## The clock of a `:datetime` field
+
+A `:datetime` field holds, posts and saves **UTC**. It shows and takes UTC too, unless the application names the
+time zone its people read, `config :mishka_gervaz, :time_zone, {MyApp.Clock, :zone}` ([../../usage-rules.md](../../usage-rules.md)):
+then a time a person types is the time they see, the zone stands in small words under the field, and a
+`Date` as `min` or `max` is a day on that clock. Hooks (`on_validate`, `before_save`) still get UTC, so convert nothing
+in them. A time that summer time leaves out is taken as the first one after it, and shown so before the save; one
+it tells twice is the first of the two. The `:datetime` sub-field of a `:nested` field does the same with the browser's own
+input. A custom `ui_adapter` that draws a form's `:datetime` with an input of its own gets the UTC value and `picker`: show
+`MishkaGervaz.Form.Types.Field.DateTime.shown_parts/2` of it, and send the `picker_*` events.
 
 ## `ui do … end`
 

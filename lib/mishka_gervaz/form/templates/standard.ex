@@ -2262,7 +2262,7 @@ defmodule MishkaGervaz.Form.Templates.Standard do
         |> put_present(:step, get_in_map(field, [:ui, :step]))
         |> put_present(:today, DateTimeField.today(field))
         |> put_present(:first_day_of_week, get_in_map(field, [:ui, :first_day_of_week]))
-        |> dynamic_component()
+        |> on_clock(kind)
 
       :time ->
         base
@@ -3089,7 +3089,13 @@ defmodule MishkaGervaz.Form.Templates.Standard do
   end
 
   defp sub_field_input(%{sf: %{type: :datetime}} = assigns) do
-    assigns |> sub_field_base() |> assign(:function, :datetime_input) |> dynamic_component()
+    case MishkaGervaz.Clock.name() do
+      nil ->
+        assigns |> sub_field_base() |> assign(:function, :datetime_input) |> dynamic_component()
+
+      zone_name ->
+        assigns |> assign(:zone_name, zone_name) |> clock_sub_field()
+    end
   end
 
   defp sub_field_input(assigns) do
@@ -3121,6 +3127,85 @@ defmodule MishkaGervaz.Form.Templates.Standard do
       true -> apply(ui, fun, args)
       false -> fallback
     end
+  end
+
+  defp on_clock(assigns, :date), do: dynamic_component(assigns)
+
+  defp on_clock(assigns, :datetime) do
+    case MishkaGervaz.Clock.name() do
+      nil -> dynamic_component(assigns)
+      zone_name -> assigns |> assign(:zone_name, zone_name) |> with_time_zone()
+    end
+  end
+
+  defp with_time_zone(assigns) do
+    assigns =
+      assign(assigns, :control, assigns |> described_by_time_zone() |> dynamic_component())
+
+    ~H"""
+    {@control}
+    <.time_zone_note id={@id} name={@zone_name} />
+    """
+  end
+
+  defp described_by_time_zone(assigns) do
+    ids = Enum.reject([assigns[:aria_describedby], "#{assigns.id}-time-zone"], &is_nil/1)
+    assign(assigns, :aria_describedby, Enum.join(ids, " "))
+  end
+
+  defp clock_sub_field(assigns) do
+    base = sub_field_base(assigns)
+
+    assigns =
+      assigns
+      |> assign(:held, held_text(base.value))
+      |> assign(:held_name, clock_name(assigns.input_name, assigns.sf.name))
+      |> assign(
+        :control,
+        base
+        |> Map.put(:value, DateTimeField.shown_value(base.value))
+        |> described_by_time_zone()
+        |> assign(:function, :datetime_input)
+        |> dynamic_component()
+      )
+
+    ~H"""
+    <input
+      :if={!@sf.readonly}
+      type="hidden"
+      id={"#{@input_id}-held"}
+      name={@held_name}
+      value={@held}
+    />
+    {@control}
+    <.time_zone_note id={@input_id} name={@zone_name} />
+    """
+  end
+
+  defp held_text(%struct{} = at) when struct in [DateTime, NaiveDateTime],
+    do: struct.to_iso8601(at)
+
+  defp held_text(value), do: value
+
+  defp clock_name(input_name, name) do
+    String.replace_suffix(
+      input_name,
+      "[#{name}]",
+      "[#{MishkaGervaz.Form.Web.Events.Helpers.clock_key(name)}]"
+    )
+  end
+
+  defp time_zone_note(assigns) do
+    ~H"""
+    <p
+      id={"#{@id}-time-zone"}
+      data-role="gervaz-time-zone"
+      dir="auto"
+      class="mt-1.5 text-[11.5px] font-medium text-[#6d6a63]"
+    >
+      {@name}
+    </p>
+    """
   end
 
   defp sub_field_base(assigns) do

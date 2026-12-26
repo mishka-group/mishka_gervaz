@@ -40,6 +40,8 @@ defmodule MishkaGervaz.Test.Web.Router do
       `MishkaGervaz.Test.Web.PlacedItem`'s form in its own cards.
     * `/rules` — `MishkaGervaz.Test.Web.RulePageLive`, a page with the form of
       `MishkaGervaz.Test.Web.RuleItem`, whose fields each carry a rule.
+    * `/slots` — `MishkaGervaz.Test.Web.SlotPageLive`, a page with the form of
+      `MishkaGervaz.Test.Web.SlotItem`, whose fields hold times.
     * `/crates` — `MishkaGervaz.Test.Web.CratePageLive`, a page with the form of
       `MishkaGervaz.Test.Web.CrateItem`, whose upload takes a file of any type.
     * `/crates/drawer` — the same page with the form in a drawer whose close the page decides.
@@ -87,6 +89,7 @@ defmodule MishkaGervaz.Test.Web.Router do
     live "/toasts", MishkaGervaz.Test.Web.ToastPageLive
     live "/placed", MishkaGervaz.Test.Web.PlacedPageLive
     live "/rules", MishkaGervaz.Test.Web.RulePageLive
+    live "/slots", MishkaGervaz.Test.Web.SlotPageLive
     live "/crates", MishkaGervaz.Test.Web.CratePageLive, :page
     live "/crates/drawer", MishkaGervaz.Test.Web.CratePageLive, :drawer
     live "/pins", MishkaGervaz.Test.Web.PinPageLive

@@ -374,7 +374,7 @@ defmodule MishkaGervaz.Form.Entities.Field do
                 today: [
                   type: {:or, [{:struct, Date}, {:fun, 0}, {:fun, 1}]},
                   doc:
-                    "The day the calendar of a `:date` or `:datetime` field marks as today, and opens on while it is empty. A `Date`, `fn -> day end`, or `fn state -> day end` given the form state as `min` is, for a form about a place whose day is not UTC's. The day in UTC when not set."
+                    "The day the calendar of a `:date` or `:datetime` field marks as today, and opens on while it is empty. A `Date`, `fn -> day end`, or `fn state -> day end` given the form state as `min` is, for a form about a place whose day is not the application's. The day on the application's clock when not set, UTC unless it names one (`MishkaGervaz.Clock`)."
                 ],
                 max_length: [
                   type: :pos_integer,
