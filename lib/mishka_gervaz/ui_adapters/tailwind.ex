@@ -648,6 +648,12 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   of an input that still has the focus, as it does after Escape. An input marked `data-free-text`
   keeps its text, and its text unselected.
 
+  For the same reason a pick drawn while the input has the focus, as when Tab brought it there before
+  the server had answered, would leave the last pick's label in the box: the hook writes a changed
+  `data-label` into it, a combobox's too, unless the person has typed in it since.
+  `Phoenix.LiveView.JS` sets an input's attribute and not the text it shows, and LiveView's
+  `phx-patch-focused` would draw over what is being typed.
+
   The combobox and the form's calendar carry the same hook, so Escape closes just their list (a
   modal around the form stays open) and Tab out of them closes it.
 
@@ -879,6 +885,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           if (this.isOpen()) this.opening = false;
           this.listen();
           this.inView();
+          this.named();
         },
         destroyed() {
           window.removeEventListener("keydown", this.escape, true);
@@ -911,11 +918,41 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
             if (!open()) this.picked = count;
           };
 
+          const box = () => this.el.querySelector("input[role=combobox][data-label]");
+
+          // Whether the box holds what the person typed, which is theirs until they pick or clear.
+          let typed = false;
+          let label = box()?.dataset.label;
+
+          this.el.addEventListener("input", (e) => {
+            if (e.target === box()) typed = true;
+          });
+
+          this.el.addEventListener("click", (e) => {
+            if (e.target.closest?.("[role=option], [data-role=gervaz-search-clear]")) typed = false;
+          });
+
+          // A pick drawn while the box holds the focus: LiveView leaves a focused input's text alone,
+          // so a new label is written here, and stays selected when the old one was.
+          this.named = () => {
+            const input = box();
+            if (!input) return;
+            const renamed = input.dataset.label !== label;
+            label = input.dataset.label;
+            if (document.activeElement !== input) typed = false;
+            if (!renamed || typed || input.value === label) return;
+            const whole = input.selectionStart === 0 && input.selectionEnd === input.value.length;
+            input.value = label;
+            if (whole) input.select();
+          };
+
           // A list closed without a pick puts back the picked label (`data-label`, empty when
           // nothing is picked): LiveView keeps a focused input's typed text through the redraw.
           const restore = () => {
-            const input = this.el.querySelector("input[role=combobox]");
-            if (input && "label" in input.dataset && !("freeText" in input.dataset)) input.value = input.dataset.label;
+            const input = box();
+            if (!input || "freeText" in input.dataset) return;
+            input.value = input.dataset.label;
+            typed = false;
           };
 
           const closes = () => {
@@ -4496,6 +4533,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         dir={icon_dir(@icon, "auto")}
         name={@name}
         value={shown_value(@value)}
+        data-label={shown_value(@value) || ""}
         placeholder={@placeholder}
         disabled={@disabled}
         class={[
