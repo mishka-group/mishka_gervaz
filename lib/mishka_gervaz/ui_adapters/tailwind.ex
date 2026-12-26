@@ -1440,6 +1440,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
   The whole label is the target of a click. On a touch screen it is at least 44 px tall with words,
   and 44 px square around a box alone, which takes no more room on the page for it.
+
+  A `:disabled` one is dimmed whole, its words too, and shows the "not allowed" cursor over the box
+  and the label, whatever cursor `:class` or a wrapper around it names.
   """
   @impl true
   def checkbox(assigns) do
@@ -1467,7 +1470,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       if(@label || @description,
         do: "pointer-coarse:min-h-11",
         else: "min-h-6 min-w-6 pointer-coarse:-m-3.5 pointer-coarse:p-3.5"
-      )
+      ),
+      @disabled && "cursor-not-allowed! opacity-60"
     ]}>
       <.render_icon :if={@icon} name={@icon} class="w-4 h-4 text-[#a8a5a0]" />
       <input :if={@hidden_input} type="hidden" name={@name} value="false" />
@@ -1480,7 +1484,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         disabled={@disabled}
         aria-invalid={@aria_invalid && "true"}
         aria-describedby={@aria_describedby}
-        class={[@class, @description && "mt-0.5 flex-none", @disabled && "cursor-not-allowed"]}
+        class={[@class, @description && "mt-0.5 flex-none", @disabled && "cursor-not-allowed!"]}
         phx-click={@phx_click}
         phx-target={@phx_target}
         phx-value-id={@phx_value_id}
