@@ -57,6 +57,7 @@ defmodule MishkaGervaz.Table.Web.Events.RelationFilterHandler do
   """
 
   alias MishkaGervaz.Form.Web.Events.RelationHandler
+  alias MishkaGervaz.LatePicks
   alias MishkaGervaz.Table.Web.{State, DataLoader}
   alias MishkaGervaz.Table.Web.DataLoader.RelationLoader
   alias MishkaGervaz.Resource.Info.Table, as: Info
@@ -389,9 +390,15 @@ defmodule MishkaGervaz.Table.Web.Events.RelationFilterHandler do
     {new_filter_values, cleaned_relation_state} =
       MishkaGervaz.Helpers.invalidate_dependents(new_filter_values, state.filter_values, state)
 
+    picked =
+      for %{name: name} <- state.static.filters,
+          new_filter_values[name] != state.filter_values[name],
+          do: name
+
     %{
       state
       | filter_values: new_filter_values,
+        picks: LatePicks.made(state.picks, picked),
         relation_filter_state: Map.merge(cleaned_relation_state, new_relation_filter_state)
     }
   end

@@ -363,7 +363,7 @@ defmodule MishkaGervaz.Form.Web.Live do
 
   alias MishkaGervaz.Form.Templates.Standard
   alias MishkaGervaz.Form.Web.{State, DataLoader, Events, Renderer}
-  alias MishkaGervaz.Form.Web.Events.{RelationHandler, StepHandler}
+  alias MishkaGervaz.Form.Web.Events.{LatePicks, RelationHandler, StepHandler}
   alias MishkaGervaz.Form.Web.UploadHelpers
   alias MishkaGervaz.Helpers
   alias MishkaGervaz.Resource.Info.Form, as: Info
@@ -741,6 +741,7 @@ defmodule MishkaGervaz.Form.Web.Live do
         empty_files: %{},
         start_values: nil,
         pickers: %{},
+        picks: %{state.picks | late: %{}},
         opened: (state.opened || 0) + 1
       ] ++ first_step(state)
     )
@@ -779,11 +780,14 @@ defmodule MishkaGervaz.Form.Web.Live do
   end
 
   def handle_event(event, params, socket) do
+    {params, settled_socket} = settle_picks(params, socket)
+
     {:noreply, handled_socket} =
-      events_module(socket.assigns[:form_state]).handle(event, params, socket)
+      events_module(socket.assigns[:form_state]).handle(event, params, settled_socket)
 
     new_socket =
       handled_socket
+      |> note_picks(settled_socket.assigns[:form_state], event, params)
       |> settle_dirty(socket.assigns[:form_state])
       |> announce_dirty(dirty?(socket))
       |> announce_failed(failed_saves(socket))
@@ -793,6 +797,23 @@ defmodule MishkaGervaz.Form.Web.Live do
 
     {:noreply, new_socket}
   end
+
+  defp settle_picks(params, %{assigns: %{form_state: %State{} = state}} = socket) do
+    {params, settled} = LatePicks.settle(params, state)
+    {params, assign(socket, :form_state, settled)}
+  end
+
+  defp settle_picks(params, socket), do: {params, socket}
+
+  defp note_picks(
+         %{assigns: %{form_state: %State{} = state}} = socket,
+         %State{} = before,
+         event,
+         params
+       ),
+       do: assign(socket, :form_state, LatePicks.note(state, before, event, params))
+
+  defp note_picks(socket, _before, _event, _params), do: socket
 
   defp events_module(%{static: %{config: %{events: %{module: mod}}}})
        when not is_nil(mod),

@@ -21,6 +21,7 @@ defmodule MishkaGervaz.Table.Templates.Shared do
   use MishkaGervaz.Messages
 
   alias Phoenix.LiveView.JS
+  alias MishkaGervaz.LatePicks
   alias MishkaGervaz.Table.Web.State
   alias MishkaGervaz.UIAdapters.Tailwind
 
@@ -891,6 +892,7 @@ defmodule MishkaGervaz.Table.Templates.Shared do
             {@resolved_label}
           </label>
           {MishkaGervaz.Table.Types.Filter.Relation.render_input(@filter_map, @value, @ui_adapter)}
+          <LatePicks.mark picks={@state.picks} />
         </div>
         """
 

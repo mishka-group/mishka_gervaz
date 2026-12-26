@@ -43,6 +43,10 @@ defmodule MishkaGervaz.Form.Web.State do
   first change arrived, so a change put back, a box ticked and unticked again, holds none.
   `start_values` is `nil` until that first change and again once the form starts over.
 
+  `picks` counts the picks made in the form's searched selects, comboboxes, calendars and searched keys,
+  so a change posted before a pick was drawn does not undo it
+  (`MishkaGervaz.Form.Web.Events.LatePicks`).
+
   `empty_files` holds, per upload, the names of the empty files the browser left out of its last
   drop or file picker choice, which the template names under the upload.
 
@@ -229,7 +233,8 @@ defmodule MishkaGervaz.Form.Web.State do
     failed_saves: 0,
     failed_focus: 0,
     step_moves: 0,
-    start_values: nil
+    start_values: nil,
+    picks: MishkaGervaz.LatePicks.none()
   ]
 
   @type loading_status :: :initial | :loading | :loaded | :error | :denied
@@ -263,7 +268,8 @@ defmodule MishkaGervaz.Form.Web.State do
           failed_saves: non_neg_integer(),
           failed_focus: non_neg_integer(),
           step_moves: non_neg_integer(),
-          start_values: map() | nil
+          start_values: map() | nil,
+          picks: MishkaGervaz.LatePicks.t()
         }
 
   @spec init(String.t(), module(), map() | nil) :: t()
@@ -591,28 +597,12 @@ defmodule MishkaGervaz.Form.Web.State do
     (`MishkaGervaz.Form.Types.Field.Select.first_value/2`).
     """
     @spec held_values(map()) :: map()
-    def held_values(%{form: %Phoenix.HTML.Form{} = form, static: %{fields: fields}} = state)
+    def held_values(%{form: %Phoenix.HTML.Form{}, static: %{fields: fields}} = state)
         when is_list(fields) do
-      picks = state.field_values || %{}
-
       values =
         fields
         |> Enum.reject(&match?(%{marks_dirty: false}, &1))
-        |> Map.new(fn %{name: name} = field ->
-          value =
-            case {field, picks} do
-              {%{type: type}, %{^name => picked}} when type in [:relation, :date, :datetime] ->
-                picked
-
-              {%{type: :select, mode: :search}, %{^name => picked}} ->
-                picked
-
-              _form_own ->
-                Phoenix.HTML.Form.input_value(form, name)
-            end
-
-          {name, shown(field, held(value), state)}
-        end)
+        |> Map.new(&{&1.name, held_value(state, &1)})
 
       %{
         values: values,
@@ -622,6 +612,26 @@ defmodule MishkaGervaz.Form.Web.State do
     end
 
     def held_values(_state), do: nil
+
+    @doc "What the form holds for one `field`, read as `held_values/1` reads it."
+    @spec held_value(map(), map()) :: term()
+    def held_value(%{form: %Phoenix.HTML.Form{} = form} = state, %{name: name} = field) do
+      value =
+        case {field, state.field_values || %{}} do
+          {%{type: type}, %{^name => picked}} when type in [:relation, :date, :datetime] ->
+            picked
+
+          {%{type: :select, mode: :search}, %{^name => picked}} ->
+            picked
+
+          _form_own ->
+            Phoenix.HTML.Form.input_value(form, name)
+        end
+
+      shown(field, held(value), state)
+    end
+
+    def held_value(_state, _field), do: nil
 
     # The files an upload took in and the form has not saved yet, by their names.
     defp uploaded(upload_state) when is_map(upload_state) do

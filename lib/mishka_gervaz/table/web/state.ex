@@ -253,7 +253,8 @@ defmodule MishkaGervaz.Table.Web.State do
     :after_keyset,
     :before_keyset,
     :first_page,
-    :groups
+    :groups,
+    picks: MishkaGervaz.LatePicks.none()
   ]
 
   @type loading_status :: :initial | :loading | :loaded | :error
@@ -302,7 +303,8 @@ defmodule MishkaGervaz.Table.Web.State do
           after_keyset: String.t() | nil,
           before_keyset: String.t() | nil,
           first_page: pos_integer(),
-          groups: %{String.t() => group()}
+          groups: %{String.t() => group()},
+          picks: MishkaGervaz.LatePicks.t()
         }
 
   @typedoc """

@@ -70,6 +70,16 @@ defmodule MishkaGervaz.Form.Web.Events.KeyPickerHandler do
   defp find_key(%{type: :key_list} = field, name, state),
     do: Enum.find(KeyList.keys(field, state), &(to_string(&1.name) == name))
 
+  @doc "The value the form holds at `place`, `nil` when its row or its key holds none."
+  @spec value(place(), State.t()) :: term()
+  def value(_place, %{form: nil}), do: nil
+
+  def value(%{field: field, key: key, row: row}, %{form: form}) do
+    held = Phoenix.HTML.Form.input_value(form, field.name)
+    row = if row, do: held |> KeyList.rows() |> Enum.at(row), else: held
+    row |> plain() |> Map.get(to_string(key.name))
+  end
+
   @doc """
   Handles the `relation_<action>` event of a key picker at `place`.
   """
