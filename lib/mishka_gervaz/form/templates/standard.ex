@@ -856,6 +856,11 @@ defmodule MishkaGervaz.Form.Templates.Standard do
   draws them (the groups of the current step in their order, then the fields no group holds), which
   scrolls it into view; with no field showing one, it focuses the messages above the submit row.
 
+  A browser scrolls to the caret of a text box and not to its end, which leaves the messages under a
+  tall one out of view. For a `:textarea` and a `:json` the move therefore ends on those messages,
+  the box `"<field's id>-error"`, whatever the UI adapter draws in it; one Shift+Tab leads back into
+  the text box.
+
   Each refusal draws a mark with a new id, so LiveView mounts it again and the reader is moved
   again, even to the same field. Each field's cell is `"<id>-field-<name>"`.
   """
@@ -882,18 +887,27 @@ defmodule MishkaGervaz.Form.Templates.Standard do
     case first_failed_field(static, state) do
       nil when state.form_errors != [] -> JS.focus(to: "##{static.id}-form-errors")
       nil -> nil
-      name -> JS.focus_first(to: "##{static.id}-field-#{name}")
+      field -> focus_reason(JS.focus_first(to: "##{static.id}-field-#{field.name}"), field, state)
     end
   end
+
+  defp focus_reason(js, %{type: type, name: name}, state) when type in [:textarea, :json] do
+    reason = "##{state.form[name].id}-error"
+
+    js
+    |> JS.set_attribute({"tabindex", "-1"}, to: reason)
+    |> JS.focus(to: reason)
+  end
+
+  defp focus_reason(js, _field, _state), do: js
 
   defp first_failed_field(static, %{errors: errors} = state)
        when is_map(errors) and errors != %{} do
     static
     |> drawn_fields(state)
-    |> Enum.find_value(fn field ->
-      if field.type != :hidden and accessible?(field, state) and
-           show_on_mode?(field, state.mode) and Map.get(errors, field.name) not in [nil, [], ""],
-         do: field.name
+    |> Enum.find(fn field ->
+      field.type != :hidden and accessible?(field, state) and
+        show_on_mode?(field, state.mode) and Map.get(errors, field.name) not in [nil, [], ""]
     end)
   end
 

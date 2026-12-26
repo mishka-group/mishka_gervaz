@@ -168,7 +168,9 @@ declared with `confirm` asks its question itself while the form holds changes
 
 A refused save keeps what was typed, shows each message under its field, and moves the reader to
 the first field with an error, in the order the form draws them: the field is focused, which
-scrolls it into view, and a collapsed group or another step holding it is opened first. A refusal
+scrolls it into view, and a collapsed group or another step holding it is opened first. For a
+`:textarea` or a `:json` field the move ends on the messages under the box, since a browser scrolls
+only to the caret of a tall box; Shift+Tab leads back into it. A refusal
 no field shows moves the reader to the message above the submit row. It is `Phoenix.LiveView.JS`
 in the template (a hidden mark per refusal with `phx-mounted`), so the page needs no hook. Each
 field's cell is `"<id>-field-<name>"`.

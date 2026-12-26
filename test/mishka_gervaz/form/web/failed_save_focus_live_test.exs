@@ -100,6 +100,36 @@ defmodule MishkaGervaz.Form.Web.FailedSaveFocusLiveTest do
       assert has_element?(view, "#saved", "Ann")
     end
 
+    # A browser scrolls to the caret of a text box, not to its end: the reason under a tall one
+    # stayed out of view, so the move ends on it.
+    test "ends on the reason under a text box, which the box still names" do
+      view = open("/rules")
+      long = String.duplicate("a", 41)
+      save(view, "#rule-form", %{"name" => "Ann", "seats" => "2", "note" => long})
+
+      assert [{"rule-failed-save-1", js}] = marks(view, "rule")
+
+      assert [
+               {"focus_first", %{"to" => "#rule-field-note"}},
+               {"set_attr", %{"attr" => ["tabindex", "-1"], "to" => reason}},
+               {"focus", %{"to" => reason}}
+             ] = js
+
+      "#" <> reason_id = reason
+      assert has_element?(view, reason)
+      assert has_element?(view, ~s|#rule-field-note textarea[aria-describedby="#{reason_id}"]|)
+    end
+
+    test "stops at the first field in error, a text box after it or before it" do
+      view = open("/rules")
+      long = String.duplicate("a", 41)
+      save(view, "#rule-form", %{"name" => "", "seats" => "2", "note" => long})
+      assert [{_id, [{"focus_first", %{"to" => "#rule-field-name"}}]}] = marks(view, "rule")
+
+      save(view, "#rule-form", %{"name" => "Ann", "seats" => "", "note" => long})
+      assert [{_id, [{"focus_first", %{"to" => "#rule-field-note"}} | _]}] = marks(view, "rule")
+    end
+
     test "on a wizard, moves to the field on the step the form went back to" do
       view = open("/wizard")
       save(view, "#wizard-form", %{"title" => "Hello", "address" => "refused.example"})
