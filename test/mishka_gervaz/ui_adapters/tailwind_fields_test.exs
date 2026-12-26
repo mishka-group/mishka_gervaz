@@ -689,8 +689,8 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
       assert html =~ "North"
       assert html =~ ~s(aria-label="Remove North")
 
-      assert html =~ ~s(aria-label="Remove —"),
-             "a value whose label is not known reads a dash, never itself"
+      assert html =~ ~s(aria-label="Remove 2"),
+             "a word whose label is not known is shown as itself"
 
       assert html =~ ~s(phx-value-id="1")
     end

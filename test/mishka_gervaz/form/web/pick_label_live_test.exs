@@ -7,7 +7,8 @@ defmodule MishkaGervaz.Form.Web.PickLabelLiveTest do
   The name a searched box shows for its pick, on the form of `MishkaGervaz.Test.Web.TripItem` and the
   filter bar of `MishkaGervaz.Test.Web.FilterPageLive`: it stays while a search finds other options, it
   is found for a value that came with the form or from the page instead of from the list, and it is
-  never an id. And a page that passes back what the form told it does not start the form over.
+  never an id, while a word that left the list still shows as itself. And a page that passes back what
+  the form told it does not start the form over.
   """
   use ExUnit.Case, async: false
 
@@ -114,12 +115,20 @@ defmodule MishkaGervaz.Form.Web.PickLabelLiveTest do
     end
   end
 
-  test "a value no option names leaves the box empty, never its id" do
+  test "a value no option names is shown when it is a word, and leaves the box empty when it is an id" do
     {view, form} = open("/trips")
-    type(form, ["form", "project"], %{"form" => %{"project" => "gone"}})
-    assert label(view, "project") == ""
-    search(form, "project", "sh")
-    assert label(view, "project") == ""
+
+    # The second one has 16 letters, as the raw bytes of a UUID have.
+    for {value, shown} <- [
+          {"gone", "gone"},
+          {"nomic-embed-text", "nomic-embed-text"},
+          {Ash.UUID.generate(), ""}
+        ] do
+      type(form, ["form", "project"], %{"form" => %{"project" => value}})
+      assert label(view, "project") == shown
+      search(form, "project", "sh")
+      assert label(view, "project") == shown
+    end
   end
 
   test "a pick of several that no record names reads a dash, never its id", ctx do
