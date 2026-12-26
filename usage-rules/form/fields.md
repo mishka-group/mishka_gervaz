@@ -96,6 +96,7 @@ second lines are translated. The UI adapter draws them with `choice_cards/1` and
 | `show_on` | `:create` \| `:update` | — | show only in that mode |
 | `default` | any | — | the value a create form starts with; the mount's `defaults` win |
 | `depends_on` | atom | — | cascading select; must be a field in this form, of any type that holds one value or a list of choices |
+| `marks_dirty` | bool | `true` | `false`: another value here is no change of the form, so Cancel, Discard, a drawer with `confirm_close` and `notify_dirty` ask and say nothing for it. For a choice that only opens other fields, such as the kind of a new record; the value is saved as any other. A page that lets a person change only such fields and leave loses that pick without a word |
 | `virtual` | bool | `false` | not a resource attribute |
 | `resource` | Ash resource | — | **required** for virtual `:relation` / `:select` |
 | `derive_value` | `fn record -> value` | — | how edit mode reads a virtual field off the record |

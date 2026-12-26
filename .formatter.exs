@@ -156,6 +156,7 @@ spark_locals_without_parens = [
   load_more_label: 1,
   loading_label: 1,
   loading_text: 1,
+  marks_dirty: 1,
   master: 1,
   master_check: 1,
   max: 1,

@@ -17,7 +17,7 @@ defmodule MishkaGervaz.Test.Web.SlotItem do
   @moduledoc """
   The resource of `MishkaGervaz.Test.Web.SlotPageLive`'s form, whose fields hold times: `:starts_at`,
   a `:datetime`, `:day`, a `:date`, and `:windows`, a nested list whose rows have a `:datetime` of
-  their own. A start before 2026 or after 2027 is refused.
+  their own. `:kind`, a choice, is no change (`marks_dirty false`). A start before 2026 or after 2027 is refused.
   """
 
   use Ash.Resource,
@@ -46,6 +46,15 @@ defmodule MishkaGervaz.Test.Web.SlotItem do
         field :name, :text do
           ui do
             label "Name"
+          end
+        end
+
+        field :kind, :segmented do
+          marks_dirty(false)
+          options [{"One time", "once"}, {"Every week", "weekly"}]
+
+          ui do
+            label "Kind"
           end
         end
 
@@ -83,6 +92,7 @@ defmodule MishkaGervaz.Test.Web.SlotItem do
   attributes do
     uuid_primary_key :id
     attribute :name, :string, public?: true
+    attribute :kind, :string, default: "once", public?: true
     attribute :starts_at, :utc_datetime_usec, public?: true
     attribute :day, :date, public?: true
     attribute :windows, {:array, Window}, default: [], public?: true

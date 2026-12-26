@@ -81,6 +81,7 @@ defmodule MishkaGervaz.Form.Entities.Field do
           value_field: atom() | nil,
           readonly: boolean() | (map() -> boolean()),
           live_errors: boolean(),
+          marks_dirty: boolean(),
           mode: :static | :load_more | :search | :search_multi,
           page_size: pos_integer() | nil,
           load_action: atom() | {atom(), atom()} | nil,
@@ -129,6 +130,7 @@ defmodule MishkaGervaz.Form.Entities.Field do
     value_field: nil,
     readonly: false,
     live_errors: false,
+    marks_dirty: true,
     mode: :static,
     page_size: nil,
     load_action: nil,
@@ -287,6 +289,12 @@ defmodule MishkaGervaz.Form.Entities.Field do
                   type: {:or, [:boolean, {:fun, 1}]},
                   default: false,
                   doc: "Render as read-only. Boolean or `fn state -> boolean end`."
+                ],
+                marks_dirty: [
+                  type: :boolean,
+                  default: true,
+                  doc:
+                    "Whether another value here makes the form hold changes. `false` for a choice that only opens other fields, such as the kind of a new record: a person who picked one and typed nothing is not asked \"Discard your changes?\", and `notify_dirty` tells the page nothing. The value is saved as any other."
                 ],
                 live_errors: [
                   type: :boolean,
