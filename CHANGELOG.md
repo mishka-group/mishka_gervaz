@@ -40,6 +40,7 @@
 - A save refused for a field that `visible` hides says so on the form, named by the field: a value typed before the person chose another way (an amount, then percent) refused the save with nothing on the screen (`MishkaGervaz.Form.Web.Events.SubmitHandler.error_fields/1`)
 - The time of a toast with an Undo or a link starts as the browser has drawn it, not as the server pushed it, so a slow page takes no part of it (`MishkaGervaz.Toast.toasts/1`)
 - More rows asked for while a filter, a sort or a new URL still loads, as the scroll of an `:infinite` table does by itself, no longer take that load's place: the table read the second page of the new list and never its first, so a filter with a few rows showed none. `load_more/2` and `load_earlier/2` do nothing while a load runs (`MishkaGervaz.Table.Web.DataLoader`)
+- A refused save shows why under a tall text box too: for a `:textarea` and a `:json` field the move ends on the messages under the box, and Shift+Tab leads back into it. A browser scrolls only to the caret of a text box, so the messages stayed out of view and the save looked as if nothing had happened (`MishkaGervaz.Form.Templates.Standard.render_failed_save/1`)
 
 # Changelog for MishkaGervaz 0.0.16
 
