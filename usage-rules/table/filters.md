@@ -72,10 +72,9 @@ the same way. Anything else — a word boundary, a prefix only — is a custom `
 
 ## Whole days: `:date` and `:date_range`
 
-A filter over a `Date` compares dates. Over a field that holds a moment (`:utc_datetime_usec`, `inserted_at`), it counts
-whole days, midnight to midnight, on the clock the application names (`config :mishka_gervaz, :time_zone`,
-[../../usage-rules.md](../../usage-rules.md)). With none named it compares the moment with the date itself, the day's midnight in UTC, so
-`to` takes in only that midnight: name `"Etc/UTC"` to count whole days in UTC.
+A filter over a `Date` compares dates. Over a field that holds a moment (`:utc_datetime_usec`, `inserted_at`), a day is
+the whole of it, midnight to midnight, on the clock the application names (`config :mishka_gervaz, :time_zone`,
+[../../usage-rules.md](../../usage-rules.md)), in UTC when it names none.
 
 ## Tabs with counts: `:tabs`
 

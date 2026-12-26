@@ -28,11 +28,10 @@ defmodule MishkaGervaz.Clock do
       holds, posts and saves UTC as before. So does the `:datetime` sub-field of a `:nested` one;
     * the calendar of a `:date` or `:datetime` field marks that clock's today, and a `Date` as `min` or `max`
       is a day on it;
-    * a table's `:date_range` filter counts its days on it, from a midnight to the next one, `"Etc/UTC"` included.
+    * a table's `:date` and `:date_range` filters count their days on it.
 
   A time the clock leaves out as summer time begins is taken as the first one after it, and one it tells
-  twice as the first of the two. With no hook, `"Etc/UTC"`, or a zone nobody knows, every time is in
-  UTC. A zone needs a time zone database (`config :elixir, :time_zone_database`).
+  twice as the first of the two. With no hook, `"Etc/UTC"`, or a zone nobody knows, everything is in UTC. A zone needs a time zone database (`config :elixir, :time_zone_database`).
 
   How a table writes a moment is the `:date_formatter` hook's (`MishkaGervaz.Helpers.format_date/2`).
   """
@@ -56,10 +55,6 @@ defmodule MishkaGervaz.Clock do
       {:error, _unknown} -> nil
     end
   end
-
-  @doc "Whether the application names its clock, UTC or another."
-  @spec hook?() :: boolean()
-  def hook?, do: Application.get_env(:mishka_gervaz, :time_zone) != nil
 
   @doc "What a person calls the time zone of the clock, `nil` for UTC."
   @spec name() :: String.t() | nil

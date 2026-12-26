@@ -11,6 +11,3 @@ line and every mention of the gap in the commit that fixes it.
   names them.
 - [ ] No telemetry is emitted (hard rule 20): a table's read, a form's save and a bulk action are what others would watch.
 - [ ] The options that the DSL takes and nothing reads yet: the list in `usage-rules/troubleshooting.md`.
-- [ ] With no clock named (`MishkaGervaz.Clock`), a `:date_range` over a moment leaves out its last day, all but midnight, and
-  a `:date` filter finds only that midnight: both compare the moment with the date. A named clock, `"Etc/UTC"`
-  included, counts whole days.

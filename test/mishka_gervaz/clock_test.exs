@@ -268,10 +268,10 @@ defmodule MishkaGervaz.ClockTest do
       Clocks.tell(:berlin)
       query = Ash.Query.new(SlotItem)
 
-      assert DateRange.on_clock?(query, :starts_at)
-      assert DateRange.on_clock?(query, :ends_at)
-      refute DateRange.on_clock?(query, :day)
-      refute DateRange.on_clock?(query, :nowhere)
+      assert DateRange.moment?(query, :starts_at)
+      assert DateRange.moment?(query, :ends_at)
+      refute DateRange.moment?(query, :day)
+      refute DateRange.moment?(query, :nowhere)
     end
 
     test "compares a date by the date" do

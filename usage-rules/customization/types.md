@@ -53,7 +53,6 @@ Three responsibilities: draw the input, parse the raw params, apply to the query
 defmodule MyApp.FilterTypes.DateRange do
   @behaviour MishkaGervaz.Table.Behaviours.FilterType
   use Phoenix.Component
-  import Ash.Expr
 
   @impl true
   def render_input(filter, value, ui) do
@@ -73,13 +72,13 @@ defmodule MyApp.FilterTypes.DateRange do
   def parse_value(_raw, _filter), do: nil
 
   @impl true
-  def build_query(query, field, %{from: from, to: to}) do
-    query
-    |> Ash.Query.filter(^ref(field) >= ^from)
-    |> Ash.Query.filter(^ref(field) <= ^to)
-  end
+  def build_query(query, field, range),
+    do: MishkaGervaz.Table.Types.Filter.DateRange.build_query(query, field, range)
 end
 ```
+
+A query of your own must not compare a moment with a `Date`: `inserted_at <= ^to` leaves the last day out. Take
+`MishkaGervaz.Clock.starts_at/1` of the day after it: `inserted_at < ^Clock.starts_at(Date.add(to, 1))`.
 
 | Callback | Arity | Note |
 |---|---|---|
