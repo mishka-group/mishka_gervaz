@@ -258,6 +258,24 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
     end
   end
 
+  describe "a combobox's box" do
+    # A box that holds the focus keeps its text through a redraw, so the hook writes a changed
+    # `data-label` into it, unless the person typed in it since.
+    test "carries the value it shows for the hook, empty with none" do
+      for {value, label} <- [{"ar", "ar"}, {Decimal.new("1.50"), "1.50"}, {nil, ""}] do
+        input =
+          %{__changed__: nil, name: "language", options: [{"Arabic", "ar"}], value: value}
+          |> Map.put(:placeholder, nil)
+          |> Tailwind.combobox()
+          |> rendered_to_string()
+          |> LazyHTML.from_fragment()
+          |> LazyHTML.query("input[role=combobox]")
+
+        assert LazyHTML.attribute(input, "data-label") == [label]
+      end
+    end
+  end
+
   describe "a multi select searched while options are picked" do
     defp searched_multi(search_term, options) do
       html =
