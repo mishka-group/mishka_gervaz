@@ -46,6 +46,7 @@ defmodule MishkaGervaz.Table.Templates.Table do
 
   alias MishkaGervaz.Table.Templates.Shared
   alias MishkaGervaz.Table.Types
+  alias MishkaGervaz.Table.Web.State
   alias Phoenix.LiveView.JS
 
   @doc false
@@ -564,6 +565,7 @@ defmodule MishkaGervaz.Table.Templates.Table do
       |> assign(:name, "select_all")
       |> assign(:value, "all")
       |> assign(:checked, assigns.state.select_all?)
+      |> assign(:disabled, State.nothing_to_select?(assigns.state))
       |> assign(:class, "gervaz-select-all-checkbox")
 
     sortable_columns =

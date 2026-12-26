@@ -853,8 +853,8 @@ defmodule MishkaGervaz.Table.Web.Live do
   end
 
   @spec picks_hidden(State.t(), MapSet.t(), MapSet.t()) :: MapSet.t()
-  defp picks_hidden(%State{selected_ids: selected, hidden_ids: hidden}, drawn, left) do
-    Enum.reduce(selected, hidden, &pick_view(&2, &1, drawn, left))
+  defp picks_hidden(%State{hidden_ids: hidden} = state, drawn, left) do
+    state |> State.marked_ids() |> Enum.reduce(hidden, &pick_view(&2, &1, drawn, left))
   end
 
   @spec pick_view(MapSet.t(), term(), MapSet.t(), MapSet.t()) :: MapSet.t()
@@ -913,7 +913,7 @@ defmodule MishkaGervaz.Table.Web.Live do
   @spec mark_picked(Phoenix.LiveView.Socket.t(), term(), :shown | :hidden) ::
           Phoenix.LiveView.Socket.t()
   defp mark_picked(%{assigns: %{table_state: %State{} = state}} = socket, id, view) do
-    if MapSet.member?(state.selected_ids, id),
+    if state |> State.marked_ids() |> MapSet.member?(id),
       do: assign(socket, :table_state, %{state | hidden_ids: hidden(state.hidden_ids, id, view)}),
       else: socket
   end

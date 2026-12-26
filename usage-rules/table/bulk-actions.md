@@ -66,6 +66,10 @@ or one realtime moves out of the view, stays picked in `state.selected_ids` and 
 `confirm` is the 1. A load that starts the list afresh while rows are picked finds them in one more
 read, of their ids only; with no row picked it reads nothing more.
 
+A list with no row has nothing to select: "Select all" goes off, no bar is drawn, and a
+`"bulk_action"` with no picked row runs nothing. A template of your own that draws the box over an
+empty list shuts it with `disabled={MishkaGervaz.Table.Web.State.nothing_to_select?(@state)}`.
+
 After a built-in bulk action, or a function handler that returns `:reload`, the table loads its
 first page again. A table with `keep_loaded_records true` takes the rows a destroy, an archive or a
 restore removed out of the rows it keeps and reads none, while a kept row stays or no more rows are
@@ -88,6 +92,11 @@ A `confirm` given as a keyword list is asked in the UI adapter's question window
 table, instead of the browser's dialog: the same keys as a row action's
 ([row-actions.md](row-actions.md)), `%{count}` in each string, and a function is given the count
 (`nil` when the table cannot tell). The action runs on the rows picked when its window answers.
+
+On one row the window names it: its title is the one the row's own action asks, the row action of
+the same `type` (`:destroy`, `:unarchive`, `:permanent_destroy`) or else of the same name, when its
+`confirm` is a function of the row. So give the row action `confirm fn row -> … end` and write the
+bulk action's `title` for more than one row; every other key stays the bulk action's.
 
 ```elixir
 action :purge, type: :permanent_destroy,

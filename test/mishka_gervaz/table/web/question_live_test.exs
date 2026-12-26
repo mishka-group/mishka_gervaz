@@ -6,7 +6,7 @@ defmodule MishkaGervaz.Table.Web.QuestionLiveTest do
 
   A press asks and runs nothing; the window's answer runs the very action, Cancel runs nothing. A
   question that asks for a typed answer keeps its button off until the answer is typed, and refuses
-  a wrong one with a sentence. A bulk action's question counts the rows it runs on. A form's save
+  a wrong one with a sentence. A bulk action's question counts the rows it runs on, and names the row when it is one. A form's save
   waits for its question and then saves what was submitted.
   """
   use ExUnit.Case, async: false
@@ -153,6 +153,58 @@ defmodule MishkaGervaz.Table.Web.QuestionLiveTest do
 
     assert gone?(lamp) and gone?(desk)
     assert DeskItem |> Ash.read!() |> Enum.map(& &1.title) == ["Chair"]
+  end
+
+  describe "a bulk action on one row" do
+    setup do
+      %{items: Enum.map(["Lamp", "Desk"], &Ash.create!(DeskItem, %{title: &1}))}
+    end
+
+    defp wipe(view),
+      do:
+        view |> element(~s|#items [phx-click="ask"][phx-value-question="wipe"]|) |> render_click()
+
+    defp tick(view, item),
+      do:
+        view
+        |> element(~s|#items [phx-click="toggle_select"][phx-value-id="#{item.id}"]|)
+        |> render_click()
+
+    test "names the row as its own button does, and keeps the rest of its question", %{
+      items: [lamp, desk]
+    } do
+      view = open()
+      tick(view, lamp)
+      wipe(view)
+
+      assert has_element?(view, "#items-question-title", "Delete Lamp?")
+      assert has_element?(view, @confirm, "Delete them")
+      refute has_element?(view, "#items-question-body")
+
+      view |> form(@dialog) |> render_submit()
+      render_async(view)
+      assert gone?(lamp)
+      refute gone?(desk)
+    end
+
+    test "names the one row left ticked after every row was", %{items: [lamp, desk]} do
+      view = open()
+      view |> element(~s|#items [phx-click*="toggle_select_all"]|) |> render_click()
+      tick(view, desk)
+      wipe(view)
+
+      assert has_element?(view, "#items-question-title", "Delete Lamp?")
+      refute gone?(lamp)
+    end
+
+    test "counts, as for many, when the row is gone by then", %{items: [lamp, _desk]} do
+      view = open()
+      tick(view, lamp)
+      Ash.destroy!(lamp)
+      wipe(view)
+
+      assert has_element?(view, "#items-question-title", "Delete 1 items?")
+    end
   end
 
   describe "a form's save" do

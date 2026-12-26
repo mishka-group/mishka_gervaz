@@ -753,7 +753,7 @@ defmodule MishkaGervaz.Table.Web.Events do
   end
 
   def do_handle("toggle_select_all", _params, state, socket) do
-    state = toggle_select_all(state)
+    state = state |> toggle_select_all() |> State.settle_select_all()
     socket = Phoenix.Component.assign(socket, :table_state, state)
     socket = apply_hook_result(state, :on_select, [state.selected_ids, socket], socket)
 
@@ -804,7 +804,8 @@ defmodule MishkaGervaz.Table.Web.Events do
     bulk_action = Enum.find(state.static.bulk_actions, fn a -> a.name == action_atom end)
     selected_ids = get_selected_ids(state)
 
-    if halted_before_action?(state, :before_bulk_action, action_atom, [selected_ids, state]) do
+    if Shared.bulk_selection_count(state) == 0 or
+         halted_before_action?(state, :before_bulk_action, action_atom, [selected_ids, state]) do
       {:noreply, socket}
     else
       case run_hook(state, {:on_bulk_action, action_name}, [selected_ids, state]) do
@@ -1053,9 +1054,10 @@ defmodule MishkaGervaz.Table.Web.Events do
   defp ask("bulk", name, _params, state) do
     count = Shared.bulk_selection_count(state)
 
-    case Enum.find(state.static.bulk_actions, &(to_string(&1.name) == name)) do
-      %{confirm: confirm} -> Question.build(confirm, count, count: count)
-      nil -> nil
+    with %{confirm: confirm} = action <-
+           Enum.find(state.static.bulk_actions, &(to_string(&1.name) == name)),
+         %{} = question <- Question.build(confirm, count, count: count) do
+      Map.update!(question, :title, &(name_one_row(state, action, count) || &1))
     end
   end
 
@@ -1067,6 +1069,39 @@ defmodule MishkaGervaz.Table.Web.Events do
   end
 
   defp ask(_scope, _name, _params, _state), do: nil
+
+  # A bulk action on one row asks what the row's own button asks, so its question names the row.
+  @spec name_one_row(State.t(), map(), non_neg_integer() | nil) :: String.t() | nil
+  defp name_one_row(state, action, 1) do
+    with [id] <- MapSet.to_list(reached_ids(state)),
+         %{confirm: confirm} <- row_twin(state, action),
+         true <- Question.about_subject?(confirm),
+         %{} = record <- get_record(state, id, state.archive_status) do
+      Question.title(confirm, record)
+    else
+      _no_name -> nil
+    end
+  end
+
+  defp name_one_row(_state, _action, _count), do: nil
+
+  @spec reached_ids(State.t()) :: MapSet.t()
+  defp reached_ids(%State{select_all?: true} = state),
+    do: MapSet.difference(state.shown_ids, state.excluded_ids)
+
+  defp reached_ids(state), do: MapSet.difference(state.selected_ids, state.hidden_ids)
+
+  @row_kinds [:destroy, :unarchive, :permanent_destroy]
+
+  @spec row_twin(State.t(), map()) :: map() | nil
+  defp row_twin(state, %{handler: {:type, kind}}) when kind in @row_kinds,
+    do: Enum.find(all_row_actions(state), &match?(%{type: ^kind}, &1))
+
+  defp row_twin(state, %{name: name}), do: find_row_action(state, name)
+
+  @spec all_row_actions(State.t()) :: [map()]
+  defp all_row_actions(%State{static: static}),
+    do: static.row_actions ++ Enum.flat_map(static.row_action_dropdowns, & &1.items)
 
   @doc """
   The row action named `name` (a string from the page or an atom), dropdown items included, or
@@ -1497,6 +1532,7 @@ defmodule MishkaGervaz.Table.Web.Events do
 
     %{state | total_count: total}
     |> maybe_put_total_pages(total, page_size)
+    |> State.settle_select_all()
   end
 
   def drop_from_total(state, _count), do: state
