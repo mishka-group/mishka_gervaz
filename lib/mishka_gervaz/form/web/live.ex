@@ -46,7 +46,8 @@ defmodule MishkaGervaz.Form.Web.Live do
     An update that leaves the key out, such as the `send_update/2` a table's Edit sends with only a
     `record_id`, keeps the defaults the form has. Pass `defaults: nil` to drop them.
     New defaults start a create form over only while it holds no changes and a field's own default
-    is among what changed. Otherwise the form keeps what was typed, its errors and the step it is
+    is among what changed, to a value the field does not hold yet; so a page may keep what the form
+    told it and pass it back. Otherwise the form keeps what was typed, its errors and the step it is
     on, and its notices and options read the new values, so a page may pass live data (a product's
     name, a count of buyers) and refresh it while the form is open.
   - `reset` - `true` starts the form over on its `record_id`, even when that is the record already
@@ -642,13 +643,18 @@ defmodule MishkaGervaz.Form.Web.Live do
   defp follow_step(socket, _assigns, _restarted?), do: socket
 
   # A create form with no changes is built again when a field's default changed, so its inputs
-  # draw the new value. A form with changes, an edit, or defaults no field reads keep the form.
+  # draw the new value. A form with changes, an edit, or defaults no field reads keep the form. So does
+  # one that holds the new default already: a page that keeps what the form heard and passes it back
+  # says nothing new, and a form built again would drop what is being typed in it.
   defp follows_defaults?(%State{defaults: defaults}, defaults), do: false
   defp follows_defaults?(%State{dirty?: true}, _defaults), do: false
   defp follows_defaults?(%State{mode: :update}, _defaults), do: false
 
-  defp follows_defaults?(%State{defaults: old, static: %{fields: fields}}, new) do
-    Enum.any?(fields, &(field_default(old, &1.name) != field_default(new, &1.name)))
+  defp follows_defaults?(%State{defaults: old, static: %{fields: fields}} = state, new) do
+    Enum.any?(fields, fn %{name: name} = field ->
+      default = field_default(new, name)
+      default != field_default(old, name) and not State.Helpers.holds?(state, field, default)
+    end)
   end
 
   defp field_default(defaults, name) when is_map(defaults) do
@@ -857,6 +863,7 @@ defmodule MishkaGervaz.Form.Web.Live do
             field_values: Map.merge(state.field_values || %{}, values),
             relation_options: emptied_relations(state, values)
           )
+          |> RelationHandler.name_picks(Map.keys(values))
           |> RelationHandler.revalidate_form(values)
 
         assign(socket, :form_state, new_state)

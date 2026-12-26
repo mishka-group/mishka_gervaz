@@ -100,7 +100,9 @@ this row instead ([table/pagination.md](table/pagination.md)).
 | `notify_step` | — | `true` sends the page `{:form_step, id, step}` each time the form moves to another step |
 | `notify_busy` | — | `true` sends the page `{:form_busy, id, :submit \| :next_step}` for each save or Next the form drops while it reads its record again (after an update save, a Discard or a start over); the press is not run later |
 
-Changing `record_id` or `defaults` re-initializes the form; a changed `navigation` or `step` is
+Changing `record_id` re-initializes the form. New `defaults` do so only for a create form with no changes,
+when a field gets a default it does not hold yet, so a page may keep what the form told it and pass it
+back. A changed `navigation` or `step` is
 applied as it changes. The others are applied **at init only**. An update that leaves `defaults` out, such as the `send_update/2` a table's Edit sends with
 only a `record_id`, keeps the defaults the form has; pass `defaults: nil` to drop them.
 

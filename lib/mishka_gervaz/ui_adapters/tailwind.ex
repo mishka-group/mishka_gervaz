@@ -595,7 +595,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
 
   `multi_select` adapted for single selection. Whatever is currently selected is merged in from
   `:selected_options` and sorted to the top of the list, so a value restored from the URL is shown
-  even when it is not on the loaded page of options.
+  even when it is not on the loaded page of options. A value neither of them names leaves the box
+  empty: an id is never shown for a label.
 
   Options may be grouped as `select/1`'s are, `{group_label, [options]}`: each group is drawn under
   its label, and a grouped option reads `"Group · Label"` once picked.
@@ -704,12 +705,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           options
       end
 
-    display_label =
-      case picked do
-        {label, _value} -> label
-        nil when current_value != "" -> current_value
-        nil -> nil
-      end
+    display_label = if picked, do: elem(picked, 0)
 
     assigns =
       assigns
@@ -1275,7 +1271,8 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   empty list reads, and `:no_match_text` the line it reads while a search matches nothing, as
   `search_select/1` says. While `:search_term` holds text, a picked option is listed only when the
   search found it or its label holds that text, so a search that matches nothing reads
-  `:no_match_text`; the chips still show every pick. The open list floats over what is below it,
+  `:no_match_text`; the chips still show every pick, and one that neither the options nor
+  `:selected_options` name reads "—", never its id. The open list floats over what is below it,
   inside a panel's body too, and there the list as it opens and a new chip are scrolled into view,
   as `search_select/1` says.
   """
@@ -1311,7 +1308,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign(:empty_text, empty_text(assigns))
       |> assign_new(:id, fn -> nil end)
       |> with_error_state()
-      |> assign(:selected_labels, Map.new(selected_options, fn {l, v} -> {to_string(v), l} end))
+      |> assign(:picks, named_picks(selected, options ++ selected_options))
 
     assigns =
       assign(assigns, :listbox, "multi-select-#{assigns.table_id}-#{assigns.filter_name}-list")
@@ -1428,23 +1425,19 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
         class="mt-2 flex flex-wrap gap-[6px]"
       >
         <span
-          :for={val <- @selected}
+          :for={{label, val} <- @picks}
           class="inline-flex items-center gap-1 rounded-[7px] border border-[#e4e2f7] bg-[#f2f1fc] py-[3px] ps-[9px] pe-[4px] text-[11px] font-semibold text-[#4f4bcc]"
         >
-          {Map.get(@selected_labels, to_string(val), val)}
+          {label}
           <button
             type="button"
-            aria-label={
-              dgettext("mishka_gervaz", "Remove %{label}",
-                label: Map.get(@selected_labels, to_string(val), val)
-              )
-            }
+            aria-label={dgettext("mishka_gervaz", "Remove %{label}", label: label)}
             class="grid size-4 place-items-center rounded-[5px] text-[#8a87d8] hover:bg-[#e4e2f7] hover:text-[#4f4bcc]"
             phx-click="relation_toggle"
             phx-target={@myself}
             phx-value-filter={@filter_name}
             phx-value-id={val}
-            phx-value-label={Map.get(@selected_labels, to_string(val), val)}
+            phx-value-label={label}
           >
             <.render_icon name="hero-x-mark" class="w-3 h-3" />
           </button>
@@ -5067,6 +5060,12 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   # The options in the order they were loaded, and after them the picks they do not hold: a press
   # moves no row, so a second quick press lands on the row it aims at. The picks lead the list as it
   # opens, because the handler of `"focus"` puts them first.
+  # Each picked value with its label, for the chips.
+  defp named_picks(selected, choices) do
+    labels = Map.new(choices, fn {label, value} -> {to_string(value), label} end)
+    Enum.map(selected, &{Map.get(labels, to_string(&1), "—"), &1})
+  end
+
   defp build_display_options(options, selected_options),
     do: Enum.uniq_by(options ++ selected_options, fn {_label, value} -> to_string(value) end)
 

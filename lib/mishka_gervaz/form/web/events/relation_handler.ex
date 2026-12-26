@@ -74,7 +74,7 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandler do
                   has_more?: has_more?,
                   page: 1
                 },
-                keep_selected: true,
+                selected_options: resolve_selected_options(field, state, field_atom),
                 dropdown_open?: true,
                 search_term: search_term
               )
@@ -195,7 +195,8 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandler do
           has_more?: false,
           page: 1,
           selected_options: new_selected_options,
-          dropdown_open?: false
+          dropdown_open?: false,
+          drawn: state |> get_current_opts(field_atom) |> Map.get(:drawn, 0)
         })
 
       state =
@@ -234,7 +235,8 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandler do
           has_more?: Map.get(current_opts, :has_more?, false),
           page: Map.get(current_opts, :page, 1),
           selected_options: new_selected_options,
-          dropdown_open?: Map.get(current_opts, :dropdown_open?, false)
+          dropdown_open?: Map.get(current_opts, :dropdown_open?, false),
+          drawn: Map.get(current_opts, :drawn, 0)
         })
 
       new_field_values =
@@ -424,19 +426,58 @@ defmodule MishkaGervaz.Form.Web.Events.RelationHandler do
 
   @doc false
   def resolve_selected_options(field, state, field_atom) do
-    current_opts = get_current_opts(state, field_atom)
-    current_selected = Map.get(current_opts, :selected_options, [])
-    selected_list = get_current_selected_list(state, field_atom)
+    known = state |> get_current_opts(field_atom) |> Map.get(:selected_options, [])
 
-    if selected_list != [] and current_selected == [] do
-      relation_mod = relation_loader(state)
+    state
+    |> get_current_selected_list(field_atom)
+    |> named_picks(known, &relation_loader(state).resolve_selected(field, state, &1))
+  end
 
-      case relation_mod.resolve_selected(field, state, selected_list) do
-        {:ok, resolved} -> resolved
-        {:error, _} -> current_selected
+  @doc """
+  The state with the label of what each searched relation or select of `names` holds, for a value that
+  came with the form or from the page instead of from the field's list, which brings its label along.
+  A label already known is not read again.
+  """
+  @spec name_picks(state(), [atom()]) :: state()
+  def name_picks(%{static: %{fields: fields}} = state, names) do
+    named =
+      for %{name: name, type: type, mode: mode} = field <- fields,
+          name in names and type in [:relation, :select],
+          mode in [:search, :search_multi, :load_more],
+          get_current_selected_list(state, name) != [],
+          into: %{} do
+        picks = resolve_selected_options(field, state, name)
+        {name, state |> get_current_opts(name) |> Map.put(:selected_options, picks)}
       end
-    else
-      current_selected
+
+    State.update(state, relation_options: Map.merge(state.relation_options, named))
+  end
+
+  @doc """
+  The `{label, value}` of each id of `picked`: from `known`, what the open or shut list was last drawn
+  with, else from `resolve`, asked once for the ids `known` does not hold. So a list that a search
+  narrows still says what is picked, and only a label that is not known costs a read.
+
+      iex> resolve = fn ids -> {:ok, Enum.map(ids, &{"Name of " <> &1, &1})} end
+      iex> MishkaGervaz.Form.Web.Events.RelationHandler.named_picks(["2"], [{"One", "1"}], resolve)
+      [{"Name of 2", "2"}]
+  """
+  @spec named_picks([String.t()], list(), ([String.t()] -> {:ok, list()} | {:error, term()})) ::
+          list()
+  def named_picks([], known, _resolve), do: known
+
+  def named_picks(picked, known, resolve) do
+    kept = Enum.filter(known, fn {_label, value} -> to_string(value) in picked end)
+
+    case picked -- Enum.map(kept, fn {_label, value} -> to_string(value) end) do
+      [] ->
+        kept
+
+      missing ->
+        case resolve.(missing) do
+          {:ok, resolved} -> kept ++ resolved
+          {:error, _reason} -> kept
+        end
     end
   end
 
