@@ -174,6 +174,39 @@ defmodule MishkaGervaz.Form.Web.DataLoader.Helpers do
     end)
   end
 
+  @doc """
+  `field_values` with the value each field that another one `depends_on` holds in `form` and `field_values` does
+  not: a `default`, or the first option of a select that draws no empty choice, which a person sees picked. So
+  the field that waits for it is open from the start.
+  """
+  @spec put_parent_values(map(), State.t(), Phoenix.HTML.Form.t()) :: map()
+  def put_parent_values(field_values, %{static: %{fields: fields}} = state, form) do
+    parents = parent_names(fields)
+
+    for %{name: name} = field <- fields,
+        MapSet.member?(parents, name) and not Map.has_key?(field_values, name),
+        value = shown_value(field, form, state),
+        value not in [nil, "", []],
+        into: field_values,
+        do: {name, value}
+  end
+
+  defp shown_value(field, form, state) do
+    case {Phoenix.HTML.Form.input_value(form, field.name), field} do
+      {empty, %{type: :select}} when empty in [nil, ""] ->
+        MishkaGervaz.Form.Types.Field.Select.first_value(field, state)
+
+      {value, _field} ->
+        value
+    end
+  end
+
+  @doc "The names of the fields another one of `fields` waits for (`depends_on`)."
+  @spec parent_names([map()]) :: MapSet.t(atom())
+  def parent_names(fields) do
+    for %{depends_on: parent} when not is_nil(parent) <- fields, into: MapSet.new(), do: parent
+  end
+
   @doc false
   @spec run_on_init_hook(State.t(), Phoenix.HTML.Form.t()) :: Phoenix.HTML.Form.t()
   def run_on_init_hook(%{static: %{hooks: %{on_init: on_init}}} = state, form)

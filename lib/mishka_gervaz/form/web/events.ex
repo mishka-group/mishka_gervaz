@@ -1327,6 +1327,10 @@ defmodule MishkaGervaz.Form.Web.Events do
   id typed in its search box say, becomes its pick and is shown. An empty value leaves its pick to
   the clear button.
 
+  So does the value of a field another one `depends_on`, whatever control it is drawn as: cards, a
+  plain select, a multi-select, a switch or a typed text. The field that waits for it opens on that value, and
+  its `load` reads it there. A picker of relations and a calendar set theirs with events of their own.
+
   An empty pick takes the field's value out of `state.field_values`. A field the select did not
   post, or one the user may not change (`MishkaGervaz.Form.Web.Events.SubmitHandler.field_protected?/2`),
   keeps its value.
@@ -1337,13 +1341,15 @@ defmodule MishkaGervaz.Form.Web.Events do
   @spec put_select_picks(State.t(), map()) :: {State.t(), [atom()]}
   def put_select_picks(%{static: %{fields: fields}} = state, %{"form" => form_params})
       when is_map(form_params) do
+    parents = DataLoader.Helpers.parent_names(fields)
+
     picks =
       for field <- fields,
-          posted_pick?(field),
-          {:ok, value} when is_binary(value) <- [Map.fetch(form_params, to_string(field.name))],
-          value != "" or RelationType.select_mode?(field),
+          posted_pick?(field) or posted_parent?(field, parents),
+          {:ok, value} <- [posted_value(form_params, field)],
+          value != "" or not Select.search?(field),
           not SubmitHandler.field_protected?(field, state),
-          to_string(Map.get(state.field_values, field.name) || "") != value,
+          not same_value?(Map.get(state.field_values, field.name), value),
           do: {field.name, value}
 
     case picks do
@@ -1353,7 +1359,7 @@ defmodule MishkaGervaz.Form.Web.Events do
       picks ->
         field_values =
           Enum.reduce(picks, state.field_values, fn
-            {name, ""}, acc -> Map.delete(acc, name)
+            {name, empty}, acc when empty in ["", []] -> Map.delete(acc, name)
             {name, value}, acc -> Map.put(acc, name, value)
           end)
 
@@ -1364,6 +1370,49 @@ defmodule MishkaGervaz.Form.Web.Events do
   def put_select_picks(state, _params), do: {state, []}
 
   defp posted_pick?(field), do: RelationType.select_mode?(field) or Select.search?(field)
+
+  defp posted_parent?(%{type: type}, _parents) when type in [:relation, :date, :datetime],
+    do: false
+
+  defp posted_parent?(%{name: name}, parents), do: MapSet.member?(parents, name)
+
+  defp posted_value(form_params, %{type: type, name: name}) do
+    case {type, Map.fetch(form_params, to_string(name))} do
+      {:multi_select, {:ok, nil}} ->
+        {:ok, []}
+
+      {:multi_select, {:ok, values}} when is_list(values) ->
+        {:ok, Enum.reject(values, &(&1 == ""))}
+
+      {_one, {:ok, value}} when is_binary(value) ->
+        {:ok, value}
+
+      _not_posted ->
+        :error
+    end
+  end
+
+  # Whether a browser posts `posted` for the value `held`, a record's for one. One that only looks different, a price
+  # of `1.5` posted as "1.50", is no change, or the fields that wait for it would lose what they hold.
+  defp same_value?(held, posted) when is_list(posted),
+    do: held |> List.wrap() |> Enum.map(&to_string/1) |> Enum.sort() == Enum.sort(posted)
+
+  defp same_value?(nil, "false"), do: true
+
+  defp same_value?(%Time{} = held, posted),
+    do: posted != "" and held |> Time.to_iso8601() |> String.starts_with?(posted)
+
+  defp same_value?(held, posted) when is_number(held) or is_struct(held, Decimal) do
+    case Decimal.parse(posted) do
+      {number, ""} -> held |> to_string() |> Decimal.new() |> Decimal.equal?(number)
+      _no_number -> false
+    end
+  end
+
+  defp same_value?(held, posted) do
+    held = to_string(held)
+    held == posted or MishkaGervaz.Form.Web.Events.Helpers.sanitize_string(held) == posted
+  end
 
   @doc false
   def decode_constrained_map_params(%{"form" => form_params} = params, fields)
