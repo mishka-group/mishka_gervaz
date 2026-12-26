@@ -19,6 +19,8 @@ defmodule MishkaGervaz.Question do
   Each value but `tone` is a string, translated, or a function of one argument: the row of a row
   action, the number of rows of a bulk action (`nil` when the table cannot tell), and the record
   a form edits (`nil` on create). In a bulk action's strings, the `%{count}` placeholder becomes that number.
+  A bulk action on one row asks with the title of that row's own action of the same kind, when it
+  is a function of the row, so "Delete Lamp?" and not "Delete 1 items?".
 
   The press sends its component `"ask"` instead of its own event, carrying the event's values; the
   component keeps the question with the event and its values (`pending/3`), and draws `window/1`.
@@ -129,6 +131,35 @@ defmodule MishkaGervaz.Question do
         params: %{}
       }
     end
+  end
+
+  @doc """
+  Whether a `confirm` asks about its subject, as a function given the row can name it: the title of
+  a question, or the browser's own question.
+
+      iex> MishkaGervaz.Question.about_subject?(title: fn row -> "Delete \#{row.name}?" end)
+      true
+      iex> MishkaGervaz.Question.about_subject?("Delete this row?")
+      false
+  """
+  @spec about_subject?(term()) :: boolean()
+  def about_subject?(confirm) do
+    if question?(confirm),
+      do: is_function(Access.get(confirm, :title), 1),
+      else: is_function(confirm, 1)
+  end
+
+  @doc """
+  The title a `confirm` asks `subject` with: the title of a question, or the text of the browser's
+  own question. A bulk action whose one picked row has an action of the same kind is asked with it.
+
+      iex> MishkaGervaz.Question.title(fn row -> "Delete \#{row.name}?" end, %{name: "Lamp"})
+      "Delete Lamp?"
+  """
+  @spec title(term(), term()) :: String.t() | nil
+  def title(confirm, subject) do
+    text = if question?(confirm), do: Access.get(confirm, :title), else: confirm
+    resolve(text, subject, nil)
   end
 
   defp tone(tone) when tone in @tones, do: tone

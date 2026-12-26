@@ -1054,7 +1054,7 @@ defmodule MishkaGervaz.Table.Templates.Shared do
     state = assigns.state
 
     hidden_count = hidden_count(state)
-    selected_count = MapSet.size(state.selected_ids) - hidden_count
+    selected_count = max(MapSet.size(state.selected_ids) - hidden_count, 0)
     excluded_count = MapSet.size(state.excluded_ids)
     has_selection = state.select_all? or selected_count + hidden_count > 0
 
@@ -1108,22 +1108,22 @@ defmodule MishkaGervaz.Table.Templates.Shared do
 
   Checked rows the table's read still finds are counted; the ones it hides, such as rows a search
   left out (`hidden_ids`), are not, since the action reaches only rows the read finds. With select
-  all, the count is the table's total minus the unchecked rows, and the table can tell only when it
+  all, the count is the table's total minus the unchecked rows it finds, and the table can tell only when it
   holds every row or counts its rows (`:numbered` pagination, or `show_total true` in the pagination
   `ui` block).
   """
   @spec bulk_selection_count(map()) :: non_neg_integer() | nil
   def bulk_selection_count(%{select_all?: true} = state) do
-    if total_known?(state),
-      do: max(state.total_count - MapSet.size(state.excluded_ids), 0),
+    if State.total_known?(state),
+      do: max(state.total_count - MapSet.size(state.excluded_ids) + hidden_count(state), 0),
       else: nil
   end
 
   def bulk_selection_count(state), do: MapSet.size(state.selected_ids) - hidden_count(state)
 
   @spec hidden_count(map()) :: non_neg_integer()
-  defp hidden_count(%{hidden_ids: %MapSet{} = hidden, selected_ids: picked}),
-    do: picked |> MapSet.intersection(hidden) |> MapSet.size()
+  defp hidden_count(%{hidden_ids: %MapSet{} = hidden} = state),
+    do: state |> State.marked_ids() |> MapSet.intersection(hidden) |> MapSet.size()
 
   defp hidden_count(_state), do: 0
 
@@ -1149,13 +1149,6 @@ defmodule MishkaGervaz.Table.Templates.Shared do
 
   defp all_except_label(count, _excluded),
     do: dgettext("mishka_gervaz", "%{count} selected", count: count)
-
-  defp total_known?(%{total_count: total, total_pages: pages})
-       when is_integer(total) and is_integer(pages),
-       do: true
-
-  defp total_known?(%{total_count: total, has_more?: false}) when is_integer(total), do: true
-  defp total_known?(_state), do: false
 
   defp filter_visible_bulk_actions(bulk_actions, archive_status, state) do
     Enum.filter(bulk_actions, fn action ->

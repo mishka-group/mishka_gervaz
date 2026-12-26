@@ -327,16 +327,14 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
       defp put_hidden_ids(info, _state, _query, _action, _tenant), do: info
 
       @spec hidden_ids(State.t(), Ash.Query.t(), atom(), term()) :: MapSet.t()
-      defp hidden_ids(%State{select_all?: false} = state, query, action, tenant) do
-        with [_ | _] = picked <- MapSet.to_list(state.selected_ids),
-             {:ok, found} <- read_ids(state, query, action, tenant, picked) do
-          MapSet.difference(MapSet.new(picked), MapSet.new(found, & &1.id))
+      defp hidden_ids(state, query, action, tenant) do
+        with [_ | _] = marked <- state |> State.marked_ids() |> MapSet.to_list(),
+             {:ok, found} <- read_ids(state, query, action, tenant, marked) do
+          MapSet.difference(MapSet.new(marked), MapSet.new(found, & &1.id))
         else
           _none_or_cannot_tell -> MapSet.new()
         end
       end
-
-      defp hidden_ids(_state, _query, _action, _tenant), do: MapSet.new()
 
       @spec read_ids(State.t(), Ash.Query.t(), atom(), term(), [term()]) :: {:ok, list()} | :error
       defp read_ids(state, query, action_name, tenant, ids) do
@@ -948,7 +946,7 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
       defp apply_total(socket, _state, :skip), do: socket
 
       defp apply_total(socket, state, {:ok, totals}) do
-        state = State.update(state, totals)
+        state = state |> State.update(totals) |> State.settle_select_all()
 
         socket
         |> Phoenix.Component.assign(:table_state, state)
@@ -1016,6 +1014,7 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
               hidden_ids: pagination_info[:hidden_ids] || state.hidden_ids
             ] ++ page_state(state, page, page_result)
           )
+          |> State.settle_select_all()
 
         socket
         |> Phoenix.Component.assign(:table_state, loaded)

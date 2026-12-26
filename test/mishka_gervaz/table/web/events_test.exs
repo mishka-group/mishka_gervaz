@@ -1252,11 +1252,32 @@ defmodule MishkaGervaz.Table.Web.EventsTest do
       assert Enum.sort(excluded) == ["excluded1", "excluded2"]
     end
 
+    test "does nothing while no row is picked" do
+      state =
+        init_loaded_state(BasicResource, master_user(),
+          hooks: %{{:before_bulk_action, :export} => fn _ids, _state -> send(self(), :asked) end},
+          bulk_actions: [%{name: :export, handler: :parent}]
+        )
+
+      for picks <- [[], [select_all?: true, total_count: 0, total_pages: 1]] do
+        socket = state |> struct(picks) |> create_socket()
+        assert {:noreply, ^socket} = Events.handle("bulk_action", %{"action" => "export"}, socket)
+      end
+
+      refute_received :asked
+      refute_received {:bulk_action, :export, _ids}
+    end
+
     test "handles unknown bulk action" do
       # Create the atom first so it exists
       :test_unknown_action
 
-      state = init_loaded_state(BasicResource, master_user(), bulk_actions: [])
+      state =
+        init_loaded_state(BasicResource, master_user(),
+          selected_ids: MapSet.new(["id1"]),
+          bulk_actions: []
+        )
+
       socket = create_socket(state)
 
       # Use an existing atom that's not in bulk_actions
@@ -1936,6 +1957,7 @@ defmodule MishkaGervaz.Table.Web.EventsTest do
       state =
         init_loaded_state(BasicResource, master_user(),
           hooks: %{{:before_bulk_action, :export} => before},
+          selected_ids: MapSet.new(["id1"]),
           bulk_actions: [%{name: :export, handler: :parent}]
         )
 
@@ -1959,6 +1981,7 @@ defmodule MishkaGervaz.Table.Web.EventsTest do
       state =
         init_loaded_state(BasicResource, master_user(),
           hooks: %{{:before_bulk_action, :export} => before},
+          selected_ids: MapSet.new(["id1"]),
           bulk_actions: [%{name: :export, handler: :parent}]
         )
 

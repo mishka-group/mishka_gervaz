@@ -69,6 +69,7 @@ defmodule MishkaGervaz.Table.Templates.MediaGallery do
     ]
 
   alias MishkaGervaz.Table.Templates.Shared
+  alias MishkaGervaz.Table.Web.State
   alias Phoenix.LiveView.JS
 
   @impl true
@@ -229,6 +230,7 @@ defmodule MishkaGervaz.Table.Templates.MediaGallery do
       |> assign(:name, "select_all_gallery")
       |> assign(:value, "all")
       |> assign(:checked, assigns.state.select_all?)
+      |> assign(:disabled, State.nothing_to_select?(assigns.state))
       |> assign(
         :class,
         "gervaz-select-all-checkbox size-4 cursor-pointer rounded accent-[#5b57d6]"

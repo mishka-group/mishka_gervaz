@@ -42,10 +42,10 @@ defmodule MishkaGervaz.Table.Web.State do
   each load by `MishkaGervaz.Table.Web.DataLoader.count_filters/1`; a filter not yet counted has
   no entry.
 
-  `hidden_ids` holds the picked rows, of `selected_ids`, that the table's read no longer finds, such
-  as rows a search hides. A bulk action reaches only the rows the read finds, so the bulk bar counts
+  `hidden_ids` holds the rows marked by hand (`marked_ids/1`), picked ones or, with select all,
+  unpicked ones, that the table's read no longer finds, such as rows a search hides. A bulk action reaches only the rows the read finds, so the bulk bar counts
   the picked rows without them and says how many the filters hide. A load that starts the list
-  afresh while rows are picked finds them in one read of their ids.
+  afresh while rows are marked finds them in one read of their ids.
 
   `page` is the last page the view shows, the one the URL holds. `first_page` is the first: a
   `:load_more` or `:infinite` table opened at page N, as a reload after Load more opens it, shows
@@ -370,6 +370,47 @@ defmodule MishkaGervaz.Table.Web.State do
     do: Map.drop(values, Map.keys(Map.get(state, :fixed_filters) || %{}))
 
   def reader_filter_values(_state), do: %{}
+
+  @doc """
+  Whether the table knows how many rows its read finds: it counts them, or it has read every one.
+  """
+  @spec total_known?(map()) :: boolean()
+  def total_known?(%{total_count: total, total_pages: pages})
+      when is_integer(total) and is_integer(pages),
+      do: true
+
+  def total_known?(%{total_count: total, has_more?: false}) when is_integer(total), do: true
+  def total_known?(_state), do: false
+
+  @doc """
+  The ids of the rows a reader marked by hand: the picked ones, `selected_ids`, or with select all
+  the unpicked ones, `excluded_ids`.
+  """
+  @spec marked_ids(map()) :: MapSet.t()
+  def marked_ids(%{select_all?: true, excluded_ids: excluded}), do: excluded
+  def marked_ids(%{selected_ids: selected}), do: selected
+
+  @doc """
+  Whether the table's read finds no row at all, so its "Select all" box has nothing to pick.
+
+  A list still loading for the first time, or one with rows left to load, is not known to be empty.
+  """
+  @spec nothing_to_select?(map()) :: boolean()
+  def nothing_to_select?(%{total_count: 0} = state), do: total_known?(state)
+  def nothing_to_select?(_state), do: false
+
+  @doc """
+  Takes "select all" off a table that has no row, as when a search finds none or the last row
+  leaves, so a row that comes later is not picked by itself. Any other state is returned as it is.
+  """
+  @spec settle_select_all(state) :: state when state: map()
+  def settle_select_all(%{select_all?: true} = state) do
+    if nothing_to_select?(state),
+      do: %{state | select_all?: false, excluded_ids: MapSet.new()},
+      else: state
+  end
+
+  def settle_select_all(state), do: state
 
   defmacro __using__(opts) do
     quote bind_quoted: [opts: opts] do
