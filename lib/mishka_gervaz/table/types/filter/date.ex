@@ -2,7 +2,8 @@ defmodule MishkaGervaz.Table.Types.Filter.Date do
   @moduledoc """
   Date picker filter type.
 
-  Renders a date input for date filtering.
+  Renders a date input for date filtering. A field that holds a moment is found by the
+  whole of its day, on the clock of the application (`MishkaGervaz.Clock`).
 
   ## Example
 
@@ -17,6 +18,8 @@ defmodule MishkaGervaz.Table.Types.Filter.Date do
 
   @behaviour MishkaGervaz.Table.Behaviours.FilterType
   use Phoenix.Component
+
+  alias MishkaGervaz.Table.Types.Filter.DateRange
 
   @impl true
   @spec render_input(map(), term(), module()) :: Phoenix.LiveView.Rendered.t()
@@ -63,7 +66,9 @@ defmodule MishkaGervaz.Table.Types.Filter.Date do
   def build_query(query, field, value, _filter \\ %{})
 
   def build_query(query, field, %Date{} = date, _filter) do
-    Ash.Query.filter_input(query, %{field => %{eq: date}})
+    if DateRange.moment?(query, field),
+      do: DateRange.build_query(query, field, %{from: date, to: date}),
+      else: Ash.Query.filter_input(query, %{field => %{eq: date}})
   end
 
   def build_query(query, _field, _value, _filter), do: query

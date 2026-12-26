@@ -5,6 +5,10 @@ defmodule MishkaGervaz.Table.Types.Filter.DateRange do
   Renders two date inputs for filtering records within a date range. Either side alone filters
   from or up to its day, and a From after the To is taken the other way round.
 
+  A day of a field that holds a moment is the whole of it, from its midnight to the next one, on the
+  clock of the application (`MishkaGervaz.Clock`), UTC unless it names one. A field that holds a
+  date is compared by the date.
+
   ## Example
 
       filter :created_at, :date_range, source: :inserted_at
@@ -23,6 +27,11 @@ defmodule MishkaGervaz.Table.Types.Filter.DateRange do
   use MishkaGervaz.Messages
   require Ash.Query
   import Ash.Expr
+
+  alias MishkaGervaz.Clock
+
+  @naive [:naive_datetime, :naive_datetime_usec]
+  @moments [:utc_datetime, :utc_datetime_usec, :timestamptz, :timestamptz_usec | @naive]
 
   @doc """
   Draws the pair through the UI adapter's `date_range_container/1`: `<name>_from` and `<name>_to`
@@ -103,21 +112,68 @@ defmodule MishkaGervaz.Table.Types.Filter.DateRange do
   @spec build_query(Ash.Query.t(), atom(), term(), map()) :: Ash.Query.t()
   def build_query(query, field, value, _filter \\ %{})
 
-  def build_query(query, field, %{from: from, to: to}, _filter) do
+  def build_query(query, field, value, _filter) do
+    case moment(query, field) do
+      nil ->
+        by_date(query, field, value)
+
+      type ->
+        query |> from_midnight(field, value[:from], type) |> to_midnight(field, value[:to], type)
+    end
+  end
+
+  defp from_midnight(query, _field, nil, _type), do: query
+
+  defp from_midnight(query, field, day, type),
+    do: Ash.Query.filter(query, ^ref(field) >= ^midnight(day, type))
+
+  defp to_midnight(query, _field, nil, _type), do: query
+
+  defp to_midnight(query, field, day, type),
+    do: Ash.Query.filter(query, ^ref(field) < ^midnight(Date.add(day, 1), type))
+
+  defp midnight(day, {type, constraints, stored}) do
+    at = Clock.starts_at(day)
+    at = if stored in @naive, do: DateTime.to_naive(at), else: at
+
+    case Ash.Type.cast_input(type, at, constraints) do
+      {:ok, cast} when not is_nil(cast) -> cast
+      _refused -> at
+    end
+  end
+
+  defp by_date(query, field, %{from: from, to: to}) do
     query
     |> Ash.Query.filter(^ref(field) >= ^from)
     |> Ash.Query.filter(^ref(field) <= ^to)
   end
 
-  def build_query(query, field, %{from: from}, _filter) do
-    Ash.Query.filter(query, ^ref(field) >= ^from)
+  defp by_date(query, field, %{from: from}), do: Ash.Query.filter(query, ^ref(field) >= ^from)
+  defp by_date(query, field, %{to: to}), do: Ash.Query.filter(query, ^ref(field) <= ^to)
+  defp by_date(query, _field, _value), do: query
+
+  @doc "Whether `field` of the query's resource holds a moment, whose day is a whole one, and not a date."
+  @spec moment?(Ash.Query.t(), atom()) :: boolean()
+  def moment?(query, field), do: moment(query, field) != nil
+
+  defp moment(%{resource: resource}, field) do
+    with {type, constraints} <- resource |> Ash.Resource.Info.field(field) |> type(resource),
+         stored when stored in @moments <- Ash.Type.storage_type(type, constraints) do
+      {type, constraints, stored}
+    else
+      _no_moment -> nil
+    end
   end
 
-  def build_query(query, field, %{to: to}, _filter) do
-    Ash.Query.filter(query, ^ref(field) <= ^to)
+  defp type(%Ash.Resource.Aggregate{} = aggregate, resource) do
+    case Ash.Query.Aggregate.aggregate_type(resource, aggregate) do
+      {:ok, type, constraints} -> {type, constraints}
+      _no_type -> nil
+    end
   end
 
-  def build_query(query, _field, _value, _filter), do: query
+  defp type(%{type: type, constraints: constraints}, _resource), do: {type, constraints}
+  defp type(_no_value, _resource), do: nil
 
   @spec parse_date(term()) :: Date.t() | nil
   defp parse_date(nil), do: nil

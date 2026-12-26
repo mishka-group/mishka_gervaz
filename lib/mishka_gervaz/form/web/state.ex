@@ -575,6 +575,8 @@ defmodule MishkaGervaz.Form.Web.State do
     What the form holds, in a shape two moments of the same form compare by: each field's value,
     the existing files of each upload, and the files an upload took in that are not saved yet.
 
+    A field that declares `marks_dirty false` is left out, so its value is no change.
+
     A field's value is the form's own, but for the fields whose value gervaz keeps in
     `state.field_values` (a relation's picks, a search select's pick and a date or datetime
     calendar's pick, the ones `MishkaGervaz.Helpers.merge_picked_values/2` puts into every
@@ -594,7 +596,9 @@ defmodule MishkaGervaz.Form.Web.State do
       picks = state.field_values || %{}
 
       values =
-        Map.new(fields, fn %{name: name} = field ->
+        fields
+        |> Enum.reject(&match?(%{marks_dirty: false}, &1))
+        |> Map.new(fn %{name: name} = field ->
           value =
             case {field, picks} do
               {%{type: type}, %{^name => picked}} when type in [:relation, :date, :datetime] ->

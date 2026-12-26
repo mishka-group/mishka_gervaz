@@ -243,4 +243,39 @@ defmodule MishkaGervaz.Form.Web.DirtySignalLiveTest do
       refute_received {:form_dirty, _id, _dirty?}
     end
   end
+
+  describe "a field that `marks_dirty false`" do
+    defp slots do
+      {:ok, view, _html} = live(build_conn(), "/slots")
+      render_async(view)
+      view
+    end
+
+    defp fill(view, values),
+      do: view |> form("#slot-form", %{"form" => values}) |> render_change()
+
+    test "is no change of its own, and what is typed beside it is" do
+      view = slots()
+      fill(view, %{"kind" => "weekly"})
+
+      assert has_element?(view, ~s|#slot-form input[value="weekly"][checked]|)
+      assert has_element?(view, "#dirty", "false")
+      assert has_element?(view, ~s|#slot-form-wrapper[data-dirty="false"]|)
+
+      fill(view, %{"kind" => "weekly", "name" => "Launch"})
+      assert has_element?(view, "#dirty", "true")
+
+      fill(view, %{"kind" => "once", "name" => ""})
+      assert has_element?(view, "#dirty", "false")
+    end
+
+    test "is saved as any other" do
+      view = slots()
+      view |> form("#slot-form", %{"form" => %{"kind" => "weekly"}}) |> render_submit()
+      render_async(view)
+
+      assert [%{kind: "weekly"} = slot] = Ash.read!(MishkaGervaz.Test.Web.SlotItem)
+      Ash.destroy!(slot)
+    end
+  end
 end

@@ -9,7 +9,6 @@ defmodule MishkaGervaz.Table.Behaviours.FilterType do
       defmodule MyApp.FilterTypes.DateRange do
         @behaviour MishkaGervaz.Table.Behaviours.FilterType
         use Phoenix.Component
-        import Ash.Expr
 
         @impl true
         def render_input(filter, value, ui) do
@@ -30,11 +29,8 @@ defmodule MishkaGervaz.Table.Behaviours.FilterType do
         def parse_value(_, _), do: nil
 
         @impl true
-        def build_query(query, field, %{from: from, to: to}) do
-          query
-          |> Ash.Query.filter(^ref(field) >= ^from)
-          |> Ash.Query.filter(^ref(field) <= ^to)
-        end
+        def build_query(query, field, range),
+          do: MishkaGervaz.Table.Types.Filter.DateRange.build_query(query, field, range)
       end
 
   Then use in DSL:

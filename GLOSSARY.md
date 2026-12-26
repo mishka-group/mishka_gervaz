@@ -16,4 +16,5 @@ One word for one thing.
 | Template | the module that lays out a whole table or form |
 | UI adapter | the module that draws each control; every look comes from it |
 | Master | a user who sees every tenant's rows; `MishkaGervaz.Helpers.master_user?/1` says who is one, and an action pair is `{master, tenant}` |
+| Clock | the time zone a person reads and types times in, UTC unless the application names one (`MishkaGervaz.Clock`); what is stored is always UTC |
 | Declared, not wired | an option the DSL takes and nothing reads yet; `usage-rules/troubleshooting.md` lists them |

@@ -75,6 +75,7 @@ defmodule MishkaGervaz.Form.Web.Events do
     HookRunner
   }
 
+  alias MishkaGervaz.Clock
   alias MishkaGervaz.Form.Types.Field.Relation, as: RelationType
   alias MishkaGervaz.Form.Types.Field.Select
   alias MishkaGervaz.Form.Types.Field.DateTime, as: DateTimeField
@@ -146,7 +147,10 @@ defmodule MishkaGervaz.Form.Web.Events do
     case params do
       %{"form" => form_params} = p when is_map(form_params) ->
         sanitized =
-          MishkaGervaz.Form.Web.Events.Helpers.sanitize_typed_params(fields, form_params)
+          MishkaGervaz.Form.Web.Events.Helpers.sanitize_typed_params(
+            fields,
+            MishkaGervaz.Form.Web.Events.Helpers.read_clock(form_params)
+          )
 
         Map.put(p, "form", sanitized)
 
@@ -322,7 +326,7 @@ defmodule MishkaGervaz.Form.Web.Events do
   def do_handle("picker_day", %{"field" => name, "date" => day}, state, socket) do
     with %{name: field, type: type} = config <- picker_field(name, state),
          {:ok, date} <- Date.from_iso8601(to_string(day)) do
-      {_day, time} = DateTimeField.parts(current_value(state, field))
+      {_day, time} = DateTimeField.shown_parts(current_value(state, field), type)
 
       state =
         if type == :date,
@@ -338,7 +342,7 @@ defmodule MishkaGervaz.Form.Web.Events do
   def do_handle("picker_time", %{"_gvz_picker" => picked}, state, socket) when is_map(picked) do
     with [{name, %{} = parts}] <- Map.to_list(picked),
          %{name: field, type: :datetime} = config <- picker_field(name, state) do
-      {day, {hour, minute}} = DateTimeField.parts(current_value(state, field))
+      {day, {hour, minute}} = DateTimeField.shown_parts(current_value(state, field), :datetime)
       hour = clock(parts["hour"], 23, hour)
       minute = clock(parts["minute"], 59, minute)
       day = day || Map.get(state.pickers || %{}, field) || today(config)
@@ -824,18 +828,20 @@ defmodule MishkaGervaz.Form.Web.Events do
 
   defp current_value(state, field), do: Phoenix.HTML.Form.input_value(state.form, field)
 
-  defp shown_day(state, %{name: field} = config) do
-    case DateTimeField.parts(current_value(state, field)) do
+  defp shown_day(state, %{name: field, type: type} = config) do
+    case DateTimeField.shown_parts(current_value(state, field), type) do
       {%Date{} = day, _time} ->
         day
 
       {nil, _time} ->
-        {day, _time} = DateTimeField.parts(DateTimeField.clamp(config, today(config), {0, 0}))
+        {day, _time} =
+          config |> DateTimeField.clamp(today(config), {0, 0}) |> DateTimeField.shown_parts(type)
+
         day
     end
   end
 
-  defp today(config), do: DateTimeField.today(config) || Date.utc_today()
+  defp today(config), do: DateTimeField.today(config) || Clock.today()
 
   defp first_of_month(%Date{} = day), do: Date.beginning_of_month(day)
 

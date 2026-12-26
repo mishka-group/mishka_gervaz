@@ -81,6 +81,7 @@ defmodule MishkaGervaz.Form.Entities.Field do
           value_field: atom() | nil,
           readonly: boolean() | (map() -> boolean()),
           live_errors: boolean(),
+          marks_dirty: boolean(),
           mode: :static | :load_more | :search | :search_multi,
           page_size: pos_integer() | nil,
           load_action: atom() | {atom(), atom()} | nil,
@@ -129,6 +130,7 @@ defmodule MishkaGervaz.Form.Entities.Field do
     value_field: nil,
     readonly: false,
     live_errors: false,
+    marks_dirty: true,
     mode: :static,
     page_size: nil,
     load_action: nil,
@@ -288,6 +290,12 @@ defmodule MishkaGervaz.Form.Entities.Field do
                   default: false,
                   doc: "Render as read-only. Boolean or `fn state -> boolean end`."
                 ],
+                marks_dirty: [
+                  type: :boolean,
+                  default: true,
+                  doc:
+                    "Whether another value here makes the form hold changes. `false` for a choice that only opens other fields, such as the kind of a new record: a person who picked one and typed nothing is not asked \"Discard your changes?\", and `notify_dirty` tells the page nothing. The value is saved as any other."
+                ],
                 live_errors: [
                   type: :boolean,
                   default: false,
@@ -374,7 +382,7 @@ defmodule MishkaGervaz.Form.Entities.Field do
                 today: [
                   type: {:or, [{:struct, Date}, {:fun, 0}, {:fun, 1}]},
                   doc:
-                    "The day the calendar of a `:date` or `:datetime` field marks as today, and opens on while it is empty. A `Date`, `fn -> day end`, or `fn state -> day end` given the form state as `min` is, for a form about a place whose day is not UTC's. The day in UTC when not set."
+                    "The day the calendar of a `:date` or `:datetime` field marks as today, and opens on while it is empty. A `Date`, `fn -> day end`, or `fn state -> day end` given the form state as `min` is, for a form about a place whose day is not the application's. The day on the application's clock when not set, UTC unless it names one (`MishkaGervaz.Clock`)."
                 ],
                 max_length: [
                   type: :pos_integer,

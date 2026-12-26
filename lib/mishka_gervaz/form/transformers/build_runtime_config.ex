@@ -206,6 +206,7 @@ defmodule MishkaGervaz.Form.Transformers.BuildRuntimeConfig do
       value_field: field.value_field,
       readonly: field.readonly,
       live_errors: Map.get(field, :live_errors, false),
+      marks_dirty: Map.get(field, :marks_dirty, true),
       mode: field.mode,
       page_size: field.page_size,
       load_action: field.load_action || :read,

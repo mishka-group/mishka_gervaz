@@ -29,6 +29,10 @@ defmodule MishkaGervaz.Form.Web.Events.Helpers do
   sub-handlers.
   """
 
+  alias MishkaGervaz.Form.Types.Field.DateTime, as: DateTimeField
+
+  @clock_key "_gvz_utc_"
+
   @doc """
   Runs each field's `FieldType.parse_params/2` over its value in `params`.
 
@@ -67,6 +71,39 @@ defmodule MishkaGervaz.Form.Web.Events.Helpers do
   end
 
   def sanitize_typed_params(_fields, params), do: params
+
+  @doc """
+  `params` as the browser sent them, with each time a native date and time input took on the clock of the
+  application (`MishkaGervaz.Clock`) in UTC. The form draws the value such an input held beside it, under
+  the name `clock_key/1` gives: a time left as it was keeps that value to the second, and the key is
+  taken out. A form on UTC draws none, so its params are returned as they are.
+  """
+  @spec read_clock(term()) :: term()
+  def read_clock(%{} = params) when not is_struct(params) do
+    {held, typed} = Map.split_with(params, fn {key, _value} -> clock_key?(key) end)
+
+    typed
+    |> Map.new(fn {key, value} -> {key, read_clock(value)} end)
+    |> read_held(held)
+  end
+
+  def read_clock(rows) when is_list(rows), do: Enum.map(rows, &read_clock/1)
+  def read_clock(value), do: value
+
+  defp read_held(typed, held) do
+    Enum.reduce(held, typed, fn {@clock_key <> name, was}, acc ->
+      case acc do
+        %{^name => at} -> Map.put(acc, name, DateTimeField.typed(at, was))
+        _not_posted -> acc
+      end
+    end)
+  end
+
+  defp clock_key?(key), do: is_binary(key) and String.starts_with?(key, @clock_key)
+
+  @doc "The name a form posts the value a date and time input `name` held under, see `read_clock/1`."
+  @spec clock_key(atom() | String.t()) :: String.t()
+  def clock_key(name), do: @clock_key <> to_string(name)
 
   @doc """
   Runs each field's `FieldType.validate/2` over `params` and returns a list

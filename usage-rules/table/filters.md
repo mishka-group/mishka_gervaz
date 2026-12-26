@@ -70,6 +70,12 @@ the same way. Anything else — a word boundary, a prefix only — is a custom `
 
 `preload do always/master/tenant end` inside a relation filter loads what `display_field` reads.
 
+## Whole days: `:date` and `:date_range`
+
+A filter over a `Date` compares dates. Over a field that holds a moment (`:utc_datetime_usec`, `inserted_at`), a day is
+the whole of it, midnight to midnight, on the clock the application names (`config :mishka_gervaz, :time_zone`,
+[../../usage-rules.md](../../usage-rules.md)), in UTC when it names none.
+
 ## Tabs with counts: `:tabs`
 
 A status list's tabs ("All 120 · Paid 98 · Refunded 12 · Failed 10") are a filter of the table,
