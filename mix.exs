@@ -39,7 +39,7 @@ defmodule MishkaGervaz.MixProject do
     [
       {:decimal, "~> 3.2"},
       {:spark, "~> 2.7"},
-      {:ash, "~> 3.42"},
+      {:ash, "~> 3.43"},
       {:splode, "~> 0.3"},
       {:gettext, "~> 1.1"},
       {:phoenix_live_view, "~> 1.2", optional: true},
