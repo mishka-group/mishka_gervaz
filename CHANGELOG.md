@@ -2,6 +2,7 @@
 
 ### Bug fixes:
 - A file no save would take is no change of a form: one the browser's own check refused (too large, of a type the upload does not take) and one a person took off, also after a refused save. Such a form still asked "Discard your changes?" and "Leave site?". A file chosen and kept stays a change, also when another field refused the save (`MishkaGervaz.Form.Web.UploadHelpers.pending?/2`)
+- A refused file type names a whole group of types in words: "It takes: .mp3, .wav, any audio file". It listed a bare "audio" among the extensions (`MishkaGervaz.Form.Web.UploadHelpers.upload_error_to_string/2`)
 
 # Changelog for MishkaGervaz 0.0.17
 
