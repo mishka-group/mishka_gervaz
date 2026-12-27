@@ -690,7 +690,7 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
       assert html =~ ~s(aria-label="Remove North")
 
       assert html =~ ~s(aria-label="Remove 2"),
-             "a value whose label is not known yet is shown as itself"
+             "a word whose label is not known is shown as itself"
 
       assert html =~ ~s(phx-value-id="1")
     end

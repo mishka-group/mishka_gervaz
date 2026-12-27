@@ -1369,7 +1369,8 @@ defmodule MishkaGervaz.Form.Web.Events do
             {name, value}, acc -> Map.put(acc, name, value)
           end)
 
-        {State.update(state, field_values: field_values, dirty?: true), Keyword.keys(picks)}
+        picked_state = State.update(state, field_values: field_values, dirty?: true)
+        {RelationHandler.name_picks(picked_state, Keyword.keys(picks)), Keyword.keys(picks)}
     end
   end
 

@@ -633,6 +633,13 @@ defmodule MishkaGervaz.Form.Web.State do
 
     def held_value(_state, _field), do: nil
 
+    @doc "Whether the built form holds `value` for `field`, both read as `held_value/2` reads them."
+    @spec holds?(map(), map(), term()) :: boolean()
+    def holds?(%{form: %Phoenix.HTML.Form{}} = state, field, value),
+      do: held_value(state, field) == shown(field, held(value), state)
+
+    def holds?(_state, _field, _value), do: false
+
     # The files an upload took in and the form has not saved yet, by their names.
     defp uploaded(upload_state) when is_map(upload_state) do
       for {key, [_ | _] = files} <- upload_state,

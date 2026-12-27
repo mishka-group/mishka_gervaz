@@ -176,7 +176,7 @@ defmodule MishkaGervaz.Table.Web.Events.RelationFilterHandler do
         {:ok, result} ->
           socket =
             update_relation_state(socket, state, filter_atom, result,
-              keep_selected: true,
+              selected_options: resolve_selected_options(filter_map, state, filter_atom),
               searched?: search_term != ""
             )
 
@@ -479,18 +479,14 @@ defmodule MishkaGervaz.Table.Web.Events.RelationFilterHandler do
 
   @doc false
   def resolve_selected_options(filter_map, state, filter_atom) do
-    current_opts = get_current_filter_opts(state, filter_atom)
-    current_selected_options = Map.get(current_opts, :selected_options, [])
-    selected_list = get_current_selected_list(state, filter_atom)
+    known = state |> get_current_filter_opts(filter_atom) |> Map.get(:selected_options, [])
 
-    if selected_list != [] and current_selected_options == [] do
-      case relation_loader(state).resolve_selected(filter_map, state, selected_list) do
-        {:ok, resolved} -> resolved
-        {:error, _} -> current_selected_options
-      end
-    else
-      current_selected_options
-    end
+    state
+    |> get_current_selected_list(filter_atom)
+    |> RelationHandler.named_picks(
+      known,
+      &relation_loader(state).resolve_selected(filter_map, state, &1)
+    )
   end
 
   @doc false
