@@ -581,7 +581,10 @@ defmodule MishkaGervaz.Form.Web.State do
     What the form holds, in a shape two moments of the same form compare by: each field's value,
     the existing files of each upload, and the files an upload took in that are not saved yet.
 
-    A field that declares `marks_dirty false` is left out, so its value is no change.
+    A field that declares `marks_dirty false` is left out, so its value is no change. So is an
+    `:upload` field: a save hands the chosen files to the form's values, where they stay when it is
+    refused, and a file taken off after that is no change any more. The file itself is one while it
+    waits in its upload (`MishkaGervaz.Form.Web.UploadHelpers.pending?/2`).
 
     A field's value is the form's own, but for the fields whose value gervaz keeps in
     `state.field_values` (a relation's picks, a search select's pick and a date or datetime
@@ -601,7 +604,7 @@ defmodule MishkaGervaz.Form.Web.State do
         when is_list(fields) do
       values =
         fields
-        |> Enum.reject(&match?(%{marks_dirty: false}, &1))
+        |> Enum.reject(&(match?(%{marks_dirty: false}, &1) or match?(%{type: :upload}, &1)))
         |> Map.new(&{&1.name, held_value(state, &1)})
 
       %{

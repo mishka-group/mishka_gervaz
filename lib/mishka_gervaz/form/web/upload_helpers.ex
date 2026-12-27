@@ -91,13 +91,19 @@ defmodule MishkaGervaz.Form.Web.UploadHelpers do
 
   @doc """
   Whether a file the reader chose waits in one of the form's uploads: `assigns` (a socket's)
-  holds an entry of it, sent or on its way. Such a form holds a change no value shows yet.
+  holds an entry of it, sent or on its way. Such a form holds a change no value shows yet. A file
+  the browser's own check refused (too large, of a type the upload does not take) and one that was
+  taken off wait for nothing: no save takes them.
   """
   @spec pending?(map(), map()) :: boolean()
   def pending?(%{static: %{uploads: [_ | _] = uploads, id: id}}, assigns) do
+    held = assigns[:uploads] || %{}
+
     Enum.any?(uploads, fn upload_config ->
-      ns_name = namespaced_upload_name(upload_config.name, id)
-      match?(%{entries: [_ | _]}, (assigns[:uploads] || %{})[ns_name])
+      case held[namespaced_upload_name(upload_config.name, id)] do
+        %{entries: entries} -> Enum.any?(entries, &match?(%{valid?: true, cancelled?: false}, &1))
+        _not_allowed -> false
+      end
     end)
   end
 
