@@ -227,7 +227,8 @@ defmodule MishkaGervaz.Form.Web.UploadHelpers do
   Convert an upload error atom to a human-readable string that names the upload's own limit.
 
   `:too_many_files` says how many files the upload takes, from its `max_entries`, and
-  `:not_accepted` which types, from its `accept`; every other error reads as
+  `:not_accepted` which types, from its `accept`, a whole group such as `audio/*` in words ("any
+  audio file"); every other error reads as
   `upload_error_to_string/1` puts it.
   """
   @spec upload_error_to_string(atom(), map()) :: String.t()
@@ -246,12 +247,17 @@ defmodule MishkaGervaz.Form.Web.UploadHelpers do
       accept
       |> List.wrap()
       |> Enum.flat_map(&String.split(&1, ",", trim: true))
-      |> Enum.map_join(", ", &(&1 |> String.trim() |> String.trim_trailing("/*")))
+      |> Enum.map_join(", ", &(&1 |> String.trim() |> accepted_type()))
 
     dgettext("mishka_gervaz", "File type not accepted. It takes: %{types}", types: types)
   end
 
   def upload_error_to_string(error, _upload_config), do: upload_error_to_string(error)
+
+  defp accepted_type("image/*"), do: dgettext("mishka_gervaz", "any image")
+  defp accepted_type("audio/*"), do: dgettext("mishka_gervaz", "any audio file")
+  defp accepted_type("video/*"), do: dgettext("mishka_gervaz", "any video")
+  defp accepted_type(type), do: String.trim_trailing(type, "/*")
 
   defp maybe_put_opt(opts, _key, nil), do: opts
   defp maybe_put_opt(opts, key, value), do: Keyword.put(opts, key, value)

@@ -1027,6 +1027,21 @@ msgstr ""
 msgid "File type not accepted. It takes: %{types}"
 msgstr ""
 
+#: lib/mishka_gervaz/form/web/upload_helpers.ex:258
+#, elixir-autogen, elixir-format
+msgid "any audio file"
+msgstr ""
+
+#: lib/mishka_gervaz/form/web/upload_helpers.ex:257
+#, elixir-autogen, elixir-format
+msgid "any image"
+msgstr ""
+
+#: lib/mishka_gervaz/form/web/upload_helpers.ex:259
+#, elixir-autogen, elixir-format
+msgid "any video"
+msgstr ""
+
 #: lib/mishka_gervaz/toast.ex:173
 #, elixir-autogen, elixir-format
 msgid "Notifications"

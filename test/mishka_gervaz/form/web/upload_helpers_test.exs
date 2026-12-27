@@ -108,8 +108,13 @@ defmodule MishkaGervaz.Form.Web.UploadHelpersTest do
     test "says which types the upload takes" do
       for accept <- [~w(.pdf .md audio/*), ".pdf, .md,audio/*"] do
         assert UploadHelpers.upload_error_to_string(:not_accepted, %{accept: accept}) ==
-                 "File type not accepted. It takes: .pdf, .md, audio"
+                 "File type not accepted. It takes: .pdf, .md, any audio file"
       end
+
+      groups = %{accept: ~w(image/* video/* font/*)}
+
+      assert UploadHelpers.upload_error_to_string(:not_accepted, groups) ==
+               "File type not accepted. It takes: any image, any video, font"
 
       for config <- [%{}, %{accept: nil}, %{accept: []}] do
         assert UploadHelpers.upload_error_to_string(:not_accepted, config) ==
