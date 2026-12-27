@@ -11,6 +11,9 @@
 - A form field takes `marks_dirty false`: another value in it is no change, so a person who only picked an option that opens other fields is not asked "Discard your changes?"; the value is saved as any other (`MishkaGervaz.Form.Entities.Field`)
 - A bulk action's question names the row when one is picked: it asks with the title of the row's own action of the same kind ("Archive the page “About”?"), when that is a function of the row; it said "Archive the selected page?" (`MishkaGervaz.Question`)
 
+### Dependencies:
+- Needs ash 3.43.0 or newer, with its safety fixes
+
 ### Bug fixes:
 - A pick stays when the person types in the next field at once. The browser posts the form as it was before the pick was drawn, and over a slow link the old value came back without a word: in a searched select, a combobox, a calendar, a searched key of a key map or key list, and in a table's searched relation filter, picked or cleared. A field the server emptied because it waits for another one (`depends_on`) stays empty the same way. The form posts how many picks its page had drawn, and the ones it had not are kept, also for `on_validate` and a save. A template that draws its table's filters with `render_filter/1` gets it by itself; one that draws its own `<.form>` or relation filter puts `<MishkaGervaz.LatePicks.mark picks={@state.picks} />` in it, and without it nothing changes (`MishkaGervaz.LatePicks`)
 - A searched box names the option that was picked, also when the focus came back to it before the pick was drawn, as Tab brings it over a slow link: the box kept the name of the pick before, and a combobox posted that one again with the next change, or kept the letters typed before Enter picked an option. What the person has typed in the box since the pick stays (`MishkaGervaz.UIAdapters.Tailwind.search_select/1`, `MishkaGervaz.UIAdapters.Tailwind.combobox/1`)
