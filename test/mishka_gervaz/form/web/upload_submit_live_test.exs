@@ -275,6 +275,57 @@ defmodule MishkaGervaz.Form.Web.UploadSubmitLiveTest do
     assert has_element?(view, ~s|#crate-form-wrapper[data-dirty="true"]|)
   end
 
+  describe "a file no save would take holds no change of the form" do
+    @dirty ~s|#crate-form-wrapper[data-dirty="true"]|
+
+    # The form's change as a browser sends it with a chosen file.
+    defp change(view, values \\ %{}) do
+      view |> form(@form, %{"form" => values}) |> render_change()
+      view
+    end
+
+    test "one taken off after a refused save, while a kept one and typed words still do" do
+      view = open() |> drop("manifest.txt", "first contents") |> change()
+      assert has_element?(view, @dirty)
+
+      save(view, %{"title" => ""})
+      assert has_element?(view, ~s|#crate-form button[aria-label="Remove manifest.txt"]|)
+      assert has_element?(view, @dirty)
+
+      remove_file(view)
+      refute has_element?(view, @dirty)
+
+      change(view, %{"title" => "Spare parts"})
+      assert has_element?(view, @dirty)
+    end
+
+    test "one taken off before any save" do
+      view = open() |> drop("manifest.txt", "first contents") |> change() |> remove_file()
+      refute has_element?(view, @dirty)
+    end
+
+    test "one the browser's own check refused, until a file it takes is chosen" do
+      view = open()
+
+      large =
+        file_input(view, @form, :manifest_crate, [
+          %{name: "large.txt", content: String.duplicate("x", 20_000_000), type: "text/plain"}
+        ])
+
+      view |> form(@form) |> render_change(large)
+      assert has_element?(view, "#crate-field-manifest", "File is too large")
+      refute has_element?(view, @dirty)
+
+      fits =
+        file_input(view, @form, :manifest_crate, [
+          %{name: "fits.txt", content: "x", type: "text/plain"}
+        ])
+
+      view |> form(@form) |> render_change(fits)
+      assert has_element?(view, @dirty)
+    end
+  end
+
   describe "a client name that is not a plain file name" do
     for {name, safe} <- [
           {"../../etc/passwd", "passwd"},
