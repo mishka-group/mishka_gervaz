@@ -209,6 +209,28 @@ defmodule MishkaGervaz.Table.Web.State.HelpersTest do
     end
   end
 
+  describe "action_runs?/2" do
+    test "a restricted action runs for a master, in every view" do
+      action = %{restricted: true, visible: true}
+
+      for view <- [:active, :archived] do
+        assert Helpers.action_runs?(action, %{master_user?: true, archive_status: view})
+        refute Helpers.action_runs?(action, %{master_user?: false, archive_status: view})
+      end
+    end
+
+    test "a fixed view is the only `visible` it asks" do
+      reader = %{master_user?: false, archive_status: :archived}
+
+      assert Helpers.action_runs?(%{restricted: false, visible: :archived}, reader)
+      refute Helpers.action_runs?(%{restricted: false, visible: :active}, reader)
+
+      for visible <- [true, false, nil, fn _state -> false end, fn _record, _state -> false end] do
+        assert Helpers.action_runs?(%{restricted: false, visible: visible}, reader)
+      end
+    end
+  end
+
   describe "resolve_url_sync/2, resolve_access/2" do
     test "nil resource → default" do
       assert Helpers.resolve_url_sync(nil, :sentinel_url) == :sentinel_url

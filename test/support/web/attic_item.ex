@@ -14,6 +14,10 @@ defmodule MishkaGervaz.Test.Web.AtticItem do
   Its rows can be picked, and its `on_select` hook sends the page `{:attic_picks, count}`. An archived
   row can be restored or destroyed for good, from its row or in bulk, and the table opens the archive
   once its last active row is archived.
+
+  Its actions differ in who and what they are for: `:close`, `:call`, `:look`, `:details`, `:reopen`
+  of the dropdown `:more` and the bulk `:wipe_all` are a master's (`restricted true`), `:hidden` and
+  `:drawn_elsewhere` are never drawn, and `:finish_active` belongs to the active view.
   """
 
   use Ash.Resource,
@@ -72,11 +76,47 @@ defmodule MishkaGervaz.Test.Web.AtticItem do
         action :finish, type: :update, action: :finish, visible: true
         action :unarchive, type: :unarchive, visible: :archived
         action :permanent_destroy, type: :permanent_destroy, visible: :archived
+        action :close, type: :update, action: :finish, visible: true, restricted: true
+        action :call, type: :event, event: "call", visible: true, restricted: true
+        action :details, type: :accordion, restricted: true
+
+        action :hidden,
+          type: :update,
+          action: :finish,
+          visible: false,
+          confirm: [title: "Finish?"]
+
+        action :finish_active, type: :update, action: :finish, visible: :active
+
+        action :drawn_elsewhere,
+          type: :update,
+          action: :finish,
+          visible: fn _record, _state -> false end
+
+        action :look,
+          type: :drawer,
+          restricted: true,
+          open: fn record -> "Look at #{record.title}" end,
+          drawer: [title: "Look"]
+
+        dropdown :more do
+          ui do
+            label "More"
+          end
+
+          action :reopen,
+            type: :update,
+            action: :finish,
+            restricted: true,
+            confirm: [title: "Reopen?"]
+        end
       end
 
       bulk_actions do
         action :wipe, type: :destroy
         action :bring_back, type: :unarchive, visible: :archived
+        action :shred, type: :permanent_destroy, visible: :archived
+        action :wipe_all, type: :destroy, restricted: true, confirm: [title: "Wipe all?"]
       end
 
       pagination do

@@ -37,6 +37,9 @@ defmodule MishkaGervaz.Table.Web.ArchiveRestrictedLiveTest do
     settle(view)
   end
 
+  defp open_archive(path),
+    do: path |> open() |> event("archive_filter", %{"status" => "archived"})
+
   defp settle(view) do
     render_async(view, @await)
     render_async(view, @await)
@@ -80,7 +83,7 @@ defmodule MishkaGervaz.Table.Web.ArchiveRestrictedLiveTest do
       event(open(@site_admin), unquote(name), %{"id" => old.id})
       assert archived() == ["old chair"]
 
-      event(open(@master), unquote(name), %{"id" => old.id})
+      event(open_archive(@master), unquote(name), %{"id" => old.id})
       assert archived() == []
     end
 
@@ -89,7 +92,7 @@ defmodule MishkaGervaz.Table.Web.ArchiveRestrictedLiveTest do
       event(open(@site_admin), "row_action", Map.put(params, "id", old.id))
       assert archived() == ["old chair"]
 
-      event(open(@master), "row_action", Map.put(params, "id", old.id))
+      event(open_archive(@master), "row_action", Map.put(params, "id", old.id))
       assert archived() == []
     end
   end

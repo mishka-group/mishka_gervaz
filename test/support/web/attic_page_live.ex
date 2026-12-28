@@ -41,7 +41,8 @@ defmodule MishkaGervaz.Test.Web.AtticPageLive do
       `MishkaGervaz.Test.Web.ChipAdapter`.
 
   `#tick-page` sends the table `toggle_select_page`. `#picks` shows how often the table's
-  `on_select` hook ran and how many rows it named last. `?fixed=<status>` fixes the table's status.
+  `on_select` hook ran and how many rows it named last, and `#told` the last row event the table sent
+  the page. `?fixed=<status>` fixes the table's status.
   """
 
   use Phoenix.LiveView
@@ -58,6 +59,7 @@ defmodule MishkaGervaz.Test.Web.AtticPageLive do
         fixed: params["fixed"] && %{status: params["fixed"]},
         url_state: nil,
         picks: "0:0",
+        told: nil,
         hooked: 0
       )
 
@@ -86,10 +88,16 @@ defmodule MishkaGervaz.Test.Web.AtticPageLive do
     {:noreply, assign(socket, hooked: hooked, picks: "#{hooked}:#{count}")}
   end
 
+  def handle_info({:row_action, event, _payload}, socket),
+    do: {:noreply, assign(socket, :told, event)}
+
+  def handle_info({:expand_row, _id}, socket), do: {:noreply, assign(socket, :told, "expand_row")}
+
   @impl true
   def render(assigns) do
     ~H"""
     <p id="picks">{@picks}</p>
+    <p id="told">{@told}</p>
     <button id="tick-page" type="button" phx-click={JS.push("toggle_select_page", target: "#attic")}>
       Tick the page
     </button>

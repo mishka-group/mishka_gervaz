@@ -345,6 +345,27 @@ defmodule MishkaGervaz.Table.Web.State.Helpers do
   def archive_restricted?(_config, _master_user?), do: false
 
   @doc """
+  Whether a row action, a dropdown's item or a bulk action runs for this reader in the view now open:
+  not when it is `restricted true` and the reader is no master, nor when its `visible` names the
+  other view, `:active` or `:archived`.
+
+  A `visible` of `true`, `false` or a function says only what is drawn, and is not asked here.
+  """
+  @spec action_runs?(map(), map()) :: boolean()
+  def action_runs?(action, state),
+    do: not action_restricted?(action, state) and in_view?(action, state)
+
+  @doc "Whether an action is `restricted true` and this reader is no master."
+  @spec action_restricted?(map(), map()) :: boolean()
+  def action_restricted?(%{restricted: true}, %{master_user?: master_user?}), do: not master_user?
+  def action_restricted?(_action, _state), do: false
+
+  defp in_view?(%{visible: view}, %{archive_status: opened}) when view in [:active, :archived],
+    do: view == opened
+
+  defp in_view?(_action, _state), do: true
+
+  @doc """
   The view the table opens when `status` is asked for, by its toggle, a URL or a built-in rule of its
   `hooks`: `:archived` for a reader who may open the archived view (`archive_allowed?/2`), `:active`
   for anyone and anything else.

@@ -35,10 +35,14 @@ end
 | `confirm` | bool \| string \| keyword list | — | `%{count}` becomes the number of rows the action runs on; with select all on a `:load_more` or `:infinite` table with `show_total false`, it stays as written while rows are left to load. A keyword list asks in the question window, below |
 | `event` | atom | action name | for `:event` type |
 | `payload` | `fn selected_ids -> map` | — | |
-| `restricted` | bool | `false` | master-only |
+| `restricted` | bool | `false` | master-only: not drawn for a site user, and its event does nothing for one |
 | `visible` | `:active` \| `:archived` \| **`fn state ->`** | `:active` | arity **1** |
 
 `ui`: `label` · `icon` · `class` · `extra`.
+
+A `visible` function is **no guard**: it only decides what is drawn, and a policy on the resource's
+action is the guard. The fixed views, `:active` and `:archived`, are also checked when the event
+arrives, so a template that draws a bulk button in both views declares it with a function.
 
 ## Handler resolution
 

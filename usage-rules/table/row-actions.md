@@ -53,7 +53,7 @@ end
 | `action` | atom \| `{master, tenant}` | the Ash action for `:update` |
 | `payload` | `fn record -> map` | |
 | `confirm` | string \| `fn record -> string` \| keyword list | a string asks the browser; a keyword list asks the question window, see below |
-| `restricted` | bool | master-only |
+| `restricted` | bool | master-only: not drawn for a site user, and its event does nothing for one |
 | `visible` | `:active` (default) \| `:archived` \| bool \| **`fn record, state ->`** | arity **2** |
 | `js` | `fn record -> %JS{}` | chained onto the click |
 | `render` | `fn record ->` / `fn record, action ->` / `fn record, action, target ->` | |
@@ -74,6 +74,10 @@ end
 
 This is how one resource drives two templates: declare every action, and let `visible` decide
 which appear in the card view and which in the plain table.
+
+A `visible` of `true`, `false` or a function is **no guard**: it only decides what is drawn, so a
+template can hide a stock button and send its event itself. A policy on the resource's action is the
+guard. The fixed views, `:active` and `:archived`, are also checked when the event arrives.
 
 ## `:accordion`
 
