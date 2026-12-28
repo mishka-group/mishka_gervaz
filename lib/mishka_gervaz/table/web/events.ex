@@ -12,6 +12,9 @@ defmodule MishkaGervaz.Table.Web.Events do
     its row actions or a dropdown's items; any other table answers it with nothing.
   - The question window a row or bulk action's `confirm` asks (`ask`, `question_typed`,
     `question_confirm`, `question_cancel`; see `MishkaGervaz.Question`)
+  - Picks: `"toggle_select"` for one row, `"toggle_select_page"` for every row the page shows (see
+    "The rows of the page"), `"toggle_select_all"` for every row the filters find, and
+    `"clear_selection"`
   - Bulk actions
   - Row expansion
   - Archive status changes
@@ -53,6 +56,17 @@ defmodule MishkaGervaz.Table.Web.Events do
 
   A `name` the table has no filter of changes nothing. The table reads again only when the value
   changed, and runs its `on_filter` hook as `"filter"` does.
+
+  ## The rows of the page
+
+  `"toggle_select_page"` ticks the rows the page shows that are not ticked yet, or takes the tick off
+  each when all of them are. It is one message and one render, with one read of the rows whose tick
+  changed, and the picks of other pages stay. A template's header box pushes it:
+
+      <button phx-click="toggle_select_page" phx-target={@myself}>Tick the page</button>
+
+  A row that the table's selection handler refuses stays as it is
+  (`c:MishkaGervaz.Table.Web.Events.SelectionHandler.toggle_select_page/1`).
 
   ## Sub-builders
 
@@ -236,6 +250,12 @@ defmodule MishkaGervaz.Table.Web.Events do
   @spec toggle_select_all(State.t()) :: State.t()
   def toggle_select_all(state) do
     selection_handler(state).toggle_select_all(state)
+  end
+
+  @doc false
+  @spec toggle_select_page(State.t()) :: State.t()
+  def toggle_select_page(state) do
+    selection_handler(state).toggle_select_page(state)
   end
 
   @doc false
@@ -761,6 +781,26 @@ defmodule MishkaGervaz.Table.Web.Events do
     {:noreply, socket}
   end
 
+  def do_handle("toggle_select_page", _params, state, socket) do
+    new_state = toggle_select_page(state)
+
+    changed =
+      Enum.filter(
+        state.shown_ids || [],
+        &(Shared.record_checked?(state, &1) != Shared.record_checked?(new_state, &1))
+      )
+
+    new_socket =
+      socket
+      |> Phoenix.Component.assign(:table_state, new_state)
+      |> redraw_picks(new_state, changed)
+
+    hooked =
+      apply_hook_result(new_state, :on_select, [new_state.selected_ids, new_socket], new_socket)
+
+    {:noreply, hooked}
+  end
+
   def do_handle("clear_selection", _params, state, socket) do
     chosen = if state.select_all?, do: [], else: MapSet.to_list(state.selected_ids)
     state = clear_selection(state)
@@ -768,7 +808,7 @@ defmodule MishkaGervaz.Table.Web.Events do
     socket =
       socket
       |> Phoenix.Component.assign(:table_state, state)
-      |> redraw_unpicked(state, Enum.filter(chosen, &MapSet.member?(state.shown_ids, &1)))
+      |> redraw_picks(state, Enum.filter(chosen, &MapSet.member?(state.shown_ids, &1)))
 
     socket = apply_hook_result(state, :on_select, [state.selected_ids, socket], socket)
 
@@ -1427,14 +1467,14 @@ defmodule MishkaGervaz.Table.Web.Events do
     |> Phoenix.Component.assign(:table_state, %{table_state | shown_ids: shown})
   end
 
-  # Draws the rows `ids` the view shows again without their pick, read in one read as the table's
+  # Draws the rows `ids` the view shows again as they are picked now, read in one read as the table's
   # read returns them now. A row it no longer finds, such as one a bulk action moved out of the
   # table's filters, leaves the list instead of coming back from an older copy.
-  @spec redraw_unpicked(Phoenix.LiveView.Socket.t(), State.t(), [term()]) ::
+  @spec redraw_picks(Phoenix.LiveView.Socket.t(), State.t(), [term()]) ::
           Phoenix.LiveView.Socket.t()
-  defp redraw_unpicked(socket, _state, []), do: socket
+  defp redraw_picks(socket, _state, []), do: socket
 
-  defp redraw_unpicked(socket, state, ids) do
+  defp redraw_picks(socket, state, ids) do
     case DataLoader.rows_in_view(state, ids) do
       {:ok, rows} ->
         found = MapSet.new(rows, & &1.id)

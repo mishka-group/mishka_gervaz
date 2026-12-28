@@ -70,6 +70,16 @@ A list with no row has nothing to select: "Select all" goes off, no bar is drawn
 `"bulk_action"` with no picked row runs nothing. A template of your own that draws the box over an
 empty list shuts it with `disabled={MishkaGervaz.Table.Web.State.nothing_to_select?(@state)}`.
 
+`"toggle_select_page"` ticks the rows the page shows (`state.shown_ids`), or unticks them when all of
+them are: for a template whose header box means this page and not, as `"toggle_select_all"` does,
+every row the filters find. It is one message, one read of the rows whose tick changed and one run
+of `on_select`; the picks of other pages stay. Each row goes through the selection handler's
+`toggle_select/2`, so a row your own handler refuses stays as it is.
+
+```heex
+<button phx-click="toggle_select_page" phx-target={@myself}>Tick the page</button>
+```
+
 After a built-in bulk action, or a function handler that returns `:reload`, the table loads its
 first page again. A table with `keep_loaded_records true` takes the rows a destroy, an archive or a
 restore removed out of the rows it keeps and reads none, while a kept row stays or no more rows are
