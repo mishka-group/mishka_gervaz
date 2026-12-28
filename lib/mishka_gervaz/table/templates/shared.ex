@@ -262,7 +262,7 @@ defmodule MishkaGervaz.Table.Templates.Shared do
   defp render_toolbar_filter(%{filter: %{type: :tabs}} = assigns) do
     ~H"""
     <div class={["min-w-0", toolbar_tabs_class(@filter)]}>
-      {render_tabs(@filter, @state, @static)}
+      {render_tabs(assigns)}
     </div>
     """
   end
@@ -786,7 +786,7 @@ defmodule MishkaGervaz.Table.Templates.Shared do
   defp render_enabled_filter(%{filter: %{type: :tabs}} = assigns) do
     ~H"""
     <div class="min-w-0 basis-full">
-      {render_tabs(@filter, @state, @static)}
+      {render_tabs(assigns)}
     </div>
     """
   end
@@ -943,13 +943,14 @@ defmodule MishkaGervaz.Table.Templates.Shared do
     do: resolve_ui_label(filter) || translate_text(Phoenix.Naming.humanize(filter.name))
 
   # A `:tabs` filter's group, given its id, its label and the counts read so far.
-  defp render_tabs(filter, state, static) do
+  defp render_tabs(%{filter: filter, state: state, static: static} = assigns) do
     base = if is_struct(filter), do: Map.from_struct(filter), else: filter
 
     base
     |> Map.put(:input_id, filter_input_id(static, filter))
     |> Map.put(:label, filter_label(filter))
     |> Map.put(:option_counts, Map.get(state.filter_counts || %{}, filter.name))
+    |> Map.put(:target, assigns[:myself])
     |> MishkaGervaz.Table.Types.Filter.Tabs.render_input(
       Map.get(state.filter_values, filter.name),
       static.ui_adapter

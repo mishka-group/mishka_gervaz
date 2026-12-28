@@ -2797,6 +2797,72 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   end
 
   @doc """
+  Render a `:tabs` filter as a group of radio inputs, one per option, drawn as underlined tabs or, with
+  `style: :segments`, as segments. An option's count stands beside it, and a small placeholder while
+  the counts are read, when the group is marked `aria-busy`.
+
+  ## Assigns
+    Those `MishkaGervaz.Table.Types.Filter.Tabs.render_input/3` hands every adapter.
+  """
+  @impl true
+  def filter_tabs(assigns) do
+    ~H"""
+    <fieldset
+      id={@id}
+      data-role="gervaz-tabs-filter"
+      data-style={@style}
+      aria-busy={@counting? && "true"}
+      class={filter_tabs_class(@style)}
+    >
+      <legend class="sr-only">{@label}</legend>
+      <label
+        :for={option <- @options}
+        id={option.id}
+        data-role="gervaz-tabs-option"
+        class={filter_tab_class(@style)}
+      >
+        <input
+          type="radio"
+          name={@name}
+          value={option.value}
+          checked={option.picked?}
+          class="sr-only"
+        />
+        <span>{option.label}</span>
+        <span
+          :if={option.count}
+          data-role="gervaz-filter-count"
+          class="rounded-full bg-[#f1f0ec] px-1.5 text-[10.5px] font-semibold tabular-nums text-[#8a877f]"
+        >
+          {option.count}
+        </span>
+        <span
+          :if={@counting?}
+          aria-hidden="true"
+          data-role="gervaz-filter-count-loading"
+          class="h-[14px] w-4 animate-pulse rounded-full bg-[#f1f0ec]"
+        />
+      </label>
+    </fieldset>
+    """
+  end
+
+  defp filter_tabs_class(:segments),
+    do:
+      "m-0 inline-flex min-w-0 flex-wrap items-center gap-[3px] rounded-[11px] border border-[#ecebe6] bg-[#f6f5f2] p-[3px]"
+
+  defp filter_tabs_class(_tabs),
+    do: "m-0 flex min-w-0 flex-wrap items-end gap-1 border-0 border-b border-[#ecebe6] p-0"
+
+  defp filter_tab_class(:segments),
+    do:
+      "inline-flex h-[34px] cursor-pointer items-center gap-1.5 rounded-[8px] px-3 text-[12px] font-semibold text-[#8a877f] transition-colors hover:text-[#3a382f] has-checked:bg-white has-checked:text-[#3a382f] has-checked:shadow-[0_1px_2px_rgba(30,28,24,0.08)] has-focus-visible:ring-2 has-focus-visible:ring-[#c3c1f0]"
+
+  defp filter_tab_class(_tabs),
+    do:
+      "-mb-px inline-flex cursor-pointer items-center gap-1.5 border-b-2 border-transparent px-3 py-2 text-[12.5px] font-semibold text-[#8a877f] transition-colors hover:text-[#3a382f] has-checked:border-[#5b57d6] has-checked:text-[#3a382f] has-focus-visible:ring-2 has-focus-visible:ring-[#c3c1f0]"
+
+  @doc """
   Render archive status toggle.
 
   ## Assigns

@@ -1,7 +1,7 @@
 # Custom UI adapters
 
 A **UI adapter** answers *how things look*: the button, the select, the badge, the cell. It is one
-module implementing `MishkaGervaz.Behaviours.UIAdapter` — 73 one-arity component functions, all
+module implementing `MishkaGervaz.Behaviours.UIAdapter` — 79 one-arity component functions, all
 supplied with defaults, so you override only what differs.
 
 Wire it in either DSL:
@@ -35,7 +35,7 @@ end
 ### The worked example that ships with the library
 
 `MishkaGervaz.UIAdapters.MediaGallery` is the smallest useful adapter — it changes exactly one
-component and inherits the other 72:
+component and inherits the other 78:
 
 ```elixir
 defmodule MishkaGervaz.UIAdapters.MediaGallery do
@@ -155,7 +155,7 @@ All three end up behind the same `ui_adapter` DSL option, and all three fall bac
 
 ## The component list
 
-77 callbacks, grouped by what they render. Introspect the live list with
+79 callbacks, grouped by what they render. Introspect the live list with
 `MishkaGervaz.Behaviours.UIAdapter.component_functions/0`.
 
 - **Inputs** — `text_input` `select` `multi_select` `search_select` `load_more_select` `checkbox`
@@ -166,7 +166,7 @@ All three end up behind the same `ui_adapter` DSL option, and all three fall bac
 - **Panels** — `drawer` `sheet` `window` `question`
 - **Table** — `table` `table_header` `th` `tr` `td` `date_range_container` `cell_empty`
   `cell_text` `cell_number` `cell_date` `cell_datetime` `cell_code` `cell_array` `cell_tags`
-  `cell_avatars` `cell_stacked` `cell_stats` `cell_bars` `filter_reset_button` `archive_toggle`
+  `cell_avatars` `cell_stacked` `cell_stats` `cell_bars` `filter_reset_button` `archive_toggle` `filter_tabs`
   `bulk_action_bar` `bulk_action_button` `pagination_container` `pagination_nav_button`
   `pagination_page_button` `template_switcher` `template_switcher_button`
 - **Form** — `form_container` `form_header` `form_footer` `field_wrapper` `field_group`
@@ -180,6 +180,46 @@ box its messages stand in. A control of your own says both to a screen reader wi
 your own.
 
 One adapter serves **both** the table and the form — there is no separate form adapter.
+
+## Tabs as chips
+
+`filter_tabs/1` draws a `:tabs` filter ([../table/filters.md](../table/filters.md)). It is given the
+group's `id`, `name`, `label`, `style` (`:tabs` or `:segments`), `value` (the picked option's value,
+`""` while none is), `counting?` (the counts are still being read) and `options`, one map each:
+
+| Key | Value |
+|---|---|
+| `id` | the group's id with the option's place |
+| `label` | its words, translated |
+| `value` | its value as text, `""` for the All option |
+| `count` | the rows behind it, `nil` when there is none |
+| `picked?` | whether it is the picked one |
+| `on_press` | the `Phoenix.LiveView.JS` that picks it; on the picked one it takes the filter off |
+
+```elixir
+def filter_tabs(assigns) do
+  ~H"""
+  <div id={@id} role="group" aria-label={@label}>
+    <input type="hidden" name={@name} value={@value} />
+    <button
+      :for={chip <- @options}
+      id={chip.id}
+      type="button"
+      phx-click={chip.on_press}
+      aria-pressed={to_string(chip.picked?)}
+      class={if chip.picked?, do: "chip chip-on", else: "chip"}
+    >
+      {chip.label} <span :if={chip.count}>{chip.count}</span>
+    </button>
+  </div>
+  """
+end
+```
+
+The hidden input stays: the table's filter form clears a filter it holds no input of, so without it
+a word typed in the search box takes the chip off. Radio inputs named `@name`, as the default
+draws, need neither the hidden input nor `on_press`, but a radio pressed again stays picked. Set
+`include_all false` on the filter when the chips have no All.
 
 ## Drawer and bottom sheet
 
@@ -316,7 +356,7 @@ Close. Its buttons send `gervaz_toast_undo` and `gervaz_toast_close` with `phx-v
 two events and that value.
 
 ## TODO
-- [ ] `use MishkaGervaz.Behaviours.UIAdapter` rather than `@behaviour` + 73 stubs
+- [ ] `use MishkaGervaz.Behaviours.UIAdapter` rather than `@behaviour` + 79 stubs
 - [ ] Only the components that genuinely differ are defined
 - [ ] A caller-supplied `class` wins over the adapter's default
 - [ ] `attr`/`:rest` declared so `phx-*` and `data-confirm` reach the DOM

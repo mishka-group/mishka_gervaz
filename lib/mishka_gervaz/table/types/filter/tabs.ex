@@ -3,10 +3,11 @@ defmodule MishkaGervaz.Table.Types.Filter.Tabs do
   Tabs filter type: one tab, or segment, per option, each with the count of rows behind it, so a
   list's status tabs are part of the table's own filters.
 
-  The options are drawn as a group of radio inputs in the table's filter form, so choosing one
-  filters the table as a select does, the arrow keys move between them, and a screen reader reads
-  them as one group named by the filter's label. An All option comes first unless `include_all
-  false`; it takes the filter off.
+  The UI adapter draws it (`filter_tabs/1`), so an extension gives its tabs a look of their own, such
+  as chips, with an adapter of its own. By default the options are drawn as a group of radio inputs in
+  the table's filter form, so choosing one filters the table as a select does, the arrow keys move
+  between them, and a screen reader reads them as one group named by the filter's label. An All
+  option comes first unless `include_all false`; it takes the filter off.
 
   ## Example
 
@@ -35,10 +36,11 @@ defmodule MishkaGervaz.Table.Types.Filter.Tabs do
   """
 
   @behaviour MishkaGervaz.Table.Behaviours.FilterType
-  use Phoenix.Component
   use MishkaGervaz.Messages
 
   import MishkaGervaz.Helpers, only: [normalize_options: 1, translate_text: 1]
+
+  alias Phoenix.LiveView.JS
 
   @doc """
   The filter's options as `{label, value}` with the value as text, the All option first as
@@ -56,90 +58,64 @@ defmodule MishkaGervaz.Table.Types.Filter.Tabs do
   end
 
   @doc """
-  Draws the options as a group of radio inputs named after the filter, the checked one the
-  current `value`, each with its count from the filter's `:option_counts` (a map by the option's
-  value as text, `""` for All). While `:option_counts` is `nil` and the filter counts (its
-  `counts` is not `false`), each option shows a small placeholder instead and the group is marked
-  `aria-busy`. The group's id is the filter's `input_id` (its name when none), each option's that
-  id with its place; `:label` names the group for a screen reader.
+  Draws the filter with the UI adapter's `filter_tabs/1`, given:
+
+    * `:id` - the filter's `input_id`, its name when none; `:name` - the filter's name
+    * `:label` - names the group for a screen reader
+    * `:style` - `:tabs` or `:segments`
+    * `:value` - the picked option's value as text, `""` while none is
+    * `:counting?` - whether the counts are still being read: the filter counts (its `counts` is not
+      `false`) and its `:option_counts` is `nil`
+    * `:options` - one map per option, the All option first with the value `""`:
+      * `:id` - the group's id with the option's place
+      * `:label`, `:value` - its words, translated, and its value as text
+      * `:count` - the rows behind it, from the filter's `:option_counts` (a map by the option's
+        value as text); `nil` when there is none
+      * `:picked?` - whether it is the current `value`
+      * `:on_press` - the `Phoenix.LiveView.JS` that picks it with the table's `set_filter` event,
+        sent to the filter's `:target`; on the picked option it takes the filter off
+
+  The adapter draws a control named `:name` that holds the value, as the table's filter form reads
+  every filter from its inputs: radio inputs, or buttons with `:on_press` and one hidden input.
   """
   @impl true
   @spec render_input(map(), term(), module()) :: Phoenix.LiveView.Rendered.t()
-  def render_input(filter, value, _ui) do
+  def render_input(filter, value, ui) do
     id = to_string(filter[:input_id] || filter.name)
     counts = filter[:option_counts]
-    style = filter[:style] || :tabs
+    picked = if is_nil(value), do: "", else: to_string(value)
 
-    assigns = %{
+    ui.filter_tabs(%{
       __changed__: nil,
       id: id,
       name: filter.name,
-      checked: if(is_nil(value), do: "", else: to_string(value)),
-      options:
-        Enum.with_index(options(filter), fn {label, value}, index ->
-          {translate_text(label), value, index}
-        end),
-      counts: counts || %{},
-      counting?: is_nil(counts) and Map.get(filter, :counts, true) != false,
       label: filter[:label] || translate_text(Phoenix.Naming.humanize(filter.name)),
-      style: style
-    }
-
-    ~H"""
-    <fieldset
-      id={@id}
-      data-role="gervaz-tabs-filter"
-      data-style={@style}
-      aria-busy={@counting? && "true"}
-      class={group_class(@style)}
-    >
-      <legend class="sr-only">{@label}</legend>
-      <label
-        :for={{label, value, index} <- @options}
-        id={"#{@id}-#{index}"}
-        data-role="gervaz-tabs-option"
-        class={option_class(@style)}
-      >
-        <input
-          type="radio"
-          name={@name}
-          value={value}
-          checked={value == @checked}
-          class="sr-only"
-        />
-        <span>{label}</span>
-        <span
-          :if={is_integer(@counts[value])}
-          data-role="gervaz-filter-count"
-          class="rounded-full bg-[#f1f0ec] px-1.5 text-[10.5px] font-semibold tabular-nums text-[#8a877f]"
-        >
-          {@counts[value]}
-        </span>
-        <span
-          :if={@counting?}
-          aria-hidden="true"
-          data-role="gervaz-filter-count-loading"
-          class="h-[14px] w-4 animate-pulse rounded-full bg-[#f1f0ec]"
-        />
-      </label>
-    </fieldset>
-    """
+      style: filter[:style] || :tabs,
+      value: picked,
+      counting?: is_nil(counts) and Map.get(filter, :counts, true) != false,
+      options:
+        filter
+        |> options()
+        |> Enum.with_index(&option(&1, "#{id}-#{&2}", filter, counts || %{}, picked))
+    })
   end
 
-  defp group_class(:segments),
-    do:
-      "m-0 inline-flex min-w-0 flex-wrap items-center gap-[3px] rounded-[11px] border border-[#ecebe6] bg-[#f6f5f2] p-[3px]"
+  defp option({label, value}, id, filter, counts, picked) do
+    %{
+      id: id,
+      label: translate_text(label),
+      value: value,
+      count: if(is_integer(counts[value]), do: counts[value]),
+      picked?: value == picked,
+      on_press: press(filter, if(value == picked, do: "", else: value))
+    }
+  end
 
-  defp group_class(_tabs),
-    do: "m-0 flex min-w-0 flex-wrap items-end gap-1 border-0 border-b border-[#ecebe6] p-0"
+  defp press(%{target: target} = filter, value) when not is_nil(target),
+    do: JS.push("set_filter", value: %{name: filter.name, value: value}, target: target)
 
-  defp option_class(:segments),
-    do:
-      "inline-flex h-[34px] cursor-pointer items-center gap-1.5 rounded-[8px] px-3 text-[12px] font-semibold text-[#8a877f] transition-colors hover:text-[#3a382f] has-checked:bg-white has-checked:text-[#3a382f] has-checked:shadow-[0_1px_2px_rgba(30,28,24,0.08)] has-focus-visible:ring-2 has-focus-visible:ring-[#c3c1f0]"
-
-  defp option_class(_tabs),
-    do:
-      "-mb-px inline-flex cursor-pointer items-center gap-1.5 border-b-2 border-transparent px-3 py-2 text-[12.5px] font-semibold text-[#8a877f] transition-colors hover:text-[#3a382f] has-checked:border-[#5b57d6] has-checked:text-[#3a382f] has-focus-visible:ring-2 has-focus-visible:ring-[#c3c1f0]"
+  defp press(filter, value),
+    do: JS.push("set_filter", value: %{name: filter.name, value: value})
 
   @impl true
   @spec parse_value(term(), map()) :: term()

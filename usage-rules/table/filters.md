@@ -110,6 +110,9 @@ end
 `""` or `:all` keys the All option. `counts false` draws none. The counts land in
 `state.filter_counts` (`DataLoader.count_filters/1`, `load_filter_counts/1`).
 
+**Another look.** The UI adapter draws the filter with `filter_tabs/1`, so chips are an adapter's
+override: [../customization/ui-adapters.md](../customization/ui-adapters.md), "Tabs as chips".
+
 ## Cascading filters
 
 `depends_on` disables the child until the parent has a value; the child's `load` reads that value

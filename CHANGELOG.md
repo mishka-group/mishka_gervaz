@@ -3,6 +3,7 @@
 ### Features:
 - The archived view can stay in the URL: with `:archive_status` in the `params` of a table's `url_sync`, `<prefix>_archive_status=archived` is written while it is open, and a URL that says it opens it with the filters it names, so a reload, a bookmark and Back show the same rows. The active view leaves the URL as it was; any other value, a table with no archive, and `restricted true` for a reader who is no master open the active view. A page that owns its URL opens a view with `archive_status: :archived` or `:active` in the `url_state` it hands the table (`MishkaGervaz.Table.Web.UrlSync`)
 - `toggle_select_page` ticks the rows the page shows, or unticks them when all of them are, in one message with one read; a template whose header box means this page sent one message for each row (`MishkaGervaz.Table.Web.Events`, `c:MishkaGervaz.Table.Web.Events.SelectionHandler.toggle_select_page/1`)
+- The UI adapter draws a `:tabs` filter: `filter_tabs/1` is given each option with its label, value, count, whether it is picked, and the press that picks it or takes it off again, so an extension draws its tabs as chips of its own. The stock look is the same (`MishkaGervaz.Behaviours.UIAdapter`)
 
 ### Bug fixes:
 - What a page fixed for its table (`fixed_filters`) holds in the archived view too: the first switch to it dropped the values, so a table kept to one thing showed the archived rows of all (`MishkaGervaz.Table.Web.DataLoader.apply_archive_status/3`)
