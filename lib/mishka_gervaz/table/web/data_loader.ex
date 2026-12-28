@@ -161,6 +161,7 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
     quote bind_quoted: [opts: opts] do
       alias MishkaGervaz.Table.Web.{State, UrlSync}
       alias MishkaGervaz.Table.Web.DataLoader.Helpers, as: DataLoaderHelpers
+      alias MishkaGervaz.Table.Web.State.Helpers, as: StateHelpers
       alias MishkaGervaz.Resource.Info.Table, as: Info
       alias MishkaGervaz.Errors
       alias Phoenix.LiveView.AsyncResult
@@ -1399,16 +1400,19 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
       end
 
       @doc """
-      Switch between active and archived records.
+      Switch between active and archived records. `:archived` opens the active view for a reader
+      who may not open the archive (`MishkaGervaz.Table.Web.State.Helpers.readable_archive_status/2`).
       """
       @spec apply_archive_status(Phoenix.LiveView.Socket.t(), State.t(), :active | :archived) ::
               Phoenix.LiveView.Socket.t()
       def apply_archive_status(socket, state, status) do
-        if state.archive_status == status do
-          socket
-        else
-          switched = DataLoaderHelpers.switch_archive_status(state, status)
-          load_async(socket, switched, page: 1, reset: true)
+        case StateHelpers.readable_archive_status(state, status) do
+          opened when opened == state.archive_status ->
+            socket
+
+          opened ->
+            switched = DataLoaderHelpers.switch_archive_status(state, opened)
+            load_async(socket, switched, page: 1, reset: true)
         end
       end
 

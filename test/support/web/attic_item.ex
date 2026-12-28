@@ -11,7 +11,9 @@ defmodule MishkaGervaz.Test.Web.AtticItem do
     * `:status` - a `:tabs` filter with no All option, counted by the default aggregate;
     * `:search` - a `:text` filter on the title.
 
-  Its rows can be picked, and its `on_select` hook sends the page `{:attic_picks, count}`.
+  Its rows can be picked, and its `on_select` hook sends the page `{:attic_picks, count}`. An archived
+  row can be restored or destroyed for good, from its row or in bulk, and the table opens the archive
+  once its last active row is archived.
   """
 
   use Ash.Resource,
@@ -21,6 +23,7 @@ defmodule MishkaGervaz.Test.Web.AtticItem do
 
   archive do
     exclude_read_actions([:master_archived, :archived, :master_get_archived, :get_archived])
+    exclude_destroy_actions([:master_permanent_destroy, :permanent_destroy])
   end
 
   mishka_gervaz do
@@ -64,8 +67,16 @@ defmodule MishkaGervaz.Test.Web.AtticItem do
         selectable true
       end
 
+      row_actions do
+        action :delete, type: :destroy
+        action :finish, type: :update, action: :finish, visible: true
+        action :unarchive, type: :unarchive, visible: :archived
+        action :permanent_destroy, type: :permanent_destroy, visible: :archived
+      end
+
       bulk_actions do
         action :wipe, type: :destroy
+        action :bring_back, type: :unarchive, visible: :archived
       end
 
       pagination do
@@ -86,6 +97,8 @@ defmodule MishkaGervaz.Test.Web.AtticItem do
       end
 
       hooks do
+        switch_to_archive_on_empty_active true
+
         on_select fn ids, socket ->
           send(self(), {:attic_picks, MapSet.size(ids)})
           socket
@@ -123,11 +136,20 @@ defmodule MishkaGervaz.Test.Web.AtticItem do
       update name do
         accept []
         change set_attribute(:archived_at, nil)
+        atomic_upgrade_with :archived
       end
     end
 
-    destroy :master_permanent_destroy
-    destroy :permanent_destroy
+    for name <- [:master_permanent_destroy, :permanent_destroy] do
+      destroy name do
+        atomic_upgrade_with :archived
+      end
+    end
+
+    update :finish do
+      accept []
+      change set_attribute(:status, :done)
+    end
   end
 
   attributes do

@@ -6,6 +6,7 @@
 - The UI adapter draws a `:tabs` filter: `filter_tabs/1` is given each option with its label, value, count, whether it is picked, and the press that picks it or takes it off again, so an extension draws its tabs as chips of its own. The stock look is the same (`MishkaGervaz.Behaviours.UIAdapter`)
 
 ### Bug fixes:
+- Every way to open the archived view follows the archive's `restricted` and `enabled`: the toggle, a URL, a page's `url_state` and the `switch_to_archive_on_empty_active` hook. A row's restore and permanent delete follow `restricted` too (`MishkaGervaz.Table.Web.State.Helpers.readable_archive_status/2`)
 - What a page fixed for its table (`fixed_filters`) holds in the archived view too: the first switch to it dropped the values, so a table kept to one thing showed the archived rows of all (`MishkaGervaz.Table.Web.DataLoader.apply_archive_status/3`)
 - A file no save would take is no change of a form: one the browser's own check refused (too large, of a type the upload does not take) and one a person took off, also after a refused save. Such a form still asked "Discard your changes?" and "Leave site?". A file chosen and kept stays a change, also when another field refused the save (`MishkaGervaz.Form.Web.UploadHelpers.pending?/2`)
 - A refused file type names a whole group of types in words: "It takes: .mp3, .wav, any audio file". It listed a bare "audio" among the extensions (`MishkaGervaz.Form.Web.UploadHelpers.upload_error_to_string/2`)

@@ -326,15 +326,28 @@ defmodule MishkaGervaz.Table.Web.State.Helpers do
   enables archive, and with `restricted true` the reader is a master.
   """
   @spec archive_allowed?(map(), boolean()) :: boolean()
-  def archive_allowed?(%{source: %{archive: %{enabled: true, restricted: true}}}, master_user?),
-    do: master_user?
+  def archive_allowed?(%{source: %{archive: %{enabled: true}}} = config, master_user?),
+    do: not archive_restricted?(config, master_user?)
 
-  def archive_allowed?(%{source: %{archive: %{enabled: true}}}, _master_user?), do: true
   def archive_allowed?(_config, _master_user?), do: false
 
   @doc """
-  The view the table opens when a URL asks for `status`: `:archived` for a reader who may open the
-  archived view (`archive_allowed?/2`), `:active` for anyone and anything else.
+  Whether the archive is for masters (`restricted true`) and this reader is none, so neither its view
+  nor its rows' own actions, restore and permanent delete, are theirs.
+  """
+  @spec archive_restricted?(map(), boolean()) :: boolean()
+  def archive_restricted?(
+        %{source: %{archive: %{enabled: true, restricted: true}}},
+        master_user?
+      ),
+      do: not master_user?
+
+  def archive_restricted?(_config, _master_user?), do: false
+
+  @doc """
+  The view the table opens when `status` is asked for, by its toggle, a URL or a built-in rule of its
+  `hooks`: `:archived` for a reader who may open the archived view (`archive_allowed?/2`), `:active`
+  for anyone and anything else.
   """
   @spec readable_archive_status(map(), term()) :: :active | :archived
   def readable_archive_status(%{static: %{config: config}, master_user?: master?}, :archived) do

@@ -9,7 +9,8 @@ defmodule MishkaGervaz.Table.Web.Events do
   - Row actions (delete, edit, custom events, the row drawer's `open_drawer` and `close_drawer`).
     A `"delete"` (or `"destroy"`), `"unarchive"` or `"permanent_destroy"` runs only for a table
     that shows a row action of that type (`:destroy`, `:unarchive`, `:permanent_destroy`), among
-    its row actions or a dropdown's items; any other table answers it with nothing.
+    its row actions or a dropdown's items; any other table answers it with nothing. A restore and a
+    permanent delete follow the archive's `restricted true` too: they run for a master.
   - The question window a row or bulk action's `confirm` asks (`ask`, `question_typed`,
     `question_confirm`, `question_cancel`; see `MishkaGervaz.Question`)
   - Picks: `"toggle_select"` for one row, `"toggle_select_page"` for every row the page shows (see
@@ -501,14 +502,14 @@ defmodule MishkaGervaz.Table.Web.Events do
   end
 
   def do_handle("unarchive", %{"id" => _id} = params, state, socket) do
-    case shows_row_action?(state, :unarchive) do
+    case runs_on_archived?(state, :unarchive) do
       true -> unarchive_row(params, state, socket)
       false -> {:noreply, socket}
     end
   end
 
   def do_handle("permanent_destroy", %{"id" => _id} = params, state, socket) do
-    case shows_row_action?(state, :permanent_destroy) do
+    case runs_on_archived?(state, :permanent_destroy) do
       true -> permanent_destroy_row(params, state, socket)
       false -> {:noreply, socket}
     end
@@ -1214,6 +1215,9 @@ defmodule MishkaGervaz.Table.Web.Events do
   # with nothing.
   defp shows_row_action?(state, type),
     do: state |> row_action_entities() |> Enum.any?(&(Map.get(&1, :type) == type))
+
+  defp runs_on_archived?(%State{static: %{config: config}, master_user?: master?} = state, type),
+    do: shows_row_action?(state, type) and not StateHelpers.archive_restricted?(config, master?)
 
   defp delete_row(%{"id" => id} = params, state, socket) do
     id = sanitize(state, id)
