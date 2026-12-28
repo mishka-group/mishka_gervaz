@@ -19,7 +19,7 @@ defmodule MishkaGervaz.Table.Dsl.UrlSync do
   ## Options
 
   - `enabled` - Enable/disable URL sync for this resource
-  - `params` - Which state to sync (filters, sort, page, search, template)
+  - `params` - Which state to sync (filters, sort, page, page_size, search, template, archive_status)
   - `prefix` - Prefix for URL params to avoid conflicts between tables
   """
 
@@ -39,7 +39,8 @@ defmodule MishkaGervaz.Table.Dsl.UrlSync do
       """
     ],
     params: [
-      type: {:list, {:in, [:filters, :sort, :page, :page_size, :search, :template]}},
+      type:
+        {:list, {:in, [:filters, :sort, :page, :page_size, :search, :template, :archive_status]}},
       doc: "Which state to sync to URL params. Overrides domain default."
     ],
     prefix: [

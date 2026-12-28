@@ -53,6 +53,9 @@ defmodule MishkaGervaz.Test.Web.Router do
       `MishkaGervaz.Test.Web.LineItem` itself and draws its table's filters with a filter bar.
     * `/lanes` — `MishkaGervaz.Test.Web.LanePageLive`, a page that owns its URL, with a table of
       `MishkaGervaz.Test.Web.LaneItem` whose board loads more of one lane in place.
+    * `/attic` — `MishkaGervaz.Test.Web.AtticPageLive`, a page with a table of
+      `MishkaGervaz.Test.Web.AtticItem`, which writes its open view into the URL.
+    * `/attic/own` — the same page owning its URL, with the tabs drawn as chips.
   """
 
   use Phoenix.Router
@@ -98,5 +101,7 @@ defmodule MishkaGervaz.Test.Web.Router do
     live "/trips", MishkaGervaz.Test.Web.TripPageLive
     live "/lines", MishkaGervaz.Test.Web.FilterPageLive
     live "/lanes", MishkaGervaz.Test.Web.LanePageLive
+    live "/attic", MishkaGervaz.Test.Web.AtticPageLive, :writes_url
+    live "/attic/own", MishkaGervaz.Test.Web.AtticPageLive, :owns_url
   end
 end

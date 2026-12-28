@@ -81,7 +81,8 @@ defmodule MishkaGervaz.Table.Dsl.Defaults do
       """
     ],
     params: [
-      type: {:list, {:in, [:filters, :sort, :page, :page_size, :search, :template]}},
+      type:
+        {:list, {:in, [:filters, :sort, :page, :page_size, :search, :template, :archive_status]}},
       default: [:filters, :sort, :page],
       doc: "Which state to sync to URL params."
     ],

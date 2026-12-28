@@ -318,18 +318,30 @@ defmodule MishkaGervaz.Table.Web.State.Helpers do
   further to master users only.
   """
   @spec get_supports_archive(map(), boolean()) :: boolean()
-  def get_supports_archive(config, master_user?) do
-    case config do
-      %{source: %{archive: %{enabled: true, restricted: true}}} ->
-        master_user? and get_archive_visible(config)
+  def get_supports_archive(config, master_user?),
+    do: archive_allowed?(config, master_user?) and get_archive_visible(config)
 
-      %{source: %{archive: %{enabled: true}}} ->
-        get_archive_visible(config)
+  @doc """
+  Whether this reader may open the archived view at all, its toggle drawn or not: the resource
+  enables archive, and with `restricted true` the reader is a master.
+  """
+  @spec archive_allowed?(map(), boolean()) :: boolean()
+  def archive_allowed?(%{source: %{archive: %{enabled: true, restricted: true}}}, master_user?),
+    do: master_user?
 
-      _ ->
-        false
-    end
+  def archive_allowed?(%{source: %{archive: %{enabled: true}}}, _master_user?), do: true
+  def archive_allowed?(_config, _master_user?), do: false
+
+  @doc """
+  The view the table opens when a URL asks for `status`: `:archived` for a reader who may open the
+  archived view (`archive_allowed?/2`), `:active` for anyone and anything else.
+  """
+  @spec readable_archive_status(map(), term()) :: :active | :archived
+  def readable_archive_status(%{static: %{config: config}, master_user?: master?}, :archived) do
+    if archive_allowed?(config, master?), do: :archived, else: :active
   end
+
+  def readable_archive_status(_state, _status), do: :active
 
   @doc """
   The archive block's `visible` flag, defaulting to `true` when it is not a plain boolean —

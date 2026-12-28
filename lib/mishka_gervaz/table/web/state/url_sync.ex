@@ -13,6 +13,14 @@ defmodule MishkaGervaz.Table.Web.State.UrlSync do
   and the table opens in it when it is one of its `switchable_templates` (`apply_url_template/2`).
   A name it does not offer leaves the table in its own template.
 
+  ## The archived view from the URL
+
+  With `:archive_status` in the table's `url_sync` params, a URL that says `archived` opens the
+  archived view, with the filters and the sort the URL names (`apply_url_archive_status/2`). Any
+  other value, a table with no archive and, with `restricted true`, a reader who is no master open
+  the active view. A page that owns its URL opens a view by handing `archive_status: :archived` or
+  `:active` in its `url_state`; one that hands none, or `nil`, leaves the view as it is.
+
   ## The filters from the URL
 
   The table opens the filters the URL carries, over the `default` of each filter: a filter the URL
@@ -67,7 +75,34 @@ defmodule MishkaGervaz.Table.Web.State.UrlSync do
   import MishkaGervaz.Helpers, only: [accessible?: 2, find_by_name: 2]
 
   import MishkaGervaz.Table.Web.State.Helpers,
-    only: [readable_page: 2, readable_sort: 2, resolve_filter_builder: 2, search_filter_name: 1]
+    only: [
+      readable_archive_status: 2,
+      readable_page: 2,
+      readable_sort: 2,
+      resolve_filter_builder: 2,
+      search_filter_name: 1
+    ]
+
+  alias MishkaGervaz.Table.Web.DataLoader.Helpers, as: DataLoaderHelpers
+
+  @doc """
+  Opens the view the URL asks for, `:archived` or `:active`, on its first page. The view it leaves
+  keeps its filters, sort and picks, as the archive toggle does; the URL's own filters and sort are
+  put over the opened one after this. A URL that says nothing of it leaves the view as it is.
+  """
+  @spec apply_url_archive_status(map(), map()) :: map()
+  def apply_url_archive_status(
+        %MishkaGervaz.Table.Web.State{archive_status: current} = state,
+        %{archive_status: asked}
+      )
+      when not is_nil(asked) do
+    case readable_archive_status(state, asked) do
+      ^current -> state
+      status -> %{DataLoaderHelpers.switch_archive_status(state, status) | page: 1}
+    end
+  end
+
+  def apply_url_archive_status(state, _url_state), do: state
 
   @doc false
   @spec apply_url_filters(map(), map()) :: map()
@@ -208,6 +243,7 @@ defmodule MishkaGervaz.Table.Web.State.UrlSync do
     quote do
       import MishkaGervaz.Table.Web.State.UrlSync,
         only: [
+          apply_url_archive_status: 2,
           apply_url_filters: 2,
           apply_url_sort: 2,
           apply_url_page: 2,
@@ -237,6 +273,7 @@ defmodule MishkaGervaz.Table.Web.State.UrlSync do
       @spec apply_url_state(map(), map()) :: map()
       def apply_url_state(state, url_state) when is_map(url_state) do
         state
+        |> apply_url_archive_status(url_state)
         |> apply_url_filters(url_state)
         |> apply_url_sort(url_state)
         |> apply_url_page_size(url_state)

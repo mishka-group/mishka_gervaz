@@ -50,6 +50,8 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
     own search filter
   - Template: `?table_template=grid` — the `name/0` of the template the table shows. A URL naming
     one of the table's `switchable_templates` opens the table in it; any other name is ignored
+  - Archived view: `?table_archive_status=archived` — with `:archive_status` in `params`, written
+    while the archived view is open. The active view writes nothing, and any other value opens it
 
   A parameter that holds anything else than it may, such as `?table_sort[a]=b`, reads as missing
   (`decode/3`).
@@ -61,10 +63,13 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
   """
 
   import MishkaGervaz.Helpers, only: [find_by_name: 2, positive_integer: 1, strip_tags: 1]
-  import MishkaGervaz.Table.Web.State.Helpers, only: [search_filter_name: 1]
+
+  import MishkaGervaz.Table.Web.State.Helpers,
+    only: [readable_archive_status: 2, search_filter_name: 1]
 
   alias MishkaGervaz.Resource.Info.Table, as: TableInfo
   alias MishkaGervaz.Table.Types.Filter
+  alias MishkaGervaz.Table.Web.State
 
   @default_config %{
     enabled: false,
@@ -89,6 +94,7 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
           page_size: pos_integer() | nil,
           search: String.t() | nil,
           template: atom() | nil,
+          archive_status: :active | :archived | nil,
           path: String.t() | nil,
           path_params: map(),
           preserved_params: map(),
@@ -121,6 +127,7 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
     |> maybe_encode_page_size(state, config, prefix)
     |> maybe_encode_search(state, config, prefix)
     |> maybe_encode_template(state, config, prefix)
+    |> maybe_encode_archive_status(state, config, prefix)
   end
 
   @doc """
@@ -144,6 +151,10 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
   resource's nor a column of its table, is dropped here. The table then sorts only by the fields it
   sorts by itself, its sortable columns and its default sort; a URL whose sort keeps none of them
   opens the table's own sort (`MishkaGervaz.Table.Web.State.UrlSync`).
+
+  `:archive_status` is `:archived` or `:active` when it is one of the `params`, and `nil` when it is
+  not, which leaves the table in the view it shows. Whether the reader may open the archived view is
+  the table's to say (`MishkaGervaz.Table.Web.State.UrlSync`).
 
   ## What a parameter may hold
 
@@ -182,7 +193,7 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
 
       iex> params = %{"posts_filter_status" => "active", "posts_sort" => "name:asc"}
       iex> UrlSync.decode(params, "/posts", MyApp.Post)
-      %{filters: %{status: "active"}, sort: [{:name, :asc}], page: 1, search: nil, template: nil, path: "/posts"}
+      %{filters: %{status: "active"}, sort: [{:name, :asc}], page: 1, search: nil, template: nil, archive_status: nil, path: "/posts"}
   """
   @spec decode(map(), String.t(), module()) :: url_state() | nil
   def decode(params, uri, resource)
@@ -210,7 +221,7 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
   Every option defaults to what the resource declared, so pass only what differs:
 
     * `:allowed_params` — which of `:filters` `:sort` `:page` `:page_size` `:search` `:template`
-      to read
+      `:archive_status` to read
     * `:allowed_filters` — the filter names that may arrive from the URL
     * `:max_filter_length` — texts longer than this are ignored
     * `:prefix` — the param prefix
@@ -266,7 +277,7 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
       decoded = %{filters: filters, resource: resource, max: max_length}
 
       preserved =
-        extract_preserved_params(params, prefix, url_sync_config[:preserve_params], max_length)
+        extract_preserved_params(params, prefix, url_sync_config, max_length)
 
       params
       |> do_decode(prefix, allowed_params, decoded, path, path_params)
@@ -313,6 +324,10 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
         decode_if_allowed(:template, allowed_params, fn ->
           decode_template(params, prefix, max)
         end),
+      archive_status:
+        decode_if_allowed(:archive_status, allowed_params, fn ->
+          decode_archive_status(params, prefix)
+        end),
       path: path,
       path_params: path_params
     }
@@ -336,6 +351,7 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
   defp default_for(:page_size), do: nil
   defp default_for(:search), do: nil
   defp default_for(:template), do: nil
+  defp default_for(:archive_status), do: nil
 
   @doc """
   Apply URL state to existing table state.
@@ -346,10 +362,12 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
   `MishkaGervaz.Table.Web.State.UrlSync` applies them. The sort, page and page size are taken when
   the URL carries them. A table state takes the page size as its own page size picker would: no more
   than its `max_page_size`, and its default page size for one its `page_size_options` do not offer.
+  The archived view is opened before all of these, so they are the opened view's.
   """
   @spec apply_url_state(map(), url_state()) :: map()
   def apply_url_state(state, url_state) do
     state
+    |> maybe_apply_archive_status(url_state)
     |> maybe_apply_filters(url_state)
     |> maybe_apply_sort(url_state)
     |> maybe_apply_page(url_state)
@@ -389,14 +407,14 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
 
   Used to detect if incoming url_state is from our own push_patch
   (to avoid duplicate data reload). The URL's search is read as the search filter it is applied
-  as (`:search`, or `:q` on a table whose search filter is named so), and its template as the name
-  of the state's template.
+  as (`:search`, or `:q` on a table whose search filter is named so), its template as the name
+  of the state's template, and its archived view as the active one for a reader who may not open it.
   """
   @spec matches_state?(url_state() | nil, map()) :: boolean()
   def matches_state?(nil, _state), do: false
 
   def matches_state?(url_state, state) do
-    url_state = with_search_filter(url_state, state)
+    url_state = url_state |> with_search_filter(state) |> with_readable_view(state)
 
     Enum.all?(
       [
@@ -405,7 +423,8 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
         {:page, Map.get(state, :page)},
         {:page_size, Map.get(state, :current_page_size)},
         {:path_params, Map.get(state, :path_params) || %{}},
-        {:template, template_name(Map.get(state, :template))}
+        {:template, template_name(Map.get(state, :template))},
+        {:archive_status, Map.get(state, :archive_status) || :active}
       ],
       fn {key, current} -> specified_match?(url_state, key, current) end
     )
@@ -418,6 +437,12 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
   end
 
   defp with_search_filter(url_state, _state), do: url_state
+
+  defp with_readable_view(%{archive_status: asked} = url_state, %State{} = state)
+       when not is_nil(asked),
+       do: %{url_state | archive_status: readable_archive_status(state, asked)}
+
+  defp with_readable_view(url_state, _state), do: url_state
 
   @spec specified_match?(url_state(), atom(), any()) :: boolean()
   defp specified_match?(url_state, key, current) do
@@ -527,6 +552,15 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
       _not_synced -> params
     end
   end
+
+  @spec maybe_encode_archive_status(map(), map(), map(), String.t() | nil) :: map()
+  defp maybe_encode_archive_status(params, %{archive_status: :archived}, config, prefix) do
+    if :archive_status in (config[:params] || []),
+      do: Map.put(params, build_key(prefix, "archive_status"), "archived"),
+      else: params
+  end
+
+  defp maybe_encode_archive_status(params, _state, _config, _prefix), do: params
 
   @spec template_name(term()) :: atom() | nil
   defp template_name(template) when is_atom(template) and not is_nil(template) do
@@ -711,6 +745,18 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
     end
   end
 
+  @spec decode_archive_status(map(), String.t() | nil) :: :active | :archived
+  defp decode_archive_status(params, prefix) do
+    case Map.get(params, build_key(prefix, "archive_status")) do
+      "archived" -> :archived
+      _active -> :active
+    end
+  end
+
+  @spec maybe_apply_archive_status(map(), map()) :: map()
+  defp maybe_apply_archive_status(state, url_state),
+    do: MishkaGervaz.Table.Web.State.UrlSync.apply_url_archive_status(state, url_state)
+
   @spec maybe_apply_filters(map(), map()) :: map()
   defp maybe_apply_filters(%MishkaGervaz.Table.Web.State{} = state, url_state),
     do: MishkaGervaz.Table.Web.State.UrlSync.apply_url_filters(state, url_state)
@@ -766,14 +812,12 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
   @spec extract_preserved_params(
           map(),
           String.t() | nil,
-          :all | list(atom()) | nil,
+          map(),
           non_neg_integer()
         ) ::
           map()
-  defp extract_preserved_params(_params, _prefix, nil, _max_length), do: %{}
-
-  defp extract_preserved_params(params, prefix, :all, max_length) do
-    known_prefixes = known_param_prefixes(prefix)
+  defp extract_preserved_params(params, prefix, %{preserve_params: :all} = config, max_length) do
+    known_prefixes = known_param_prefixes(prefix, config[:params])
 
     for {key, value} <- params,
         not Enum.any?(known_prefixes, &String.starts_with?(key, &1)),
@@ -782,7 +826,7 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
         do: {key, kept}
   end
 
-  defp extract_preserved_params(params, _prefix, param_names, max_length)
+  defp extract_preserved_params(params, _prefix, %{preserve_params: param_names}, max_length)
        when is_list(param_names) do
     for name <- param_names,
         key = to_string(name),
@@ -792,13 +836,16 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
         do: {key, kept}
   end
 
+  defp extract_preserved_params(_params, _prefix, _config, _max_length), do: %{}
+
   @spec preserved(term(), pos_integer()) :: {:ok, String.t() | [String.t()]} | :error
   defp preserved(value, max) when is_list(value), do: texts(value, max)
   defp preserved(value, max), do: text(value, max)
 
-  @spec known_param_prefixes(String.t() | nil) :: list(String.t())
-  defp known_param_prefixes(prefix) do
-    suffixes = ["filter_", "sort", "page", "page_size", "search", "template"]
+  @spec known_param_prefixes(String.t() | nil, [atom()]) :: list(String.t())
+  defp known_param_prefixes(prefix, params) do
+    view = if :archive_status in params, do: ["archive_status"], else: []
+    suffixes = ["filter_", "sort", "page", "page_size", "search", "template" | view]
     Enum.map(suffixes, &build_key(prefix, &1))
   end
 

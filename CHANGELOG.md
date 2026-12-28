@@ -1,6 +1,10 @@
 # Changelog for MishkaGervaz 0.0.18
 
+### Features:
+- The archived view can stay in the URL: with `:archive_status` in the `params` of a table's `url_sync`, `<prefix>_archive_status=archived` is written while it is open, and a URL that says it opens it with the filters it names, so a reload, a bookmark and Back show the same rows. The active view leaves the URL as it was; any other value, a table with no archive, and `restricted true` for a reader who is no master open the active view. A page that owns its URL opens a view with `archive_status: :archived` or `:active` in the `url_state` it hands the table (`MishkaGervaz.Table.Web.UrlSync`)
+
 ### Bug fixes:
+- What a page fixed for its table (`fixed_filters`) holds in the archived view too: the first switch to it dropped the values, so a table kept to one thing showed the archived rows of all (`MishkaGervaz.Table.Web.DataLoader.apply_archive_status/3`)
 - A file no save would take is no change of a form: one the browser's own check refused (too large, of a type the upload does not take) and one a person took off, also after a refused save. Such a form still asked "Discard your changes?" and "Leave site?". A file chosen and kept stays a change, also when another field refused the save (`MishkaGervaz.Form.Web.UploadHelpers.pending?/2`)
 - A refused file type names a whole group of types in words: "It takes: .mp3, .wav, any audio file". It listed a bare "audio" among the extensions (`MishkaGervaz.Form.Web.UploadHelpers.upload_error_to_string/2`)
 

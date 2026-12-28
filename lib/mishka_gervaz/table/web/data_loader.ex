@@ -1404,41 +1404,11 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
       @spec apply_archive_status(Phoenix.LiveView.Socket.t(), State.t(), :active | :archived) ::
               Phoenix.LiveView.Socket.t()
       def apply_archive_status(socket, state, status) do
-        current_status = state.archive_status
-
-        if current_status == status do
+        if state.archive_status == status do
           socket
         else
-          current_mode_state = %{
-            filter_values: state.filter_values,
-            sort_fields: state.sort_fields,
-            selected_ids: state.selected_ids,
-            excluded_ids: state.excluded_ids,
-            select_all?: state.select_all?
-          }
-
-          {saved_state_key, restore_state_key} =
-            case current_status do
-              :active -> {:saved_active_state, :saved_archived_state}
-              :archived -> {:saved_archived_state, :saved_active_state}
-            end
-
-          saved_state =
-            Map.get(state, restore_state_key) || DataLoaderHelpers.default_mode_state()
-
-          state =
-            state
-            |> State.update(
-              archive_status: status,
-              filter_values: saved_state.filter_values,
-              sort_fields: saved_state.sort_fields,
-              selected_ids: saved_state.selected_ids,
-              excluded_ids: saved_state.excluded_ids,
-              select_all?: saved_state.select_all?
-            )
-            |> Map.put(saved_state_key, current_mode_state)
-
-          load_async(socket, state, page: 1, reset: true)
+          switched = DataLoaderHelpers.switch_archive_status(state, status)
+          load_async(socket, switched, page: 1, reset: true)
         end
       end
 

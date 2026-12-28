@@ -158,6 +158,15 @@ defmodule MishkaGervaz.Table.Web.State.HelpersTest do
       refute Helpers.get_supports_archive(cfg, false)
     end
 
+    test "a hidden toggle does not shut the view, enabled and restricted do" do
+      hidden = %{source: %{archive: %{enabled: true, restricted: true, visible: false}}}
+      refute Helpers.get_supports_archive(hidden, true)
+      assert Helpers.archive_allowed?(hidden, true)
+      refute Helpers.archive_allowed?(hidden, false)
+      refute Helpers.archive_allowed?(%{source: %{archive: %{enabled: false}}}, true)
+      refute Helpers.archive_allowed?(%{source: %{archive: nil}}, true)
+    end
+
     test "no archive block = false" do
       refute Helpers.get_supports_archive(%{}, true)
     end
