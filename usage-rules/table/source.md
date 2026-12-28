@@ -77,8 +77,13 @@ archive toggle from tenant users.
 
 The active and archived views each keep their own filters, sort and selection. The first switch to
 the archive opens it with none, so a URL-synced table writes the URL without the active view's
-filters and sort; switching back restores them. Which view is open is not URL state: a reload opens
-the active view.
+filters and sort; switching back restores them. What the page fixed (`fixed_filters`) holds in both.
+
+A reload opens the active view, unless the table's `url_sync` has `:archive_status` in its `params`:
+then the URL says which view is open ([url-sync.md](url-sync.md)). `visible false` hides the toggle and
+shuts nothing: a template that draws its own switch, or a URL, still opens the view. `restricted
+true` and `enabled false` hold for every way the view is opened, and with `restricted true` a row's
+`:unarchive` and `:permanent_destroy` run for a master.
 
 ## TODO
 - [ ] `read` reachable from the resource or the domain

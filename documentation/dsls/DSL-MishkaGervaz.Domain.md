@@ -253,7 +253,7 @@ URL state synchronization for bookmarkable views.
 |------|------|---------|------|
 | [`enabled`](#mishka_gervaz-table-url_sync-enabled){: #mishka_gervaz-table-url_sync-enabled } | `boolean` | `true` | Enable URL state synchronization. When url_sync section is defined, enabled is true by default. |
 | [`mode`](#mishka_gervaz-table-url_sync-mode){: #mishka_gervaz-table-url_sync-mode } | `:read_only \| :bidirectional` | `:read_only` | URL sync mode: - `:read_only` - Only read from URL on initial load (default) - `:bidirectional` - Sync URL when filters/sort/page change |
-| [`params`](#mishka_gervaz-table-url_sync-params){: #mishka_gervaz-table-url_sync-params } | `list(:filters \| :sort \| :page \| :page_size \| :search \| :template)` | `[:filters, :sort, :page]` | Which state to sync to URL params. |
+| [`params`](#mishka_gervaz-table-url_sync-params){: #mishka_gervaz-table-url_sync-params } | `list(:filters \| :sort \| :page \| :page_size \| :search \| :template \| :archive_status)` | `[:filters, :sort, :page]` | Which state to sync to URL params. |
 | [`prefix`](#mishka_gervaz-table-url_sync-prefix){: #mishka_gervaz-table-url_sync-prefix } | `String.t` |  | Prefix for URL params to avoid conflicts. |
 
 

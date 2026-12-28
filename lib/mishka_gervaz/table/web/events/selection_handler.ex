@@ -3,7 +3,7 @@ defmodule MishkaGervaz.Table.Web.Events.SelectionHandler do
   Handles selection operations for Events module.
 
   This module provides functions for managing row selection state,
-  including individual selection, select-all, and clear selection.
+  including individual selection, the page shown, select-all, and clear selection.
 
   ## Customization
 
@@ -39,6 +39,7 @@ defmodule MishkaGervaz.Table.Web.Events.SelectionHandler do
   `BulkActionHandler`, `HookRunner`, `RelationFilterHandler`.
   """
 
+  alias MishkaGervaz.Table.Templates.Shared
   alias MishkaGervaz.Table.Web.State
 
   @type state :: State.t()
@@ -62,6 +63,15 @@ defmodule MishkaGervaz.Table.Web.Events.SelectionHandler do
   @callback toggle_select_all(state :: state()) :: state()
 
   @doc """
+  Ticks every row the view shows (`shown_ids`) that is not ticked yet, or takes the tick off each
+  when there is none left to tick.
+
+  Each row goes through this handler's own `toggle_select/2`, so a row it refuses stays as it is,
+  and the page counts as ticked without it. Returns the updated state.
+  """
+  @callback toggle_select_page(state :: state()) :: state()
+
+  @doc """
   Clears all selection state.
 
   Resets `select_all?`, `selected_ids`, and `excluded_ids`.
@@ -78,6 +88,26 @@ defmodule MishkaGervaz.Table.Web.Events.SelectionHandler do
   - `{:all_except, list()}` - All items except the excluded ones
   """
   @callback get_selected_ids(state :: state()) :: list() | :all | {:all_except, list()}
+
+  @doc false
+  @spec toggle_page(state(), (state(), term() -> state() | term())) :: state()
+  def toggle_page(state, toggle) do
+    {ticked, open} = Enum.split_with(state.shown_ids || [], &Shared.record_checked?(state, &1))
+
+    case toggle_each(state, open, toggle) do
+      ^state -> toggle_each(state, ticked, toggle)
+      new_state -> new_state
+    end
+  end
+
+  defp toggle_each(state, ids, toggle) do
+    Enum.reduce(ids, state, fn id, acc ->
+      case toggle.(acc, id) do
+        %State{} = toggled -> toggled
+        _refused -> acc
+      end
+    end)
+  end
 
   defmacro __using__(_opts) do
     quote do
@@ -128,6 +158,11 @@ defmodule MishkaGervaz.Table.Web.Events.SelectionHandler do
       end
 
       @impl true
+      @spec toggle_select_page(State.t()) :: State.t()
+      def toggle_select_page(state),
+        do: MishkaGervaz.Table.Web.Events.SelectionHandler.toggle_page(state, &toggle_select/2)
+
+      @impl true
       @spec clear_selection(State.t()) :: State.t()
       def clear_selection(state) do
         State.update(state,
@@ -154,6 +189,7 @@ defmodule MishkaGervaz.Table.Web.Events.SelectionHandler do
 
       defoverridable toggle_select: 2,
                      toggle_select_all: 1,
+                     toggle_select_page: 1,
                      clear_selection: 1,
                      get_selected_ids: 1
     end

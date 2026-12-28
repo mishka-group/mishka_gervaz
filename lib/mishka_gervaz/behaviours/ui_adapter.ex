@@ -147,6 +147,8 @@ defmodule MishkaGervaz.Behaviours.UIAdapter do
     {:cell_bars, "Render a bar-gauge cell (a numeric value as filled bars + the number)"},
     {:filter_reset_button, "Render filter reset/clear button"},
     {:archive_toggle, "Render archive status toggle"},
+    {:filter_tabs,
+     "Render a `:tabs` filter: one tab, segment or chip per option, each with its count of rows"},
     {:bulk_action_bar, "Render bulk actions bar container"},
     {:bulk_action_button, "Render individual bulk action button"},
     {:pagination_container, "Render pagination container with page info"},

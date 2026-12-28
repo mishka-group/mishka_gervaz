@@ -318,18 +318,64 @@ defmodule MishkaGervaz.Table.Web.State.Helpers do
   further to master users only.
   """
   @spec get_supports_archive(map(), boolean()) :: boolean()
-  def get_supports_archive(config, master_user?) do
-    case config do
-      %{source: %{archive: %{enabled: true, restricted: true}}} ->
-        master_user? and get_archive_visible(config)
+  def get_supports_archive(config, master_user?),
+    do: archive_allowed?(config, master_user?) and get_archive_visible(config)
 
-      %{source: %{archive: %{enabled: true}}} ->
-        get_archive_visible(config)
+  @doc """
+  Whether this reader may open the archived view at all, its toggle drawn or not: the resource
+  enables archive, and with `restricted true` the reader is a master.
+  """
+  @spec archive_allowed?(map(), boolean()) :: boolean()
+  def archive_allowed?(%{source: %{archive: %{enabled: true}}} = config, master_user?),
+    do: not archive_restricted?(config, master_user?)
 
-      _ ->
-        false
-    end
+  def archive_allowed?(_config, _master_user?), do: false
+
+  @doc """
+  Whether the archive is for masters (`restricted true`) and this reader is none, so neither its view
+  nor its rows' own actions, restore and permanent delete, are theirs.
+  """
+  @spec archive_restricted?(map(), boolean()) :: boolean()
+  def archive_restricted?(
+        %{source: %{archive: %{enabled: true, restricted: true}}},
+        master_user?
+      ),
+      do: not master_user?
+
+  def archive_restricted?(_config, _master_user?), do: false
+
+  @doc """
+  Whether a row action, a dropdown's item or a bulk action runs for this reader in the view now open:
+  not when it is `restricted true` and the reader is no master, nor when its `visible` names the
+  other view, `:active` or `:archived`.
+
+  A `visible` of `true`, `false` or a function says only what is drawn, and is not asked here.
+  """
+  @spec action_runs?(map(), map()) :: boolean()
+  def action_runs?(action, state),
+    do: not action_restricted?(action, state) and in_view?(action, state)
+
+  @doc "Whether an action is `restricted true` and this reader is no master."
+  @spec action_restricted?(map(), map()) :: boolean()
+  def action_restricted?(%{restricted: true}, %{master_user?: master_user?}), do: not master_user?
+  def action_restricted?(_action, _state), do: false
+
+  defp in_view?(%{visible: view}, %{archive_status: opened}) when view in [:active, :archived],
+    do: view == opened
+
+  defp in_view?(_action, _state), do: true
+
+  @doc """
+  The view the table opens when `status` is asked for, by its toggle, a URL or a built-in rule of its
+  `hooks`: `:archived` for a reader who may open the archived view (`archive_allowed?/2`), `:active`
+  for anyone and anything else.
+  """
+  @spec readable_archive_status(map(), term()) :: :active | :archived
+  def readable_archive_status(%{static: %{config: config}, master_user?: master?}, :archived) do
+    if archive_allowed?(config, master?), do: :archived, else: :active
   end
+
+  def readable_archive_status(_state, _status), do: :active
 
   @doc """
   The archive block's `visible` flag, defaulting to `true` when it is not a plain boolean —

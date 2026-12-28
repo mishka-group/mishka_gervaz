@@ -161,6 +161,7 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
     quote bind_quoted: [opts: opts] do
       alias MishkaGervaz.Table.Web.{State, UrlSync}
       alias MishkaGervaz.Table.Web.DataLoader.Helpers, as: DataLoaderHelpers
+      alias MishkaGervaz.Table.Web.State.Helpers, as: StateHelpers
       alias MishkaGervaz.Resource.Info.Table, as: Info
       alias MishkaGervaz.Errors
       alias Phoenix.LiveView.AsyncResult
@@ -1399,46 +1400,19 @@ defmodule MishkaGervaz.Table.Web.DataLoader do
       end
 
       @doc """
-      Switch between active and archived records.
+      Switch between active and archived records. `:archived` opens the active view for a reader
+      who may not open the archive (`MishkaGervaz.Table.Web.State.Helpers.readable_archive_status/2`).
       """
       @spec apply_archive_status(Phoenix.LiveView.Socket.t(), State.t(), :active | :archived) ::
               Phoenix.LiveView.Socket.t()
       def apply_archive_status(socket, state, status) do
-        current_status = state.archive_status
+        case StateHelpers.readable_archive_status(state, status) do
+          opened when opened == state.archive_status ->
+            socket
 
-        if current_status == status do
-          socket
-        else
-          current_mode_state = %{
-            filter_values: state.filter_values,
-            sort_fields: state.sort_fields,
-            selected_ids: state.selected_ids,
-            excluded_ids: state.excluded_ids,
-            select_all?: state.select_all?
-          }
-
-          {saved_state_key, restore_state_key} =
-            case current_status do
-              :active -> {:saved_active_state, :saved_archived_state}
-              :archived -> {:saved_archived_state, :saved_active_state}
-            end
-
-          saved_state =
-            Map.get(state, restore_state_key) || DataLoaderHelpers.default_mode_state()
-
-          state =
-            state
-            |> State.update(
-              archive_status: status,
-              filter_values: saved_state.filter_values,
-              sort_fields: saved_state.sort_fields,
-              selected_ids: saved_state.selected_ids,
-              excluded_ids: saved_state.excluded_ids,
-              select_all?: saved_state.select_all?
-            )
-            |> Map.put(saved_state_key, current_mode_state)
-
-          load_async(socket, state, page: 1, reset: true)
+          opened ->
+            switched = DataLoaderHelpers.switch_archive_status(state, opened)
+            load_async(socket, switched, page: 1, reset: true)
         end
       end
 

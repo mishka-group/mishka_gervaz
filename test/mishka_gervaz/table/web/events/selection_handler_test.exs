@@ -46,6 +46,42 @@ defmodule MishkaGervaz.Table.Web.Events.SelectionHandlerTest do
     end
   end
 
+  describe "toggle_select_page/1" do
+    defmodule AtMostTwo do
+      @moduledoc false
+      use MishkaGervaz.Table.Web.Events.SelectionHandler
+
+      def toggle_select(state, id) do
+        if MapSet.size(state.selected_ids) >= 2 and not MapSet.member?(state.selected_ids, id),
+          do: {:error, :max_selection_reached},
+          else: super(state, id)
+      end
+    end
+
+    defp page(ids, picked),
+      do: %{blank_state() | shown_ids: MapSet.new(ids), selected_ids: MapSet.new(picked)}
+
+    test "ticks the shown rows and keeps the picks of rows not shown" do
+      state = Selection.toggle_select_page(page(~w(a b), ~w(b z)))
+      assert MapSet.equal?(state.selected_ids, MapSet.new(~w(a b z)))
+
+      state = Selection.toggle_select_page(state)
+      assert MapSet.equal?(state.selected_ids, MapSet.new(["z"]))
+    end
+
+    test "leaves a row the handler refuses, and unticks the page when no row is left to tick" do
+      state = AtMostTwo.toggle_select_page(page(~w(a b c), []))
+      assert MapSet.size(state.selected_ids) == 2
+
+      assert AtMostTwo.toggle_select_page(state).selected_ids == MapSet.new()
+    end
+
+    test "changes nothing while no row is shown" do
+      assert Selection.toggle_select_page(blank_state()) == blank_state()
+      assert Selection.toggle_select_page(page([], ["z"])) == page([], ["z"])
+    end
+  end
+
   describe "toggle_select_all/1" do
     test "flips select_all? false → true and resets sets" do
       state = %{blank_state() | selected_ids: MapSet.new(["x"])}

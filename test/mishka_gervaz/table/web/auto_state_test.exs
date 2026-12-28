@@ -19,7 +19,7 @@ defmodule MishkaGervaz.Table.Web.AutoStateTest do
     total_count = Keyword.get(opts, :total_count, 5)
     page = Keyword.get(opts, :page, 1)
 
-    resource = MishkaGervaz.Test.Resources.Post
+    resource = Keyword.get(opts, :resource, MishkaGervaz.Test.Resources.Post)
     config = Info.config(resource)
 
     hooks = if map_size(builtins) > 0, do: %{__builtins__: builtins}, else: %{}
@@ -268,6 +268,7 @@ defmodule MishkaGervaz.Table.Web.AutoStateTest do
     test "switches to :archived when active empty + armed by :delete" do
       state =
         build_state(
+          resource: MishkaGervaz.Test.Resources.ArchivableResource,
           builtins: %{switch_to_archive_on_empty_active: true},
           archive_status: :active,
           total_count: 0

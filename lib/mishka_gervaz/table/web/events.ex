@@ -9,9 +9,18 @@ defmodule MishkaGervaz.Table.Web.Events do
   - Row actions (delete, edit, custom events, the row drawer's `open_drawer` and `close_drawer`).
     A `"delete"` (or `"destroy"`), `"unarchive"` or `"permanent_destroy"` runs only for a table
     that shows a row action of that type (`:destroy`, `:unarchive`, `:permanent_destroy`), among
-    its row actions or a dropdown's items; any other table answers it with nothing.
+    its row actions or a dropdown's items; any other table answers it with nothing. A restore and a
+    permanent delete follow the archive's `restricted true` too: they run for a master.
+  - A row action, a dropdown's item or a bulk action runs, asks its question or opens its drawer only
+    for a reader and in a view it is for: `restricted true` is a master's, `visible :active` and
+    `:archived` are that view's (`MishkaGervaz.Table.Web.State.Helpers.action_runs?/2`). Otherwise its
+    event is answered with nothing. A `visible` of `true`, `false` or a function decides what is
+    drawn, and no event asks it; a policy on the resource's action is the guard.
   - The question window a row or bulk action's `confirm` asks (`ask`, `question_typed`,
     `question_confirm`, `question_cancel`; see `MishkaGervaz.Question`)
+  - Picks: `"toggle_select"` for one row, `"toggle_select_page"` for every row the page shows (see
+    "The rows of the page"), `"toggle_select_all"` for every row the filters find, and
+    `"clear_selection"`
   - Bulk actions
   - Row expansion
   - Archive status changes
@@ -53,6 +62,17 @@ defmodule MishkaGervaz.Table.Web.Events do
 
   A `name` the table has no filter of changes nothing. The table reads again only when the value
   changed, and runs its `on_filter` hook as `"filter"` does.
+
+  ## The rows of the page
+
+  `"toggle_select_page"` ticks the rows the page shows that are not ticked yet, or takes the tick off
+  each when all of them are. It is one message and one render, with one read of the rows whose tick
+  changed, and the picks of other pages stay. A template's header box pushes it:
+
+      <button phx-click="toggle_select_page" phx-target={@myself}>Tick the page</button>
+
+  A row that the table's selection handler refuses stays as it is
+  (`c:MishkaGervaz.Table.Web.Events.SelectionHandler.toggle_select_page/1`).
 
   ## Sub-builders
 
@@ -236,6 +256,12 @@ defmodule MishkaGervaz.Table.Web.Events do
   @spec toggle_select_all(State.t()) :: State.t()
   def toggle_select_all(state) do
     selection_handler(state).toggle_select_all(state)
+  end
+
+  @doc false
+  @spec toggle_select_page(State.t()) :: State.t()
+  def toggle_select_page(state) do
+    selection_handler(state).toggle_select_page(state)
   end
 
   @doc false
@@ -481,14 +507,14 @@ defmodule MishkaGervaz.Table.Web.Events do
   end
 
   def do_handle("unarchive", %{"id" => _id} = params, state, socket) do
-    case shows_row_action?(state, :unarchive) do
+    case runs_on_archived?(state, :unarchive) do
       true -> unarchive_row(params, state, socket)
       false -> {:noreply, socket}
     end
   end
 
   def do_handle("permanent_destroy", %{"id" => _id} = params, state, socket) do
-    case shows_row_action?(state, :permanent_destroy) do
+    case runs_on_archived?(state, :permanent_destroy) do
       true -> permanent_destroy_row(params, state, socket)
       false -> {:noreply, socket}
     end
@@ -514,6 +540,7 @@ defmodule MishkaGervaz.Table.Web.Events do
 
   def do_handle("open_drawer", %{"action" => name, "id" => id}, state, socket) do
     with %{type: :drawer} = action <- find_row_action(state, name),
+         true <- StateHelpers.action_runs?(action, state),
          %{} = record <- get_record(state, sanitize(state, id), state.archive_status) do
       {:noreply, Phoenix.Component.assign(socket, :row_drawer, %{action: action, record: record})}
     else
@@ -571,148 +598,29 @@ defmodule MishkaGervaz.Table.Web.Events do
 
   def do_handle("row_action", params, state, socket) do
     event_name = sanitize(state, params["event"])
-    payload = params
 
-    case run_hook(state, {:on_event, event_name}, [payload, state]) do
-      {:ok, new_state} ->
-        socket = Phoenix.Component.assign(socket, :table_state, new_state)
-        {:noreply, socket}
-
-      {:ok, :stream_insert, record} ->
-        {:noreply, show_row(socket, state, record)}
-
-      {:ok, :stream_delete, record} ->
-        {:noreply, remove_row(socket, state, record)}
-
-      {:ok, :stream_update, record} ->
-        socket = Phoenix.LiveView.stream_insert(socket, state.static.stream_name, record)
-        {:noreply, socket}
-
-      {:error, _reason} ->
-        {:noreply, socket}
-
-      {:send, message} ->
-        send(self(), message)
-        {:noreply, socket}
-
-      _ ->
-        case event_name do
-          "permanent_destroy" ->
-            do_handle("permanent_destroy", payload, state, socket)
-
-          "unarchive" ->
-            do_handle("unarchive", payload, state, socket)
-
-          "delete" ->
-            do_handle("delete", payload, state, socket)
-
-          _ ->
-            case find_row_action_by_event(state, event_name) do
-              %{type: :update, action: action} when not is_nil(action) ->
-                do_update(state, payload, action, socket)
-
-              %{type: :destroy, action: action} when not is_nil(action) ->
-                do_destroy(state, payload, action, socket)
-
-              %{type: :edit} ->
-                do_edit(state, payload, socket)
-
-              _ ->
-                forward_event(
-                  state,
-                  event_name,
-                  payload,
-                  {:row_action, event_name, payload},
-                  socket
-                )
-            end
-        end
+    case refuses_event?(state, event_name) do
+      true -> {:noreply, socket}
+      false -> run_row_action(event_name, params, state, socket)
     end
   end
 
   def do_handle("custom_event", params, state, socket) do
     event_name = sanitize(state, params["event"])
 
-    payload =
-      case Jason.decode(params["values"] || "{}") do
-        {:ok, values} -> values
-        _ -> %{}
-      end
-
-    case run_hook(state, {:on_event, event_name}, [payload, state]) do
-      {:ok, new_state} ->
-        socket = Phoenix.Component.assign(socket, :table_state, new_state)
-        {:noreply, socket}
-
-      {:ok, :stream_insert, record} ->
-        {:noreply, show_row(socket, state, record)}
-
-      {:ok, :stream_delete, record} ->
-        {:noreply, remove_row(socket, state, record)}
-
-      {:ok, :stream_update, record} ->
-        socket = Phoenix.LiveView.stream_insert(socket, state.static.stream_name, record)
-        {:noreply, socket}
-
-      {:error, _reason} ->
-        {:noreply, socket}
-
-      {:send, message} ->
-        send(self(), message)
-        {:noreply, socket}
-
-      _ ->
-        forward_event(state, event_name, payload, {:row_action, event_name, payload}, socket)
+    case refuses_event?(state, event_name) do
+      true -> {:noreply, socket}
+      false -> run_custom_event(event_name, params, state, socket)
     end
   end
 
   def do_handle("expand_row", %{"id" => id}, state, socket) do
     id = sanitize(state, id)
 
-    if id == state.expanded_id do
-      record = get_record(state, id, state.archive_status)
-      state = State.update(state, expanded_id: nil, expanded_data: nil)
-
-      socket =
-        socket
-        |> Phoenix.LiveView.push_event("remove_expanded", %{
-          id: "#{state.static.id}-expanded-tbody"
-        })
-        |> Phoenix.Component.assign(:table_state, state)
-
-      socket = safe_stream_reinsert(socket, state, record)
-
-      {:noreply, socket}
-    else
-      old_expanded_id = state.expanded_id
-
-      state =
-        State.update(state,
-          expanded_id: id,
-          expanded_data: Phoenix.LiveView.AsyncResult.loading()
-        )
-
-      socket = Phoenix.Component.assign(socket, :table_state, state)
-
-      socket =
-        if old_expanded_id do
-          get_record(state, old_expanded_id, state.archive_status)
-          |> then(&safe_stream_reinsert(socket, state, &1))
-        else
-          socket
-        end
-
-      socket =
-        safe_stream_reinsert(socket, state, get_record(state, id, state.archive_status))
-
-      case apply_hook_result(state, :on_expand, [id, socket], socket) do
-        {:halt, socket} ->
-          {:noreply, socket}
-
-        socket ->
-          send(self(), {:expand_row, id})
-          {:noreply, socket}
-      end
+    cond do
+      id == state.expanded_id -> collapse_row(id, state, socket)
+      refuses_expand?(state) -> {:noreply, socket}
+      true -> open_row(id, state, socket)
     end
   end
 
@@ -761,6 +669,26 @@ defmodule MishkaGervaz.Table.Web.Events do
     {:noreply, socket}
   end
 
+  def do_handle("toggle_select_page", _params, state, socket) do
+    new_state = toggle_select_page(state)
+
+    changed =
+      Enum.filter(
+        state.shown_ids || [],
+        &(Shared.record_checked?(state, &1) != Shared.record_checked?(new_state, &1))
+      )
+
+    new_socket =
+      socket
+      |> Phoenix.Component.assign(:table_state, new_state)
+      |> redraw_picks(new_state, changed)
+
+    hooked =
+      apply_hook_result(new_state, :on_select, [new_state.selected_ids, new_socket], new_socket)
+
+    {:noreply, hooked}
+  end
+
   def do_handle("clear_selection", _params, state, socket) do
     chosen = if state.select_all?, do: [], else: MapSet.to_list(state.selected_ids)
     state = clear_selection(state)
@@ -768,7 +696,7 @@ defmodule MishkaGervaz.Table.Web.Events do
     socket =
       socket
       |> Phoenix.Component.assign(:table_state, state)
-      |> redraw_unpicked(state, Enum.filter(chosen, &MapSet.member?(state.shown_ids, &1)))
+      |> redraw_picks(state, Enum.filter(chosen, &MapSet.member?(state.shown_ids, &1)))
 
     socket = apply_hook_result(state, :on_select, [state.selected_ids, socket], socket)
 
@@ -805,7 +733,7 @@ defmodule MishkaGervaz.Table.Web.Events do
     bulk_action = Enum.find(state.static.bulk_actions, fn a -> a.name == action_atom end)
     selected_ids = get_selected_ids(state)
 
-    if Shared.bulk_selection_count(state) == 0 or
+    if refuses_bulk_action?(state, bulk_action) or Shared.bulk_selection_count(state) == 0 or
          halted_before_action?(state, :before_bulk_action, action_atom, [selected_ids, state]) do
       {:noreply, socket}
     else
@@ -1063,15 +991,21 @@ defmodule MishkaGervaz.Table.Web.Events do
 
     with %{confirm: confirm} = action <-
            Enum.find(state.static.bulk_actions, &(to_string(&1.name) == name)),
+         true <- StateHelpers.action_runs?(action, state),
          %{} = question <- Question.build(confirm, count, count: count) do
       Map.update!(question, :title, &(name_one_row(state, action, count) || &1))
+    else
+      _no_question -> nil
     end
   end
 
   defp ask(_row, name, %{"record" => id}, state) do
-    with %{confirm: confirm} <- find_row_action(state, name),
+    with %{confirm: confirm} = action <- find_row_action(state, name),
+         true <- StateHelpers.action_runs?(action, state),
          %{} = record <- get_record(state, sanitize(state, id), state.archive_status) do
       Question.build(confirm, record)
+    else
+      _no_question -> nil
     end
   end
 
@@ -1125,23 +1059,11 @@ defmodule MishkaGervaz.Table.Web.Events do
 
   @doc false
   @spec find_row_action_by_event(State.t(), String.t()) :: map() | nil
-  def find_row_action_by_event(state, event_name) do
-    event_atom = String.to_existing_atom(event_name)
+  def find_row_action_by_event(state, event_name),
+    do: state |> row_action_entities() |> Enum.find(&stands_for?(&1, event_name))
 
-    matcher = fn action ->
-      action.event == event_name or action.event == event_atom or
-        (action.name == event_atom and is_nil(action.event))
-    end
-
-    Enum.find(state.static.row_actions, matcher) ||
-      Enum.find_value(state.static.row_action_dropdowns, fn dropdown ->
-        dropdown.items
-        |> Enum.filter(&is_map_key(&1, :name))
-        |> Enum.find(matcher)
-      end)
-  rescue
-    ArgumentError -> nil
-  end
+  defp stands_for?(%{event: nil, name: name}, event), do: to_string(name) == event
+  defp stands_for?(%{event: own_event}, event), do: to_string(own_event) == event
 
   @doc """
   The label of the row action a failed row event ran, for its error flash, or `nil` when the action
@@ -1169,17 +1091,199 @@ defmodule MishkaGervaz.Table.Web.Events do
 
   defp clicked_row_action(_entities, _name, _type), do: nil
 
-  # A table runs a delete, a restore or a permanent delete only when it shows a row action of that
-  # type, among its row actions or a dropdown's items: the event sent to any other table is answered
-  # with nothing.
-  defp shows_row_action?(state, type),
-    do: state |> row_action_entities() |> Enum.any?(&(Map.get(&1, :type) == type))
+  # A table runs a delete, a restore or a permanent delete only when it has a row action of that type
+  # that runs for this reader, among its row actions or a dropdown's items: the event sent to any
+  # other table is answered with nothing.
+  defp shows_row_action?(state, type) do
+    state
+    |> row_action_entities()
+    |> Enum.any?(&(Map.get(&1, :type) == type and StateHelpers.action_runs?(&1, state)))
+  end
+
+  @event_types %{
+    "delete" => :destroy,
+    "destroy" => :destroy,
+    "unarchive" => :unarchive,
+    "permanent_destroy" => :permanent_destroy
+  }
+
+  defp refuses_bulk_action?(_state, nil), do: false
+  defp refuses_bulk_action?(state, action), do: not StateHelpers.action_runs?(action, state)
+
+  defp refuses_event?(state, event) do
+    case Enum.filter(row_action_entities(state), &sends_event?(&1, event)) do
+      [] -> false
+      actions -> not Enum.any?(actions, &StateHelpers.action_runs?(&1, state))
+    end
+  end
+
+  defp sends_event?(action, event) do
+    event in [to_string(action.name), to_string(action[:event])] or
+      (is_map_key(@event_types, event) and action[:type] == @event_types[event])
+  end
+
+  defp runnable_by_event(state, event) do
+    state
+    |> row_action_entities()
+    |> Enum.find(&(stands_for?(&1, event) and StateHelpers.action_runs?(&1, state)))
+  end
+
+  defp refuses_expand?(state) do
+    case Enum.filter(row_action_entities(state), &(&1[:type] == :accordion)) do
+      [] -> false
+      accordions -> Enum.all?(accordions, &StateHelpers.action_restricted?(&1, state))
+    end
+  end
+
+  defp collapse_row(id, state, socket) do
+    record = get_record(state, id, state.archive_status)
+    state = State.update(state, expanded_id: nil, expanded_data: nil)
+
+    socket =
+      socket
+      |> Phoenix.LiveView.push_event("remove_expanded", %{
+        id: "#{state.static.id}-expanded-tbody"
+      })
+      |> Phoenix.Component.assign(:table_state, state)
+
+    socket = safe_stream_reinsert(socket, state, record)
+
+    {:noreply, socket}
+  end
+
+  defp open_row(id, state, socket) do
+    old_expanded_id = state.expanded_id
+
+    state =
+      State.update(state,
+        expanded_id: id,
+        expanded_data: Phoenix.LiveView.AsyncResult.loading()
+      )
+
+    socket = Phoenix.Component.assign(socket, :table_state, state)
+
+    socket =
+      if old_expanded_id do
+        get_record(state, old_expanded_id, state.archive_status)
+        |> then(&safe_stream_reinsert(socket, state, &1))
+      else
+        socket
+      end
+
+    socket =
+      safe_stream_reinsert(socket, state, get_record(state, id, state.archive_status))
+
+    case apply_hook_result(state, :on_expand, [id, socket], socket) do
+      {:halt, socket} ->
+        {:noreply, socket}
+
+      socket ->
+        send(self(), {:expand_row, id})
+        {:noreply, socket}
+    end
+  end
+
+  defp run_row_action(event_name, payload, state, socket) do
+    case run_hook(state, {:on_event, event_name}, [payload, state]) do
+      {:ok, new_state} ->
+        socket = Phoenix.Component.assign(socket, :table_state, new_state)
+        {:noreply, socket}
+
+      {:ok, :stream_insert, record} ->
+        {:noreply, show_row(socket, state, record)}
+
+      {:ok, :stream_delete, record} ->
+        {:noreply, remove_row(socket, state, record)}
+
+      {:ok, :stream_update, record} ->
+        socket = Phoenix.LiveView.stream_insert(socket, state.static.stream_name, record)
+        {:noreply, socket}
+
+      {:error, _reason} ->
+        {:noreply, socket}
+
+      {:send, message} ->
+        send(self(), message)
+        {:noreply, socket}
+
+      _ ->
+        case event_name do
+          "permanent_destroy" ->
+            do_handle("permanent_destroy", payload, state, socket)
+
+          "unarchive" ->
+            do_handle("unarchive", payload, state, socket)
+
+          "delete" ->
+            do_handle("delete", payload, state, socket)
+
+          _ ->
+            case runnable_by_event(state, event_name) do
+              %{type: :update, action: action} when not is_nil(action) ->
+                do_update(state, payload, action, socket)
+
+              %{type: :destroy, action: action} when not is_nil(action) ->
+                do_destroy(state, payload, action, socket)
+
+              %{type: :edit} ->
+                do_edit(state, payload, socket)
+
+              _ ->
+                forward_event(
+                  state,
+                  event_name,
+                  payload,
+                  {:row_action, event_name, payload},
+                  socket
+                )
+            end
+        end
+    end
+  end
+
+  defp run_custom_event(event_name, params, state, socket) do
+    payload =
+      case Jason.decode(params["values"] || "{}") do
+        {:ok, values} -> values
+        _ -> %{}
+      end
+
+    case run_hook(state, {:on_event, event_name}, [payload, state]) do
+      {:ok, new_state} ->
+        socket = Phoenix.Component.assign(socket, :table_state, new_state)
+        {:noreply, socket}
+
+      {:ok, :stream_insert, record} ->
+        {:noreply, show_row(socket, state, record)}
+
+      {:ok, :stream_delete, record} ->
+        {:noreply, remove_row(socket, state, record)}
+
+      {:ok, :stream_update, record} ->
+        socket = Phoenix.LiveView.stream_insert(socket, state.static.stream_name, record)
+        {:noreply, socket}
+
+      {:error, _reason} ->
+        {:noreply, socket}
+
+      {:send, message} ->
+        send(self(), message)
+        {:noreply, socket}
+
+      _ ->
+        forward_event(state, event_name, payload, {:row_action, event_name, payload}, socket)
+    end
+  end
+
+  defp runs_on_archived?(%State{static: %{config: config}, master_user?: master?} = state, type),
+    do: shows_row_action?(state, type) and not StateHelpers.archive_restricted?(config, master?)
 
   defp delete_row(%{"id" => id} = params, state, socket) do
     id = sanitize(state, id)
     record = get_record(state, id, state.archive_status)
 
-    if halted_before_action?(state, :before_row_action, :delete, [record, state]) do
+    if is_nil(record) or
+         halted_before_action?(state, :before_row_action, :delete, [record, state]) do
       {:noreply, socket}
     else
       case run_hook(state, :before_delete, [record, state]) do
@@ -1427,14 +1531,14 @@ defmodule MishkaGervaz.Table.Web.Events do
     |> Phoenix.Component.assign(:table_state, %{table_state | shown_ids: shown})
   end
 
-  # Draws the rows `ids` the view shows again without their pick, read in one read as the table's
+  # Draws the rows `ids` the view shows again as they are picked now, read in one read as the table's
   # read returns them now. A row it no longer finds, such as one a bulk action moved out of the
   # table's filters, leaves the list instead of coming back from an older copy.
-  @spec redraw_unpicked(Phoenix.LiveView.Socket.t(), State.t(), [term()]) ::
+  @spec redraw_picks(Phoenix.LiveView.Socket.t(), State.t(), [term()]) ::
           Phoenix.LiveView.Socket.t()
-  defp redraw_unpicked(socket, _state, []), do: socket
+  defp redraw_picks(socket, _state, []), do: socket
 
-  defp redraw_unpicked(socket, state, ids) do
+  defp redraw_picks(socket, state, ids) do
     case DataLoader.rows_in_view(state, ids) do
       {:ok, rows} ->
         found = MapSet.new(rows, & &1.id)

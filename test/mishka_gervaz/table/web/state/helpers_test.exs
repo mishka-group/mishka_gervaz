@@ -158,6 +158,15 @@ defmodule MishkaGervaz.Table.Web.State.HelpersTest do
       refute Helpers.get_supports_archive(cfg, false)
     end
 
+    test "a hidden toggle does not shut the view, enabled and restricted do" do
+      hidden = %{source: %{archive: %{enabled: true, restricted: true, visible: false}}}
+      refute Helpers.get_supports_archive(hidden, true)
+      assert Helpers.archive_allowed?(hidden, true)
+      refute Helpers.archive_allowed?(hidden, false)
+      refute Helpers.archive_allowed?(%{source: %{archive: %{enabled: false}}}, true)
+      refute Helpers.archive_allowed?(%{source: %{archive: nil}}, true)
+    end
+
     test "no archive block = false" do
       refute Helpers.get_supports_archive(%{}, true)
     end
@@ -197,6 +206,28 @@ defmodule MishkaGervaz.Table.Web.State.HelpersTest do
       cfg = %{columns: %{default_sort: []}}
       columns = [%{name: :inserted_at, sortable: true}]
       assert Helpers.get_default_sort(cfg, columns) == [{:inserted_at, :desc}]
+    end
+  end
+
+  describe "action_runs?/2" do
+    test "a restricted action runs for a master, in every view" do
+      action = %{restricted: true, visible: true}
+
+      for view <- [:active, :archived] do
+        assert Helpers.action_runs?(action, %{master_user?: true, archive_status: view})
+        refute Helpers.action_runs?(action, %{master_user?: false, archive_status: view})
+      end
+    end
+
+    test "a fixed view is the only `visible` it asks" do
+      reader = %{master_user?: false, archive_status: :archived}
+
+      assert Helpers.action_runs?(%{restricted: false, visible: :archived}, reader)
+      refute Helpers.action_runs?(%{restricted: false, visible: :active}, reader)
+
+      for visible <- [true, false, nil, fn _state -> false end, fn _record, _state -> false end] do
+        assert Helpers.action_runs?(%{restricted: false, visible: visible}, reader)
+      end
     end
   end
 

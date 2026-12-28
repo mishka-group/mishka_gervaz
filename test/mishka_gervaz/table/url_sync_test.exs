@@ -1706,4 +1706,80 @@ defmodule MishkaGervaz.Table.UrlSyncTest do
       assert new_path =~ "return_to=abc-123"
     end
   end
+
+  describe "the archived view" do
+    alias MishkaGervaz.Test.Resources.ArchivableResource
+    alias MishkaGervaz.Test.Web.AtticItem
+
+    @config %{params: [:archive_status], prefix: "t"}
+    @master %{id: "m", site_id: nil, role: :admin}
+
+    test "is written only while it is open and only with :archive_status in params" do
+      archived = %{filter_values: %{}, archive_status: :archived}
+
+      assert UrlSync.encode(archived, @config) == %{"t_archive_status" => "archived"}
+      assert UrlSync.build_path("/x", archived, @config) == "/x?t_archive_status=archived"
+      assert UrlSync.encode(%{archived | archive_status: :active}, @config) == %{}
+      assert UrlSync.encode(%{filter_values: %{}}, @config) == %{}
+      assert UrlSync.encode(archived, %{@config | params: [:filters]}) == %{}
+    end
+
+    test "is read only with :archive_status in the params" do
+      read = &UrlSync.decode(&1, "/attic", AtticItem, &2).archive_status
+      params = %{"attic_archive_status" => "archived"}
+
+      assert read.(params, []) == :archived
+      assert read.(%{}, []) == :active
+      assert read.(%{"attic_archive_status" => ["archived"]}, []) == :active
+      assert read.(params, allowed_params: [:filters]) == nil
+    end
+
+    test "a page's own archive_status is kept only by a table that does not sync it" do
+      params = %{"attic_archive_status" => "archived", "attic_archived_by" => "me", "tab" => "a"}
+
+      kept = UrlSync.decode(params, "/attic", AtticItem).preserved_params
+      assert kept == %{"attic_archived_by" => "me", "tab" => "a"}
+    end
+
+    test "a table with no archive, or a reader who may not open it, matches as the active view" do
+      for {resource, user, status} <- [
+            {Post, @master, :active},
+            {ArchivableResource, %{@master | role: :user, site_id: "s"}, :active},
+            {ArchivableResource, @master, :archived}
+          ] do
+        state = State.init("items", resource, user)
+        opened = State.apply_url_state(state, %{archive_status: :archived})
+
+        assert opened.archive_status == status
+
+        assert UrlSync.apply_url_state(state, %{archive_status: :archived}).archive_status ==
+                 status
+
+        assert UrlSync.matches_state?(%{archive_status: :archived}, opened)
+
+        assert State.apply_url_state(state, %{archive_status: "archived"}).archive_status ==
+                 :active
+      end
+    end
+
+    test "a url_state that says nothing of it leaves the view as it is" do
+      state =
+        "items"
+        |> State.init(ArchivableResource, @master)
+        |> State.update(archive_status: :archived)
+
+      assert State.apply_url_state(state, %{archive_status: nil}).archive_status == :archived
+      assert State.apply_url_state(state, %{}).archive_status == :archived
+      assert UrlSync.matches_state?(%{archive_status: nil}, state)
+      refute UrlSync.matches_state?(%{archive_status: :active}, state)
+    end
+
+    test "opens on the first page unless the URL names one" do
+      state = "items" |> State.init(ArchivableResource, @master) |> State.update(page: 4)
+
+      assert State.apply_url_state(state, %{archive_status: :archived}).page == 1
+      assert State.apply_url_state(state, %{archive_status: :archived, page: 2}).page == 2
+      assert State.apply_url_state(state, %{archive_status: :active}).page == 4
+    end
+  end
 end

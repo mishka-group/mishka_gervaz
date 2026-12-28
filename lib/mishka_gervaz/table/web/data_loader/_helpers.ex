@@ -18,6 +18,7 @@ defmodule MishkaGervaz.Table.Web.DataLoader.Helpers do
   require Logger
 
   alias MishkaGervaz.Errors.Data.LoadFailed
+  alias MishkaGervaz.Table.Web.State
 
   @log_length 500
 
@@ -59,7 +60,7 @@ defmodule MishkaGervaz.Table.Web.DataLoader.Helpers do
 
   @doc """
   The empty starting state for one of the two archive-status modes
-  (`:active` or `:archived`). Used by `apply_archive_status/3` to
+  (`:active` or `:archived`). Used by `switch_archive_status/2` to
   swap state when toggling between modes.
   """
   @spec default_mode_state() :: mode_state()
@@ -72,4 +73,26 @@ defmodule MishkaGervaz.Table.Web.DataLoader.Helpers do
       select_all?: false
     }
   end
+
+  @doc """
+  The table state in the view `status`, `:active` or `:archived`, before it reads its rows. The view
+  it leaves keeps its filters, sort and picks, and the one it opens takes back its own, or none the
+  first time. The values the page fixed for its mount (`fixed_filters`) hold in both views.
+  """
+  @spec switch_archive_status(State.t(), :active | :archived) :: State.t()
+  def switch_archive_status(%State{archive_status: status} = state, status), do: state
+
+  def switch_archive_status(%State{} = state, status) do
+    left = Map.take(state, Map.keys(default_mode_state()))
+    opened = Map.get(state, saved_key(status)) || default_mode_state()
+
+    state
+    |> State.update(opened)
+    |> State.update(archive_status: status)
+    |> State.update([{saved_key(state.archive_status), left}])
+    |> Map.update!(:filter_values, &Map.merge(&1, state.fixed_filters || %{}))
+  end
+
+  defp saved_key(:active), do: :saved_active_state
+  defp saved_key(:archived), do: :saved_archived_state
 end

@@ -1,6 +1,15 @@
 # Changelog for MishkaGervaz 0.0.18
 
+### Features:
+- The archived view can stay in the URL: with `:archive_status` in the `params` of a table's `url_sync`, `<prefix>_archive_status=archived` is written while it is open, and a URL that says it opens it with the filters it names, so a reload, a bookmark and Back show the same rows. The active view leaves the URL as it was; any other value, a table with no archive, and `restricted true` for a reader who is no master open the active view. A page that owns its URL opens a view with `archive_status: :archived` or `:active` in the `url_state` it hands the table (`MishkaGervaz.Table.Web.UrlSync`)
+- `toggle_select_page` ticks the rows the page shows, or unticks them when all of them are, in one message with one read; a template whose header box means this page sent one message for each row (`MishkaGervaz.Table.Web.Events`, `c:MishkaGervaz.Table.Web.Events.SelectionHandler.toggle_select_page/1`)
+- The UI adapter draws a `:tabs` filter: `filter_tabs/1` is given each option with its label, value, count, whether it is picked, and the press that picks it or takes it off again, so an extension draws its tabs as chips of its own. The stock look is the same (`MishkaGervaz.Behaviours.UIAdapter`)
+
 ### Bug fixes:
+- Every way to open the archived view follows the archive's `restricted` and `enabled`: the toggle, a URL, a page's `url_state` and the `switch_to_archive_on_empty_active` hook. A row's restore and permanent delete follow `restricted` too (`MishkaGervaz.Table.Web.State.Helpers.readable_archive_status/2`)
+- `restricted true` of a row action, a dropdown's item and a bulk action holds when its event arrives, and so does the view its `visible` names, `:active` or `:archived`; a `visible` of `true`, `false` or a function decides only what is drawn (`MishkaGervaz.Table.Web.State.Helpers.action_runs?/2`)
+- A `delete` for a row the table can no longer read does nothing (`MishkaGervaz.Table.Web.Events`)
+- What a page fixed for its table (`fixed_filters`) holds in the archived view too: the first switch to it dropped the values, so a table kept to one thing showed the archived rows of all (`MishkaGervaz.Table.Web.DataLoader.apply_archive_status/3`)
 - A file no save would take is no change of a form: one the browser's own check refused (too large, of a type the upload does not take) and one a person took off, also after a refused save. Such a form still asked "Discard your changes?" and "Leave site?". A file chosen and kept stays a change, also when another field refused the save (`MishkaGervaz.Form.Web.UploadHelpers.pending?/2`)
 - A refused file type names a whole group of types in words: "It takes: .mp3, .wav, any audio file". It listed a bare "audio" among the extensions (`MishkaGervaz.Form.Web.UploadHelpers.upload_error_to_string/2`)
 
