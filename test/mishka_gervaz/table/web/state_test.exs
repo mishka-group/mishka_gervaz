@@ -310,6 +310,24 @@ defmodule MishkaGervaz.Table.Web.StateTest do
       assert result.sort_fields == [{:name, :asc}, {:email, :desc}]
     end
 
+    test "goes back to the default sort for a URL that names none, when the table reads one", %{
+      state: state
+    } do
+      sorted = %{state | sort_fields: [{:name, :asc}]}
+      synced = &put_in(sorted.static.url_sync_config, %{enabled: true, params: &1})
+      url_state = %{sort: [], query: %{}}
+
+      assert State.apply_url_state(synced.([:filters, :sort]), url_state).sort_fields == [
+               {:inserted_at, :desc}
+             ]
+
+      assert State.apply_url_state(synced.([:filters]), url_state).sort_fields == [{:name, :asc}]
+
+      assert State.apply_url_state(synced.([:filters, :sort]), %{sort: []}).sort_fields == [
+               {:name, :asc}
+             ]
+    end
+
     test "ignores empty sort", %{state: state} do
       original_sort = state.sort_fields
       url_state = %{sort: []}
