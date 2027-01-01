@@ -677,6 +677,10 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   is listed only when the search found it or its label holds that text, so a search that matches
   nothing reads `:no_match_text` rather than the picked option alone.
 
+  In a table's filter (`variant: :filter`) a box whose text was erased clears the filter as it loses
+  the focus, or on Enter with no option highlighted: the root carries `data-clear`, which sends
+  `relation_clear` with the `filter`. Escape puts the picked label back there too.
+
   `:search_event` is the event a keyup sends, `"relation_search"` by default. A form passes `nil`:
   its search box sits inside the form, whose change searches for whatever enters the box, typed,
   pasted or filled in, so a keyup would search a second time.
@@ -738,6 +742,7 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       assigns
       |> assign(:listbox, "search-select-#{assigns.table_id}-#{assigns.filter_name}-list")
       |> assign(:clear?, assigns.clearable and current_value != "" and not disabled)
+      |> assign(:erasable?, assigns[:variant] == :filter and current_value != "" and not disabled)
 
     ~H"""
     <div
@@ -746,6 +751,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       phx-hook=".SearchSelect"
       data-open={JS.push("relation_focus", target: @myself, value: %{filter: @filter_name})}
       data-close={JS.push("relation_close_dropdown", target: @myself, value: %{filter: @filter_name})}
+      data-clear={
+        @erasable? && JS.push("relation_clear", target: @myself, value: %{filter: @filter_name})
+      }
       phx-click-away="relation_close_dropdown"
       phx-value-filter={@filter_name}
       phx-target={@myself}
@@ -958,6 +966,15 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
             this.js().exec(this.el.dataset.close);
           };
 
+          // The picked label erased by hand, in a box that clears its pick that way (`data-clear`).
+          const erased = () => typed && !!this.el.dataset.clear && box()?.value.trim() === "";
+
+          const clears = () => {
+            this.opening = false;
+            typed = false;
+            this.js().exec(this.el.dataset.clear);
+          };
+
           const shut = (e) => {
             if (e.target.tagName === "INPUT" && this.el.contains(e.target)) e.target.dispatchEvent(new FocusEvent("blur"));
             const bound = this.el.querySelector("[data-role=gervaz-relation-list]")?.getAttribute("phx-window-keydown");
@@ -1036,7 +1053,24 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
             if (input) input.value = "";
           });
 
+          // Some browsers give a pressed option no focus, so the press itself says it is in the list.
+          let inside = false;
+
+          this.el.addEventListener("pointerdown", (e) => {
+            inside = e.target !== box();
+          });
+
+          this.el.addEventListener("pointerup", () => (inside = false));
+          this.el.addEventListener("pointercancel", () => (inside = false));
+
           this.el.addEventListener("focusout", (e) => {
+            // The window that loses the focus leaves it on the box.
+            const stays = inside || document.activeElement === e.target || this.el.contains(e.relatedTarget);
+            if (e.target === box() && !stays && erased()) {
+              clears();
+              return;
+            }
+
             if (e.relatedTarget && !this.el.contains(e.relatedTarget) && (open() || this.opening)) closes();
           });
 
@@ -1058,6 +1092,14 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
             if (input.getAttribute("role") !== "combobox" || e.isComposing) return;
 
             const list = document.getElementById(input.getAttribute("aria-controls"));
+
+            if (e.key === "Enter" && erased() && !(open() && input.getAttribute("aria-activedescendant"))) {
+              e.preventDefault();
+              // A search still waiting out the debounce is sent first, so it opens no list afterwards.
+              input.dispatchEvent(new FocusEvent("blur"));
+              clears();
+              return;
+            }
 
             if (!list || !open()) {
               input.removeAttribute("aria-activedescendant");
@@ -1252,7 +1294,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   Shows a searchable dropdown where users can select multiple items.
   Selected items appear with checkmarks in the dropdown. With `:show_selected`, they also appear as
   chips under the input while it is closed, each with a button that removes it; a chip reads its
-  label from `:selected_options`, or the value when its label is not known. The options stand in the
+  label from `:selected_options`, or the value when its label is not known. Without it, as a table's
+  filter is drawn, the closed box says what is picked in place of its placeholder: the name of one
+  pick, "3 selected" for more. The options stand in the
   order of `:options`, whatever is picked, so a press on one moves none of them while the list is
   open; the picks lead it when it opens again.
 
@@ -1312,7 +1356,9 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
       |> assign(:picks, named_picks(selected, options ++ selected_options))
 
     assigns =
-      assign(assigns, :listbox, "multi-select-#{assigns.table_id}-#{assigns.filter_name}-list")
+      assigns
+      |> assign(:listbox, "multi-select-#{assigns.table_id}-#{assigns.filter_name}-list")
+      |> assign(:said, said_picks(assigns))
 
     ~H"""
     <div
@@ -1338,8 +1384,13 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
           name={"_search_#{@filter_name}"}
           value={@search_term || ""}
           data-label=""
-          placeholder={@placeholder}
-          class={[@class, @icon && "ps-9 [unicode-bidi:plaintext]", "w-full"]}
+          placeholder={@said || @placeholder}
+          class={[
+            @class,
+            @icon && "ps-9 [unicode-bidi:plaintext]",
+            @said && "text-ellipsis placeholder:text-[#3a382f]!",
+            "w-full"
+          ]}
           role="combobox"
           aria-autocomplete="list"
           aria-haspopup="listbox"
@@ -5128,6 +5179,15 @@ defmodule MishkaGervaz.UIAdapters.Tailwind do
   # moves no row, so a second quick press lands on the row it aims at. The picks lead the list as it
   # opens, because the handler of `"focus"` puts them first.
   # Each picked value with its label, for the chips.
+  # What the shut box of a `multi_select/1` without chips says in place of its placeholder.
+  defp said_picks(%{show_selected: true}), do: nil
+  defp said_picks(%{dropdown_open?: true}), do: nil
+  defp said_picks(%{picks: []}), do: nil
+  defp said_picks(%{picks: [{label, _value}]}), do: label
+
+  defp said_picks(%{picks: picks}),
+    do: dgettext("mishka_gervaz", "%{count} selected", count: length(picks))
+
   defp named_picks(selected, choices) do
     labels = Map.new(choices, fn {label, value} -> {to_string(value), label} end)
     Enum.map(selected, &{labels[to_string(&1)] || own_name(to_string(&1)) || "—", &1})
