@@ -51,7 +51,9 @@ defmodule MishkaGervaz.Table.Web.State.UrlSync do
   `MishkaGervaz.Table.Web.State.Helpers.readable_sort/2`. Any other field, one the resource does not
   have or a column that is not sortable, is left out. A URL whose sort keeps no field opens the
   table's own sort, as a URL without a sort does, and a `:bidirectional` table writes the URL
-  without it.
+  without it. So Back to a URL that names no sort puts the table in its own sort again. A table
+  without `:sort` in its `params`, and a `url_state` with no `:query` (one decoded without its URL),
+  keeps the sort it has.
 
   ## User Override
 
@@ -76,6 +78,7 @@ defmodule MishkaGervaz.Table.Web.State.UrlSync do
 
   import MishkaGervaz.Table.Web.State.Helpers,
     only: [
+      get_default_sort: 2,
       readable_archive_status: 2,
       readable_page: 2,
       readable_sort: 2,
@@ -151,14 +154,25 @@ defmodule MishkaGervaz.Table.Web.State.UrlSync do
 
   @doc false
   @spec apply_url_sort(map(), map()) :: map()
-  def apply_url_sort(state, %{sort: [_ | _] = sort}) do
+  def apply_url_sort(state, %{sort: sort} = url_state) when is_list(sort) do
     case readable_sort(state, sort) do
-      [] -> state
+      [] -> own_sort(state, url_state)
       readable -> %{state | sort_fields: readable}
     end
   end
 
   def apply_url_sort(state, _), do: state
+
+  # The sort the table opens with, for a URL that could have named another and names none.
+  defp own_sort(%{static: %{url_sync_config: %{params: [_ | _] = params}} = static} = state, %{
+         query: %{}
+       }) do
+    if :sort in params,
+      do: %{state | sort_fields: get_default_sort(static.config, static.columns)},
+      else: state
+  end
+
+  defp own_sort(state, _url_state), do: state
 
   @doc false
   @spec apply_url_page(map(), map()) :: map()

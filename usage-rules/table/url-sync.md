@@ -59,7 +59,8 @@ writes the URL without it. A page past the last row opens, and shows no rows.
 The table sorts by the URL's sort fields that it sorts by itself: a sortable column's `sort_field`
 (or its name) or a field of `default_sort`. A field the resource does not have, or a column that is
 not `sortable`, is left out. A sort that keeps no field opens the table's own sort, and a
-`:bidirectional` table writes the URL without it.
+`:bidirectional` table writes the URL without it. A URL that names no sort opens the table's own sort
+too, so Back from a sorted table shows the first order again.
 
 A parameter that holds anything else than it may reads as missing: a map (`?t_sort[a]=b`), a list
 where a text belongs, or a text longer than `max_filter_length`. Null bytes and bytes that are no

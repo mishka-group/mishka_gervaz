@@ -99,5 +99,22 @@ defmodule MishkaGervaz.Types.Filter.RelationTest do
       assert html =~ "gervaz-relation-list"
       refute html =~ "phx-debounce"
     end
+
+    test "a shut box says the choice of no record when that is the pick" do
+      filter = %{
+        name: :site_id,
+        mode: :search_multi,
+        include_nil: "Global",
+        options: [],
+        table_id: "users",
+        ui: %{placeholder: "Search sites..."}
+      }
+
+      picked = filter |> Relation.render_input(["__nil__"], MishkaGervaz.UIAdapters.Tailwind)
+      assert tracked(picked) =~ ~s(placeholder="Global")
+
+      none = filter |> Relation.render_input([], MishkaGervaz.UIAdapters.Tailwind)
+      assert tracked(none) =~ ~s(placeholder="Search sites...")
+    end
   end
 end

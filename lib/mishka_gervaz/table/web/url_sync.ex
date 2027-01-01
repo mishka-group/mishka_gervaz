@@ -360,7 +360,7 @@ defmodule MishkaGervaz.Table.Web.UrlSync do
   become the URL's filters, so a filter or search the URL no longer carries is dropped. A
   `MishkaGervaz.Table.Web.State` keeps each filter's `default` under them, as
   `MishkaGervaz.Table.Web.State.UrlSync` applies them. The sort, page and page size are taken when
-  the URL carries them. A table state takes the page size as its own page size picker would: no more
+  the URL carries them, and a URL that names no sort puts a table state in its own sort. A table state takes the page size as its own page size picker would: no more
   than its `max_page_size`, and its default page size for one its `page_size_options` do not offer.
   The archived view is opened before all of these, so they are the opened view's.
   """

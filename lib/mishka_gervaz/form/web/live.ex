@@ -382,6 +382,16 @@ defmodule MishkaGervaz.Form.Web.Live do
   def reset(js \\ %JS{}, id) when is_binary(id),
     do: JS.push(js, "reset", target: "#" <> id <> "-form-wrapper")
 
+  @doc false
+  # Asks the forms `ids` of a table's unfolded row, one after the other, whether the row may fold.
+  # Each answers in an update of its own, after every change typed before the press: one that holds
+  # changes has the table ask the reader, and when none does the table runs `fold`'s event.
+  @spec leave([String.t()], map()) :: :ok
+  def leave([], fold),
+    do: send_update(MishkaGervaz.Table.Web.Live, id: fold.table, fold_row: fold)
+
+  def leave([id | others], fold), do: send_update(__MODULE__, id: id, leave: {others, fold})
+
   @doc """
   Puts `values` (`%{field => value}`) into the mounted form with this component `id`, keeping what
   was typed. See "Values the page works out".
@@ -520,6 +530,15 @@ defmodule MishkaGervaz.Form.Web.Live do
          %{assigns: %{form_state: %State{} = state}} = socket
        ),
        do: {:ok, assign(socket, :form_state, State.update(state, failed_focus: count))}
+
+  defp do_update(%{leave: {others, fold}}, socket) do
+    case dirty?(socket) and not fold.discard? do
+      true -> send_update(MishkaGervaz.Table.Web.Live, id: fold.table, ask_fold: fold)
+      false -> leave(others, fold)
+    end
+
+    {:ok, let_go(socket, fold)}
+  end
 
   defp do_update(%{id: _id, put_values: values}, socket) when is_map(values),
     do: {:ok, put_form_values(socket, values)}
@@ -913,6 +932,12 @@ defmodule MishkaGervaz.Form.Web.Live do
       end
     end)
   end
+
+  # The reader chose Discard: the form goes with its row, and holds no change until then.
+  defp let_go(%{assigns: %{form_state: %State{} = state}} = socket, %{discard?: true}),
+    do: assign(socket, :form_state, State.update(state, dirty?: false))
+
+  defp let_go(socket, _fold), do: socket
 
   defp dirty?(%{assigns: %{form_state: %State{dirty?: dirty?}}}), do: dirty? == true
   defp dirty?(_socket), do: false

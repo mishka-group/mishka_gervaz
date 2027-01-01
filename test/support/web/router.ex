@@ -56,6 +56,8 @@ defmodule MishkaGervaz.Test.Web.Router do
     * `/attic` — `MishkaGervaz.Test.Web.AtticPageLive`, a page with a table of
       `MishkaGervaz.Test.Web.AtticItem`, which writes its open view into the URL.
     * `/attic/own` — the same page owning its URL, with the tabs drawn as chips.
+    * `/folds` — `MishkaGervaz.Test.Web.FoldPageLive`, a page with a table of
+      `MishkaGervaz.Test.Web.FoldItem`, whose rows unfold to the row's form.
   """
 
   use Phoenix.Router
@@ -103,5 +105,6 @@ defmodule MishkaGervaz.Test.Web.Router do
     live "/lanes", MishkaGervaz.Test.Web.LanePageLive
     live "/attic", MishkaGervaz.Test.Web.AtticPageLive, :writes_url
     live "/attic/own", MishkaGervaz.Test.Web.AtticPageLive, :owns_url
+    live "/folds", MishkaGervaz.Test.Web.FoldPageLive
   end
 end

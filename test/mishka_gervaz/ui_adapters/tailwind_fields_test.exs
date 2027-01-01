@@ -495,6 +495,23 @@ defmodule MishkaGervaz.UIAdapters.TailwindFieldsTest do
       assert js =~ "freeText"
     end
 
+    test "the hook clears a filter whose box was erased, on Enter or as the focus leaves it" do
+      [js] =
+        [
+          Mix.Project.build_path(),
+          "phoenix-colocated/mishka_gervaz/MishkaGervaz.UIAdapters.Tailwind/*.js"
+        ]
+        |> Path.join()
+        |> Path.wildcard()
+        |> Enum.map(&File.read!/1)
+        |> Enum.filter(&(&1 =~ "gervaz-relation-list"))
+
+      assert js =~ "typed && !!this.el.dataset.clear"
+      assert js =~ "e.target === box() && !stays && erased()"
+      assert js =~ ~s|e.key === "Enter" && erased()|
+      assert js =~ "this.js().exec(this.el.dataset.clear)"
+    end
+
     test "the hook puts the picked label back in the box as it closes a list without a pick" do
       [js] =
         [

@@ -214,6 +214,18 @@ defmodule MishkaGervaz.Table.Web.UrlSyncLiveTest do
       assert "/items?sort=title:asc" |> open() |> in_order() == ["draft", "published"]
     end
 
+    test "that names no sort, as Back to the first one, opens the table's own sort" do
+      view = open("/items")
+      own_order = in_order(view)
+      other = if own_order == ["draft", "published"], do: "desc", else: "asc"
+
+      render_patch(view, "/items?sort=title:#{other}")
+      assert in_order(view) == Enum.reverse(own_order)
+
+      render_patch(view, "/items")
+      assert in_order(view) == own_order
+    end
+
     test "that keeps the filter and drops the search shows the filter's rows" do
       view = open("/items?filter_status=draft&search=zz-no-such")
       assert shown(view) == []
