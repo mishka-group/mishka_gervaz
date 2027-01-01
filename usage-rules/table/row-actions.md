@@ -86,6 +86,10 @@ caret; a card template renders its own footer. Pair it with the `on_expand` hook
 panel back with `send_update(..., expanded_html: html)` — see
 [../mounting.md](../mounting.md).
 
+While a gervaz form in the unfolded row holds changes, the caret of any row and Close ask "Discard your
+changes?" first. A custom template's button asks the same with `phx-value-ask_first` beside its
+`phx-click="expand_row"` or `"close_expanded"`; a page that pushes the event without it folds at once.
+
 `visible` and `restricted` decide which rows expand, as they decide which rows show any other
 action: the caret is drawn only on a row whose accordion is visible for that record. The caret
 column stays while some row may expand, so the other rows keep their columns.

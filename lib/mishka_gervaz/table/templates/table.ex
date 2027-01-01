@@ -844,6 +844,7 @@ defmodule MishkaGervaz.Table.Templates.Table do
             :if={@expandable?}
             phx-click="expand_row"
             phx-value-id={@record.id}
+            phx-value-ask_first
             phx-target={@myself}
             class={[
               "grid size-[26px] place-items-center text-[#a8a5a0] transition-transform duration-200 hover:text-[#5c5a54] max-[980px]:size-[30px] max-[980px]:rounded-[8px] max-[980px]:border max-[980px]:border-[#ecebe6] max-[980px]:bg-[#faf9f6]",
@@ -904,6 +905,7 @@ defmodule MishkaGervaz.Table.Templates.Table do
           </span>
           <button
             phx-click="close_expanded"
+            phx-value-ask_first
             phx-target={@myself}
             class="inline-flex items-center gap-[6px] text-[12px] font-semibold text-[#8a877f] transition-colors hover:text-[#1b1a18]"
           >

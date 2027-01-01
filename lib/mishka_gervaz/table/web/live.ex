@@ -144,6 +144,10 @@ defmodule MishkaGervaz.Table.Web.Live do
         {:noreply, socket}
       end
 
+  A form in that content that holds changes is not lost with the row: the row's caret, another row's
+  and Close ask "Discard your changes?" first (`MishkaGervaz.Table.Web.Events`, "A form in an
+  unfolded row"). The content is a rendered template then (`~H`), with the form as a live component.
+
   ## Auto Refresh Integration
 
   When `refresh` is enabled in the DSL, the component schedules a timer that sends
@@ -176,11 +180,12 @@ defmodule MishkaGervaz.Table.Web.Live do
   """
 
   use Phoenix.LiveComponent
+  use MishkaGervaz.Messages
 
   alias MishkaGervaz.Table.Realtime
   alias MishkaGervaz.Table.Web.{State, DataLoader, Events, Renderer, Refresh, UrlSync}
   alias MishkaGervaz.Resource.Info.Table, as: Info
-  alias MishkaGervaz.Helpers
+  alias MishkaGervaz.{Helpers, Question}
   alias Phoenix.LiveView.AsyncResult
   alias Phoenix.LiveView.JS
 
@@ -313,6 +318,25 @@ defmodule MishkaGervaz.Table.Web.Live do
     else
       {:ok, socket}
     end
+  end
+
+  def update(%{fold_row: fold}, socket) do
+    {:noreply, folded} = Events.handle(fold.event, fold.params, socket)
+    {:ok, folded}
+  end
+
+  def update(%{ask_fold: fold}, socket) do
+    question =
+      [
+        title: dgettext("mishka_gervaz", "Discard your changes?"),
+        body: dgettext("mishka_gervaz", "What you typed in this row is lost."),
+        confirm_label: dgettext("mishka_gervaz", "Discard"),
+        cancel_label: dgettext("mishka_gervaz", "Keep editing")
+      ]
+      |> Question.build(nil)
+      |> Question.pending(fold.event, Map.put(fold.params, "ask_first", "answered"))
+
+    {:ok, assign(socket, :question, question)}
   end
 
   def update(%{pubsub_notification: notification}, socket) do

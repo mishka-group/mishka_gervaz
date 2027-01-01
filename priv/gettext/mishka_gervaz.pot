@@ -1046,3 +1046,18 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Notifications"
 msgstr ""
+
+#: lib/mishka_gervaz/table/web/live.ex:331
+#, elixir-autogen, elixir-format
+msgid "Discard your changes?"
+msgstr ""
+
+#: lib/mishka_gervaz/table/web/live.ex:334
+#, elixir-autogen, elixir-format
+msgid "Keep editing"
+msgstr ""
+
+#: lib/mishka_gervaz/table/web/live.ex:332
+#, elixir-autogen, elixir-format
+msgid "What you typed in this row is lost."
+msgstr ""

@@ -12,6 +12,8 @@
 - What a page fixed for its table (`fixed_filters`) holds in the archived view too: the first switch to it dropped the values, so a table kept to one thing showed the archived rows of all (`MishkaGervaz.Table.Web.DataLoader.apply_archive_status/3`)
 - A file no save would take is no change of a form: one the browser's own check refused (too large, of a type the upload does not take) and one a person took off, also after a refused save. Such a form still asked "Discard your changes?" and "Leave site?". A file chosen and kept stays a change, also when another field refused the save (`MishkaGervaz.Form.Web.UploadHelpers.pending?/2`)
 - A refused file type names a whole group of types in words: "It takes: .mp3, .wav, any audio file". It listed a bare "audio" among the extensions (`MishkaGervaz.Form.Web.UploadHelpers.upload_error_to_string/2`)
+- Text typed in the form of an unfolded row is not lost without a word: while that form holds changes, the row's caret, another row's caret and Close ask "Discard your changes?". Keep editing leaves the row and the text, Discard does what was pressed. A page that pushes `expand_row` or `close_expanded` itself is not asked, and a custom template's button asks with `phx-value-ask_first` (`MishkaGervaz.Table.Web.Events`, "A form in an unfolded row")
+- Back to an address that names no sort puts the table in its own sort again; it kept the one picked before, and the sort's control showed it. A table without `:sort` in its `url_sync` `params`, and a `url_state` decoded without its URL, keep the sort they have (`MishkaGervaz.Table.Web.State.UrlSync`)
 
 # Changelog for MishkaGervaz 0.0.17
 

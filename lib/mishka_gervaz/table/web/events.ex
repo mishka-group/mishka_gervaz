@@ -22,7 +22,9 @@ defmodule MishkaGervaz.Table.Web.Events do
     "The rows of the page"), `"toggle_select_all"` for every row the filters find, and
     `"clear_selection"`
   - Bulk actions
-  - Row expansion
+  - Row expansion: `"expand_row"` unfolds a row, or folds the open one, and `"close_expanded"` folds
+    it. With `ask_first` among their values they ask before they drop a form that holds changes, see
+    "A form in an unfolded row"
   - Archive status changes
   - Pagination, Load more and Load earlier
   - A group's Load more (`"load_more_group"`), see "Rows in groups"
@@ -73,6 +75,17 @@ defmodule MishkaGervaz.Table.Web.Events do
 
   A row that the table's selection handler refuses stays as it is
   (`c:MishkaGervaz.Table.Web.Events.SelectionHandler.toggle_select_page/1`).
+
+  ## A form in an unfolded row
+
+  A row's caret and its Close ask "Discard your changes?" in the question window while a
+  `MishkaGervaz.Form.Web.Live` in the unfolded row holds changes: Discard folds the row, and a form
+  mounted with `notify_dirty` tells its page that it holds none any more; Keep editing leaves the row
+  and the text as they are. The button of a custom template asks the same with `ask_first`:
+
+      <button phx-click="close_expanded" phx-value-ask_first phx-target={@myself}>Close</button>
+
+  Without it the events fold at once, for a page that has asked already or folds after a save.
 
   ## Sub-builders
 
@@ -135,11 +148,13 @@ defmodule MishkaGervaz.Table.Web.Events do
 
   alias MishkaGervaz.Resource.Info.Table, as: Info
   alias MishkaGervaz.Resource.Info.Form, as: FormInfo
+  alias MishkaGervaz.Form.Web.Live, as: FormLive
   alias MishkaGervaz.Errors
   alias MishkaGervaz.LatePicks
   alias MishkaGervaz.Question
   alias MishkaGervaz.Table.Templates.Shared
   alias MishkaGervaz.Table.Types.Filter.DateRange
+  alias Phoenix.LiveView.{AsyncResult, Component, Comprehension, Rendered}
 
   @type socket :: Phoenix.LiveView.Socket.t()
   @type state :: State.t()
@@ -611,6 +626,25 @@ defmodule MishkaGervaz.Table.Web.Events do
     case refuses_event?(state, event_name) do
       true -> {:noreply, socket}
       false -> run_custom_event(event_name, params, state, socket)
+    end
+  end
+
+  def do_handle(event, %{"ask_first" => asked} = params, state, socket)
+      when event in ["expand_row", "close_expanded"] do
+    fold = %{
+      table: state.static.id,
+      event: event,
+      params: Map.delete(params, "ask_first"),
+      discard?: asked == "answered"
+    }
+
+    case forms_in_row(state) do
+      [] ->
+        do_handle(event, fold.params, state, socket)
+
+      forms ->
+        FormLive.leave(forms, fold)
+        {:noreply, socket}
     end
   end
 
@@ -1127,6 +1161,25 @@ defmodule MishkaGervaz.Table.Web.Events do
     |> row_action_entities()
     |> Enum.find(&(stands_for?(&1, event) and StateHelpers.action_runs?(&1, state)))
   end
+
+  # The ids of the forms drawn in the unfolded row, read from the content the page sent for it.
+  defp forms_in_row(%{expanded_id: id, expanded_data: %AsyncResult{ok?: true, result: content}})
+       when not is_nil(id),
+       do: forms_in(content)
+
+  defp forms_in_row(_folded), do: []
+
+  defp forms_in(%Rendered{dynamic: dynamic}),
+    do: false |> dynamic.() |> Enum.flat_map(&forms_in/1)
+
+  defp forms_in(%Comprehension{entries: entries}) do
+    Enum.flat_map(entries, fn {_key, _vars, render} ->
+      %{} |> render.(false) |> Enum.flat_map(&forms_in/1)
+    end)
+  end
+
+  defp forms_in(%Component{component: FormLive, id: id}), do: [id]
+  defp forms_in(_content), do: []
 
   defp refuses_expand?(state) do
     case Enum.filter(row_action_entities(state), &(&1[:type] == :accordion)) do
